@@ -56,6 +56,15 @@ export async function POST(req: NextRequest) {
     }
     const data = parsed.data;
 
+    // Resolve product IDs against the catalog; stale cart items (deleted
+    // products) are kept as snapshots with a null product reference.
+    const productIds = [...new Set(data.items.map((i) => i.productId))];
+    const existing = await db.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true },
+    });
+    const existingIds = new Set(existing.map((p) => p.id));
+
     // Recompute totals server-side from item unit prices (never trust client totals)
     const subtotal = data.items.reduce(
       (s, i) => s + i.unitPrice * i.qty,
@@ -82,7 +91,7 @@ export async function POST(req: NextRequest) {
         status: "placed",
         items: {
           create: data.items.map((i) => ({
-            productId: i.productId,
+            productId: existingIds.has(i.productId) ? i.productId : null,
             name: i.name,
             packLabel: i.packLabel,
             unitPrice: i.unitPrice,
