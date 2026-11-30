@@ -1,0 +1,55 @@
+export type Pack = {
+  id: string;
+  label: string;
+  sub: string;
+  price: number;
+  perUnit: string;
+  save?: number;
+};
+
+export type Product = {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string | null;
+  description: string | null;
+  category: string;
+  material: string | null;
+  source: string | null;
+  image: string;
+  unit: string;
+  featured: boolean;
+  sortOrder: number;
+  packs: Pack[];
+};
+
+export type CartItem = {
+  key: string; // `${productId}:${packId}`
+  productId: string;
+  slug: string;
+  name: string;
+  image: string;
+  packId: string;
+  packLabel: string;
+  packSub: string;
+  unitPrice: number;
+  qty: number;
+};
+
+export type CheckoutPayload = {
+  customerName: string;
+  phone: string;
+  email?: string;
+  address: string;
+  city: string;
+  pincode: string;
+  notes?: string;
+  paymentMethod: "cod" | "upi";
+  items: {
+    productId: string;
+    name: string;
+    packLabel: string;
+    unitPrice: number;
+    qty: number;
+  }[];
+};

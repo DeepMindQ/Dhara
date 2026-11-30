@@ -1,0 +1,73 @@
+"use client";
+
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type { CartItem, Pack, Product } from "@/lib/types";
+
+type CartState = {
+  items: CartItem[];
+  cartOpen: boolean;
+  setCartOpen: (open: boolean) => void;
+  add: (product: Product, pack: Pack, qty?: number) => void;
+  setQty: (key: string, qty: number) => void;
+  remove: (key: string) => void;
+  clear: () => void;
+};
+
+export const useCart = create<CartState>()(
+  persist(
+    (set) => ({
+      items: [],
+      cartOpen: false,
+      setCartOpen: (open) => set({ cartOpen: open }),
+      add: (product, pack, qty = 1) =>
+        set((state) => {
+          const key = `${product.id}:${pack.id}`;
+          const existing = state.items.find((i) => i.key === key);
+          if (existing) {
+            return {
+              items: state.items.map((i) =>
+                i.key === key ? { ...i, qty: i.qty + qty } : i
+              ),
+            };
+          }
+          return {
+            items: [
+              ...state.items,
+              {
+                key,
+                productId: product.id,
+                slug: product.slug,
+                name: product.name,
+                image: product.image,
+                packId: pack.id,
+                packLabel: pack.label,
+                packSub: pack.sub,
+                unitPrice: pack.price,
+                qty,
+              },
+            ],
+          };
+        }),
+      setQty: (key, qty) =>
+        set((state) => ({
+          items:
+            qty <= 0
+              ? state.items.filter((i) => i.key !== key)
+              : state.items.map((i) =>
+                  i.key === key ? { ...i, qty: Math.min(qty, 20) } : i
+                ),
+        })),
+      remove: (key) =>
+        set((state) => ({ items: state.items.filter((i) => i.key !== key) })),
+      clear: () => set({ items: [] }),
+    }),
+    { name: "dhara-cart", partialize: (s) => ({ items: s.items }) }
+  )
+);
+
+export const cartSubtotal = (items: CartItem[]) =>
+  items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
+
+export const cartCount = (items: CartItem[]) =>
+  items.reduce((sum, i) => sum + i.qty, 0);

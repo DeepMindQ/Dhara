@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  name        String
+  tagline     String?
+  description String?
+  category    String
+  material    String?
+  source      String?
+  image       String
+  unit        String       @default("L")
+  featured    Boolean      @default(false)
+  sortOrder   Int          @default(0)
+  packs       String // JSON array: [{id,label,sub,price,perUnit}]
+  createdAt   DateTime     @default(now())
+  orderItems  OrderItem[]
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  orderNo       String      @unique
+  customerName  String
+  phone         String
+  email         String?
+  address       String
+  city          String
+  pincode       String
+  notes         String?
+  paymentMethod String
+  subtotal      Int
+  shipping      Int
+  total         Int
+  status        String      @default("placed")
+  createdAt     DateTime    @default(now())
+  items         OrderItem[]
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id])
+  name      String
+  packLabel String
+  unitPrice Int
+  qty       Int
+  lineTotal Int
+}
