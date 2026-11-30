@@ -1,0 +1,125 @@
+import { Logo } from "./logo";
+import { Sun, Droplets, Leaf, Phone, Mail, MapPin, Heart } from "lucide-react";
+
+const assurances = [
+  {
+    icon: Sun,
+    tint: "bg-gold/15 text-gold",
+    title: "Sun-dried",
+    body: "Every seed dries naturally under open sun — no machine driers.",
+  },
+  {
+    icon: Droplets,
+    tint: "bg-leaf/15 text-leaf",
+    title: "Slow-pressed",
+    body: "Wooden ghani below 40°C, keeping aroma and nutrients intact.",
+  },
+  {
+    icon: Leaf,
+    tint: "bg-sky-teal/15 text-sky-teal",
+    title: "Nothing added",
+    body: "No preservatives, no blending, no refining — the harvest, bottled.",
+  },
+];
+
+const NAV = [
+  { href: "#shop", label: "Shop" },
+  { href: "#story", label: "Our Story" },
+  { href: "#sources", label: "Sources" },
+];
+
+export function Footer() {
+  return (
+    <footer className="relative mt-auto bg-forest-deep text-cream/80">
+      <div
+        className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-leaf via-gold to-coral"
+        aria-hidden="true"
+      />
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid gap-10 border-b border-cream/10 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.2fr] lg:gap-16">
+          <div>
+            <Logo className="[&_span.text-foreground]:text-cream" />
+            <p className="mt-4 max-w-xs text-[0.83rem] leading-relaxed text-cream/60">
+              Sun-dried, slow-pressed oils, bilona ghee and raw honey from the
+              farms of Andhra Pradesh &amp; Telangana — delivered pure.
+            </p>
+            <ul className="mt-6 flex flex-col gap-2 text-[0.78rem] text-cream/60">
+              <li className="flex items-center gap-2">
+                <Phone className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
+                <span className="select-all">+91 90000 00000</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Mail className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
+                <span className="select-all">hello@dharanaturals.in</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
+                Anantapur · Tiptur · Vijayawada · Guntur · Hyderabad
+              </li>
+            </ul>
+          </div>
+
+          <nav aria-label="Footer">
+            <h3 className="text-[0.7rem] font-bold uppercase tracking-[0.18em] text-gold/70">
+              Explore
+            </h3>
+            <ul className="mt-4 flex flex-col gap-2.5">
+              {NAV.map((n) => (
+                <li key={n.href}>
+                  <a
+                    href={n.href}
+                    className="text-[0.85rem] font-medium text-cream/75 transition-colors hover:text-gold hover:underline hover:underline-offset-4"
+                  >
+                    {n.label}
+                  </a>
+                </li>
+              ))}
+              <li>
+                <a
+                  href="#top"
+                  className="text-[0.85rem] font-medium text-cream/75 transition-colors hover:text-gold hover:underline hover:underline-offset-4"
+                >
+                  Back to top
+                </a>
+              </li>
+            </ul>
+          </nav>
+
+          <div>
+            <h3 className="text-[0.7rem] font-bold uppercase tracking-[0.18em] text-gold/70">
+              Our promise
+            </h3>
+            <ul className="mt-4 flex flex-col gap-4">
+              {assurances.map((a) => (
+                <li key={a.title} className="flex gap-3">
+                  <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${a.tint}`}>
+                    <a.icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-[0.85rem] font-semibold text-cream/90">
+                      {a.title}
+                    </p>
+                    <p className="mt-0.5 text-[0.74rem] leading-relaxed text-cream/55">
+                      {a.body}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="flex flex-col items-center justify-between gap-3 py-6 sm:flex-row">
+          <p className="text-[0.74rem] text-cream/50">
+            © {new Date().getFullYear()} Dhara Naturals. Nourished by the sun.
+          </p>
+          <p className="flex items-center gap-1.5 text-[0.74rem] text-cream/50">
+            Free delivery on orders above ₹999 · COD available
+            <Heart className="h-3 w-3 text-coral" aria-hidden="true" />
+          </p>
+        </div>
+      </div>
+      <div className="pb-[env(safe-area-inset-bottom)]" aria-hidden="true" />
+    </footer>
+  );
+}

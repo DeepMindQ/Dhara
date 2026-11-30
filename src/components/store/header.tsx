@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { Moon, Sun, ShoppingCart, Menu, Phone } from "lucide-react";
+import { Moon, Sun, ShoppingCart, Menu, Phone, BadgeCheck } from "lucide-react";
 import { Logo } from "./logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -32,17 +32,29 @@ export function Header() {
 
   return (
     <div className="sticky top-0 z-40 w-full">
-      {/* announcement bar */}
-      <div className="flex items-center justify-center gap-2 bg-forest px-4 py-1.5 text-center text-[0.72rem] font-medium tracking-wide text-cream/90 sm:text-xs">
-        <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />
-        <span className="truncate">
-          Sun-dried · Slow-pressed · Sulphur-free — Free delivery on orders
-          above ₹999
-        </span>
+      {/* announcement bar — honey amber gradient */}
+      <div className="bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-4 py-2 text-center">
+        <p className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[0.72rem] font-bold tracking-wide text-forest-deep sm:text-xs">
+          <span className="inline-flex items-center gap-1.5">
+            <BadgeCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Sun-Dried &amp; Sulphur-Free
+          </span>
+          <span aria-hidden="true" className="hidden text-forest-deep/40 sm:inline">
+            •
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />
+            COD Available
+          </span>
+          <span aria-hidden="true" className="hidden text-forest-deep/40 sm:inline">
+            •
+          </span>
+          <span>FREE delivery above ₹999</span>
+        </p>
       </div>
 
       {/* main bar */}
-      <header className="border-b border-border/70 bg-background/85 backdrop-blur-md">
+      <header className="border-b border-border/70 bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link href="#top" className="shrink-0" aria-label="Dhara Naturals home">
             <Logo />
@@ -53,7 +65,7 @@ export function Header() {
               <a
                 key={n.href}
                 href={n.href}
-                className="rounded-full px-4 py-2 text-sm font-medium text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground"
+                className="rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition-all hover:bg-secondary hover:text-leaf-dark"
               >
                 {n.label}
               </a>
@@ -67,7 +79,7 @@ export function Header() {
                 size="icon"
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="text-foreground/70 hover:text-foreground"
+                className="h-10 w-10 text-foreground/70 hover:text-foreground"
               >
                 {theme === "dark" ? (
                   <Sun className="h-[1.1rem] w-[1.1rem]" />
@@ -78,16 +90,15 @@ export function Header() {
             )}
 
             <Button
-              variant="outline"
               size="sm"
-              className="relative h-10 gap-2 rounded-full border-primary/30 bg-secondary px-4 text-sm font-semibold text-primary hover:bg-secondary/70"
+              className="relative h-10 gap-2 rounded-full bg-gradient-to-r from-leaf-dark to-leaf px-4 text-sm font-bold text-white shadow-[0_8px_20px_-8px_rgba(15,138,77,0.6)] transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-8px_rgba(15,138,77,0.7)]"
               onClick={() => setCartOpen(true)}
               aria-label={`Open basket, ${count} items`}
             >
               <ShoppingCart className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Basket</span>
               {count > 0 && (
-                <Badge className="absolute -right-1.5 -top-1.5 h-5 min-w-5 rounded-full bg-gold px-1.5 text-[0.65rem] font-bold text-white tabular-nums">
+                <Badge className="absolute -right-1.5 -top-1.5 h-5 min-w-5 rounded-full bg-coral px-1.5 text-[0.65rem] font-bold text-white tabular-nums shadow-md">
                   {count}
                 </Badge>
               )}
@@ -100,7 +111,7 @@ export function Header() {
                     variant="ghost"
                     size="icon"
                     aria-label="Open menu"
-                    className="text-foreground/80"
+                    className="h-10 w-10 text-foreground/80"
                   >
                     <Menu className="h-5 w-5" />
                   </Button>

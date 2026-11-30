@@ -1,31 +1,15 @@
-'use client'
+import { CATALOG } from "@/lib/catalog";
+import { Storefront } from "@/components/store/storefront";
+import type { Product } from "@/lib/types";
+
+// The storefront is fully static — the catalog (from the material sheet)
+// is bundled at build time, so the site works on any static host
+// (GitHub Pages) with zero backend.
+const products: Product[] = CATALOG.map((c) => ({
+  ...c,
+  id: c.slug,
+}));
 
 export default function Home() {
-  return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '100vh',
-      gap: '2rem',
-      padding: '1rem'
-    }}>
-      <div style={{
-        position: 'relative',
-        width: '6rem',
-        height: '6rem'
-      }}>
-        <img
-          src="/logo.svg"
-          alt="Z.ai Logo"
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'contain'
-          }}
-        />
-      </div>
-    </div>
-  )
+  return <Storefront products={products} />;
 }

@@ -41,96 +41,111 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* Dhara brand colors */
+  /* Dhara brand colors — vibrant harvest palette */
   --color-leaf: var(--leaf);
   --color-leaf-dark: var(--leaf-dark);
   --color-forest: var(--forest);
+  --color-forest-deep: var(--forest-deep);
   --color-cream: var(--cream);
   --color-sand: var(--sand);
+  --color-mint: var(--mint);
   --color-gold: var(--gold);
+  --color-gold-dark: var(--gold-dark);
+  --color-coral: var(--coral);
+  --color-sky-teal: var(--sky-teal);
 }
 
 :root {
-  --radius: 0.8rem;
-  --background: #faf7ef;
-  --foreground: #1d2a20;
+  --radius: 0.9rem;
+  --background: #fffef8;
+  --foreground: #13291e;
   --card: #ffffff;
-  --card-foreground: #1d2a20;
+  --card-foreground: #13291e;
   --popover: #ffffff;
-  --popover-foreground: #1d2a20;
-  --primary: #2e5a3c;
-  --primary-foreground: #f8f5ec;
-  --secondary: #e9f0e2;
-  --secondary-foreground: #2e5a3c;
-  --muted: #f0ede2;
-  --muted-foreground: #63705f;
-  --accent: #e4efdc;
-  --accent-foreground: #24492f;
-  --destructive: #b3452f;
-  --border: #e4dfcc;
-  --input: #dcd6c1;
-  --ring: #2e5a3c;
-  --chart-1: #468258;
-  --chart-2: #7fb069;
-  --chart-3: #c08a3e;
-  --chart-4: #2e5a3c;
-  --chart-5: #a5c98f;
-  --sidebar: #f0ede2;
-  --sidebar-foreground: #1d2a20;
-  --sidebar-primary: #2e5a3c;
-  --sidebar-primary-foreground: #f8f5ec;
-  --sidebar-accent: #e4efdc;
-  --sidebar-accent-foreground: #24492f;
-  --sidebar-border: #e4dfcc;
-  --sidebar-ring: #2e5a3c;
+  --popover-foreground: #13291e;
+  --primary: #0f8a4d;
+  --primary-foreground: #f2fff5;
+  --secondary: #e6f8e9;
+  --secondary-foreground: #0d6b3a;
+  --muted: #f4efdd;
+  --muted-foreground: #5f6b57;
+  --accent: #ffedc0;
+  --accent-foreground: #8a5a09;
+  --destructive: #dc4a24;
+  --border: #e9e3cd;
+  --input: #ddd6bd;
+  --ring: #0f8a4d;
+  --chart-1: #0f8a4d;
+  --chart-2: #2bb567;
+  --chart-3: #f5a524;
+  --chart-4: #e8552c;
+  --chart-5: #14b8a6;
+  --sidebar: #e6f8e9;
+  --sidebar-foreground: #13291e;
+  --sidebar-primary: #0f8a4d;
+  --sidebar-primary-foreground: #f2fff5;
+  --sidebar-accent: #ffedc0;
+  --sidebar-accent-foreground: #8a5a09;
+  --sidebar-border: #e9e3cd;
+  --sidebar-ring: #0f8a4d;
   /* brand */
-  --leaf: #468258;
-  --leaf-dark: #2e5a3c;
-  --forest: #1a2e22;
-  --cream: #faf7ef;
-  --sand: #f0ede2;
-  --gold: #c08a3e;
+  --leaf: #2bb567;
+  --leaf-dark: #0f8a4d;
+  --forest: #0a3b26;
+  --forest-deep: #062a1b;
+  --cream: #fff8e7;
+  --sand: #f6efda;
+  --mint: #e6f8e9;
+  --gold: #f5a524;
+  --gold-dark: #d97706;
+  --coral: #e8552c;
+  --sky-teal: #0ea5a4;
 }
 
 .dark {
-  --background: #121e16;
-  --foreground: #e9eee3;
-  --card: #1a2a1f;
-  --card-foreground: #e9eee3;
-  --popover: #1c2c21;
-  --popover-foreground: #e9eee3;
-  --primary: #a5c98f;
-  --primary-foreground: #15251b;
-  --secondary: #243a2b;
-  --secondary-foreground: #cfe3c8;
-  --muted: #1f3125;
-  --muted-foreground: #a3b39f;
-  --accent: #263e2e;
-  --accent-foreground: #d8e8ce;
-  --destructive: #d4705a;
-  --border: #2a3d31;
-  --input: #2f4135;
-  --ring: #a5c98f;
-  --chart-1: #7fb069;
-  --chart-2: #a5c98f;
-  --chart-3: #c08a3e;
-  --chart-4: #468258;
-  --chart-5: #2e5a3c;
-  --sidebar: #1a2a1f;
-  --sidebar-foreground: #e9eee3;
-  --sidebar-primary: #a5c98f;
-  --sidebar-primary-foreground: #15251b;
-  --sidebar-accent: #263e2e;
-  --sidebar-accent-foreground: #d8e8ce;
-  --sidebar-border: #2a3d31;
-  --sidebar-ring: #a5c98f;
+  --background: #0a1f13;
+  --foreground: #e9f3e6;
+  --card: #102a1c;
+  --card-foreground: #e9f3e6;
+  --popover: #122d1e;
+  --popover-foreground: #e9f3e6;
+  --primary: #2bb567;
+  --primary-foreground: #062a1b;
+  --secondary: #173c26;
+  --secondary-foreground: #a9e8bd;
+  --muted: #14311f;
+  --muted-foreground: #9db8a0;
+  --accent: #3c2f10;
+  --accent-foreground: #f5c563;
+  --destructive: #f0673d;
+  --border: #1d3a28;
+  --input: #23402e;
+  --ring: #2bb567;
+  --chart-1: #2bb567;
+  --chart-2: #a9e8bd;
+  --chart-3: #f5a524;
+  --chart-4: #f0673d;
+  --chart-5: #14b8a6;
+  --sidebar: #102a1c;
+  --sidebar-foreground: #e9f3e6;
+  --sidebar-primary: #2bb567;
+  --sidebar-primary-foreground: #062a1b;
+  --sidebar-accent: #173c26;
+  --sidebar-accent-foreground: #a9e8bd;
+  --sidebar-border: #1d3a28;
+  --sidebar-ring: #2bb567;
   /* brand */
-  --leaf: #7fb069;
-  --leaf-dark: #a5c98f;
-  --forest: #0f1a13;
-  --cream: #121e16;
-  --sand: #1f3125;
-  --gold: #d9a55e;
+  --leaf: #2bb567;
+  --leaf-dark: #34c073;
+  --forest: #e9f3e6;
+  --forest-deep: #0a1f13;
+  --cream: #0a1f13;
+  --sand: #14311f;
+  --mint: #173c26;
+  --gold: #f5b93d;
+  --gold-dark: #f5a524;
+  --coral: #f0673d;
+  --sky-teal: #14b8a6;
 }
 
 @layer base {
@@ -145,10 +160,10 @@
     font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   }
   ::selection {
-    background: #cde3c2;
-    color: #1a2e22;
+    background: #ffe9ad;
+    color: #6b430a;
   }
-  /* elegant slim scrollbar */
+  /* vibrant slim scrollbar */
   *::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -157,14 +172,35 @@
     background: transparent;
   }
   *::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--leaf) 45%, transparent);
+    background: color-mix(in srgb, var(--leaf-dark) 55%, transparent);
     border-radius: 999px;
   }
   *::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in srgb, var(--leaf) 70%, transparent);
+    background: var(--leaf-dark);
   }
 }
 
 @utility font-display {
   font-family: var(--font-fraunces), Georgia, serif;
+}
+
+/* harvest ticker */
+@keyframes dhara-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.animate-marquee {
+  animation: dhara-marquee 26s linear infinite;
+}
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
 }

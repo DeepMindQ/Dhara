@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import { ThemeProvider } from "next-themes";
+import { BASE_PATH } from "@/lib/asset";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
     "organic India",
   ],
   icons: {
-    icon: "/logo.svg",
+    icon: `${BASE_PATH}/logo.svg`,
   },
   openGraph: {
     title: "Dhara Naturals",
