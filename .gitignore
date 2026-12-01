@@ -59,3 +59,7 @@ server.log
 /mini-services/
 /tests/
 /db/*.db-journal
+
+# local secrets — never commit
+scripts/.ghtoken
+scripts/.git-creds
