@@ -30,8 +30,9 @@ import { SearchBox } from "./search";
 const NAV = [
   { href: "#shop", label: "Shop" },
   { href: "#bundles", label: "Bundles" },
+  { href: "#reviews", label: "Reviews" },
   { href: "#story", label: "Our Story" },
-  { href: "#sources", label: "Sources" },
+  { href: "#faq", label: "FAQ" },
 ];
 
 export function Header() {
@@ -48,23 +49,23 @@ export function Header() {
 
   return (
     <div className="sticky top-0 z-40 w-full">
-      {/* vibrant harvest-sale bar */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-4 py-2 text-center">
+      {/* harvest-sale bar — deep walnut, gold lettering */}
+      <div className="relative overflow-hidden bg-forest-deep px-4 py-2 text-center wood-grain">
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-coral/25 via-transparent to-coral/25"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/70 to-transparent"
           aria-hidden="true"
         />
-        <p className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[0.72rem] font-bold tracking-wide text-forest-deep sm:text-xs">
+        <p className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[0.72rem] font-bold tracking-wide text-cream sm:text-xs">
           <span className="inline-flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
             Harvest Sale — flat ₹50 off your first order
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-forest-deep/85 px-2.5 py-0.5 text-[0.66rem] font-bold uppercase tracking-widest text-gold">
+          <span className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/10 px-2.5 py-0.5 text-[0.66rem] font-bold uppercase tracking-widest text-gold">
             code: WELCOME50
           </span>
           <span className="hidden items-center gap-1.5 sm:inline-flex">
-            <BadgeCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Sulphur-free · COD Available · FREE delivery above ₹999
+            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
+            COD · Sulphur-free · FREE delivery above ₹999
           </span>
         </p>
       </div>

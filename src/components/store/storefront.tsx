@@ -6,9 +6,12 @@ import { Hero } from "./hero";
 import { TrustStrip } from "./trust-strip";
 import { Shop } from "./shop";
 import { Bundles } from "./bundles";
+import { Testimonials } from "./testimonials";
 import { Story } from "./story";
 import { Sources } from "./sources";
 import { Ticker } from "./ticker";
+import { Faq } from "./faq";
+import { WhatsAppFab } from "./whatsapp-fab";
 import { Footer } from "./footer";
 import { CartDrawer } from "./cart-drawer";
 import { CheckoutDialog } from "./checkout";
@@ -28,11 +31,14 @@ export function Storefront({ products }: { products: Product[] }) {
         <TrustStrip />
         <Shop products={products} />
         <Bundles />
+        <Testimonials />
         <Story />
         <Sources />
+        <Faq />
         <Ticker />
       </main>
       <Footer />
+      <WhatsAppFab />
       <CartDrawer onCheckout={() => setCheckoutOpen(true)} />
       <CheckoutDialog open={checkoutOpen} onOpenChange={setCheckoutOpen} />
       <ProductDialog />

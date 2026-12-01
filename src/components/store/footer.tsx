@@ -24,8 +24,9 @@ const assurances = [
 
 const NAV = [
   { href: "#shop", label: "Shop" },
+  { href: "#reviews", label: "Reviews" },
   { href: "#story", label: "Our Story" },
-  { href: "#sources", label: "Sources" },
+  { href: "#faq", label: "FAQ" },
 ];
 
 export function Footer() {

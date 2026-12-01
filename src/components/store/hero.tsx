@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { asset } from "@/lib/asset";
 import { STORE_RATING } from "@/lib/social";
-import { Leaf, Sun, Droplets, Sparkles, Star } from "lucide-react";
+import { Leaf, Sun, Droplets, Sparkles, Star, BadgeCheck, Truck, MessageCircle } from "lucide-react";
 
 const stats = [
   { icon: Sun, value: "13", label: "Single-origin products", tint: "text-gold bg-gold/15" },
@@ -141,6 +141,32 @@ export function Hero() {
                 <a href="#story">Meet the farmers</a>
               </Button>
             </motion.div>
+
+            <motion.ul
+              variants={fadeUp}
+              transition={{ duration: 0.5 }}
+              className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.78rem] font-semibold text-cream/85"
+            >
+              <li className="inline-flex items-center gap-1.5">
+                <BadgeCheck className="h-4 w-4 text-gold" aria-hidden="true" />
+                100% pure or fully refunded
+              </li>
+              <li className="inline-flex items-center gap-1.5">
+                <Truck className="h-4 w-4 text-gold" aria-hidden="true" />
+                COD · free delivery over ₹999
+              </li>
+              <li>
+                <a
+                  href="https://wa.me/919000000000?text=Hi%20Dhara%20Naturals!%20I%27d%20like%20to%20order%20your%20wood-pressed%20oils."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 underline decoration-gold/40 underline-offset-4 transition-colors hover:text-gold"
+                >
+                  <MessageCircle className="h-4 w-4 text-gold" aria-hidden="true" />
+                  Order on WhatsApp
+                </a>
+              </li>
+            </motion.ul>
 
             <motion.dl
               variants={fadeUp}

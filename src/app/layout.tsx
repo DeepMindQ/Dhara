@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter, Noto_Sans_Telugu } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { BASE_PATH } from "@/lib/asset";
@@ -23,7 +23,14 @@ const telugu = Noto_Sans_Telugu({
   weight: ["400", "600", "700"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#4a2d17",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://deepmindq.github.io"),
   title: "Dhara Naturals — గానుగ నూనె · Ganuga Nune · Wood-Pressed Oils & Farm Staples",
   description:
     "Ganuga-pressed (wooden ghani) groundnut, coconut, sesame and mustard oils, bilona ghee, raw multi-floral honey and sugar-free jaggery — sun-dried, single-origin and delivered pure from the farms of Andhra Pradesh.",
@@ -43,6 +50,7 @@ export const metadata: Metadata = {
   ],
   icons: {
     icon: `${BASE_PATH}/logo.svg`,
+    apple: `${BASE_PATH}/apple-touch-icon.png`,
   },
   openGraph: {
     title: "Dhara Naturals — గానుగ నూనె",
@@ -50,6 +58,21 @@ export const metadata: Metadata = {
       "Ganuga-pressed oils, bilona ghee, raw honey and farm staples — delivered pure.",
     siteName: "Dhara Naturals",
     type: "website",
+    images: [
+      {
+        url: `${BASE_PATH}/og-image.png`,
+        width: 1200,
+        height: 630,
+        alt: "Dhara Naturals — wood-pressed oils, bilona ghee, raw honey, farm-direct",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Dhara Naturals — గానుగ నూనె · Wood-Pressed & Pure",
+    description:
+      "Ganuga-pressed oils, bilona ghee, raw honey — sun-dried, single-origin, delivered pure.",
+    images: [`${BASE_PATH}/og-image.png`],
   },
 };
 

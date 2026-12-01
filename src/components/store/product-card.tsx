@@ -63,7 +63,7 @@ function ProductCard({ product }: { product: Product }) {
           </Badge>
         ) : null}
         {low ? (
-          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-forest-deep/85 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-gold backdrop-blur-sm">
+          <span className="absolute left-3 top-[3.6rem] inline-flex items-center gap-1 rounded-full bg-forest-deep/85 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-gold backdrop-blur-sm">
             <Flame className="h-3 w-3" aria-hidden="true" />
             Only {low} left
           </span>
