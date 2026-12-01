@@ -129,6 +129,40 @@ export const BUNDLES: Bundle[] = [
     ],
   },
   {
+    id: "hair-ritual-duo",
+    name: "Hair & Skin Ritual Duo",
+    blurb: "The Sunday oil-bath pair — pure pressed castor and aromatic coconut oil.",
+    badge: "Ritual favourite",
+    discountPct: 10,
+    items: [
+      { slug: "castor-oil", packId: "1l" },
+      { slug: "coconut-oil", packId: "1l" },
+    ],
+  },
+  {
+    id: "festival-sweets-kit",
+    name: "Festival Sweets Kit",
+    blurb: "Ariselu, laddus and ghee-lit sweets — nuvupappu oil, jaggery and bilona cow ghee.",
+    badge: "Festive pick",
+    discountPct: 12,
+    items: [
+      { slug: "nuvupappu", packId: "1l" },
+      { slug: "jaggery-powder", packId: "500g" },
+      { slug: "cow-ghee", packId: "250g" },
+    ],
+  },
+  {
+    id: "winter-wellness-set",
+    name: "Winter Wellness Set",
+    blurb: "Deepavali-to-Sankranti care — warming sesame massage oil, buffalo ghee and raw honey.",
+    discountPct: 10,
+    items: [
+      { slug: "sesame-oil", packId: "1l" },
+      { slug: "buffalo-ghee", packId: "250g" },
+      { slug: "honey", packId: "250g" },
+    ],
+  },
+  {
     id: "wood-press-duo",
     name: "Wood-Press Duo",
     blurb: "Hyderabad's household staples — pungent black mustard and pure pressed castor.",
@@ -148,6 +182,20 @@ export const BUNDLES: Bundle[] = [
       { slug: "buffalo-ghee", packId: "250g" },
       { slug: "honey", packId: "250g" },
       { slug: "coconut-powder", packId: "500g" },
+    ],
+  },
+  {
+    id: "ganuga-family-box",
+    name: "The Ganuga Family Box",
+    blurb: "The whole village press in one box — two oils, ghee, honey and jaggery.",
+    badge: "Biggest saving",
+    discountPct: 12,
+    items: [
+      { slug: "groundnut-oil", packId: "1l" },
+      { slug: "coconut-oil", packId: "1l" },
+      { slug: "cow-ghee", packId: "250g" },
+      { slug: "honey", packId: "250g" },
+      { slug: "jaggery-powder", packId: "500g" },
     ],
   },
 ];
