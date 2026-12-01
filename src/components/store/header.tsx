@@ -91,7 +91,7 @@ export function Header() {
 
             <Button
               size="sm"
-              className="relative h-10 gap-2 rounded-full bg-gradient-to-r from-leaf-dark to-leaf px-4 text-sm font-bold text-white shadow-[0_8px_20px_-8px_rgba(15,138,77,0.6)] transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-8px_rgba(15,138,77,0.7)]"
+              className="relative h-10 gap-2 rounded-full bg-gradient-to-r from-leaf-dark to-leaf px-4 text-sm font-bold text-white shadow-[0_8px_20px_-8px_rgba(138,90,36,0.6)] transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-8px_rgba(138,90,36,0.7)]"
               onClick={() => setCartOpen(true)}
               aria-label={`Open basket, ${count} items`}
             >

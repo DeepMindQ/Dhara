@@ -16,7 +16,13 @@ const practices = [
     icon: Droplets,
     tint: "bg-leaf/15 text-leaf",
     title: "Slow-pressed in small runs",
-    body: "A wooden ghani turns gently below 40°C so the oils keep their aroma, colour and nutrients. Low yield, full character.",
+    body: (
+      <>
+        Our wooden ganuga — <span className="font-telugu" lang="te">గానుగ</span> —
+        turns slow below 40°C so the oils keep their aroma, colour and
+        nutrients. Low yield, full character.
+      </>
+    ),
   },
   {
     icon: HandHeart,
@@ -28,7 +34,7 @@ const practices = [
 
 export function Story() {
   return (
-    <section id="story" className="relative scroll-mt-24 overflow-hidden bg-forest text-cream sm:py-24 py-16">
+    <section id="story" className="relative scroll-mt-24 overflow-hidden bg-forest text-cream wood-grain sm:py-24 py-16">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-32 top-0 h-[26rem] w-[26rem] rounded-full bg-gold/15 blur-[120px]"
@@ -81,9 +87,10 @@ export function Story() {
             <p className="mt-5 max-w-lg text-[0.95rem] leading-relaxed text-cream/85">
               Dhara Naturals began at a family kitchen table, frustrated that
               store-bought oils all tasted the same. We went back to what our
-              grandmothers knew: seeds dried under the sun, pressed in small
-              batches, ghee churned by hand the bilona way. No refining, no
-              blending, no preservatives — just the harvest, honestly bottled.
+              grandmothers knew: seeds dried under the sun, pressed slow in a
+              wooden ganuga, ghee churned by hand the bilona way. No refining,
+              no blending, no preservatives — just the harvest, honestly
+              bottled.
             </p>
 
             <ul className="mt-8 flex flex-col gap-6">

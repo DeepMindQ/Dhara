@@ -8,11 +8,11 @@ import { CATEGORY_LABELS } from "@/lib/catalog";
 import type { Product } from "@/lib/types";
 
 const FILTERS = [
-  { id: "all", label: "Everything", activeClasses: "border-transparent bg-gradient-to-r from-leaf-dark to-leaf text-white shadow-[0_8px_18px_-8px_rgba(15,138,77,0.55)]" },
-  { id: "oils", label: "Cold-Pressed Oils", activeClasses: "border-transparent bg-leaf-dark text-white shadow-[0_8px_18px_-8px_rgba(15,138,77,0.55)]" },
-  { id: "ghee", label: "Bilona Ghee", activeClasses: "border-transparent bg-gradient-to-r from-gold-dark to-gold text-forest-deep shadow-[0_8px_18px_-8px_rgba(217,119,6,0.55)]" },
-  { id: "sweeteners", label: "Honey & Sweeteners", activeClasses: "border-transparent bg-coral text-white shadow-[0_8px_18px_-8px_rgba(232,85,44,0.55)]" },
-  { id: "pantry", label: "Pantry", activeClasses: "border-transparent bg-sky-teal text-white shadow-[0_8px_18px_-8px_rgba(14,165,164,0.55)]" },
+  { id: "all", label: "Everything", activeClasses: "border-transparent bg-gradient-to-r from-leaf-dark to-leaf text-white shadow-[0_8px_18px_-8px_rgba(138,90,36,0.55)]" },
+  { id: "oils", label: "Cold-Pressed Oils", activeClasses: "border-transparent bg-leaf-dark text-white shadow-[0_8px_18px_-8px_rgba(138,90,36,0.55)]" },
+  { id: "ghee", label: "Bilona Ghee", activeClasses: "border-transparent bg-gradient-to-r from-gold-dark to-gold text-forest-deep shadow-[0_8px_18px_-8px_rgba(169,111,20,0.55)]" },
+  { id: "sweeteners", label: "Honey & Sweeteners", activeClasses: "border-transparent bg-coral text-white shadow-[0_8px_18px_-8px_rgba(180,71,31,0.55)]" },
+  { id: "pantry", label: "Pantry", activeClasses: "border-transparent bg-sky-teal text-white shadow-[0_8px_18px_-8px_rgba(111,125,62,0.55)]" },
 ];
 
 export function Shop({ products }: { products: Product[] }) {

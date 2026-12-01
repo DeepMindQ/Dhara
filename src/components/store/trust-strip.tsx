@@ -14,7 +14,7 @@ const ASSURANCES = [
     icon: Droplets,
     tint: "bg-secondary text-leaf-dark",
     title: "Slow-pressed below 40°C",
-    body: "A wooden ghani turns gently, keeping aroma, colour and nutrients intact.",
+    body: "The wooden ganuga turns gently, keeping aroma, colour and nutrients intact.",
   },
   {
     icon: ShieldCheck,
@@ -46,7 +46,7 @@ export function TrustStrip() {
               key={a.title}
               variants={{ initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 } }}
               transition={{ duration: 0.45 }}
-              className="flex items-start gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-[0_2px_10px_-6px_rgba(10,59,38,0.15)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-16px_rgba(10,59,38,0.3)]"
+              className="flex items-start gap-4 rounded-2xl border border-border/60 bg-card p-5 shadow-[0_2px_10px_-6px_rgba(74,45,23,0.15)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-16px_rgba(74,45,23,0.3)]"
             >
               <span
                 className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${a.tint}`}

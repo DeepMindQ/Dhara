@@ -20,7 +20,7 @@ const fadeUp = {
 
 export function Hero() {
   return (
-    <section id="top" className="relative overflow-hidden bg-forest text-cream">
+    <section id="top" className="relative overflow-hidden bg-forest text-cream wood-grain">
       {/* glowing color washes */}
       <div
         aria-hidden="true"
@@ -45,8 +45,11 @@ export function Hero() {
           >
             <motion.div variants={fadeUp} transition={{ duration: 0.5 }}>
               <Badge className="mb-6 gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3.5 py-1.5 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-gold backdrop-blur">
-                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-                Sun-dried · Small-batch · Farm-direct
+                <span className="font-telugu" lang="te">
+                  గానుగ నూనె
+                </span>
+                <span className="font-normal">·</span>
+                <span>Ganuga-pressed · Farm-direct</span>
               </Badge>
             </motion.div>
 
@@ -66,7 +69,7 @@ export function Hero() {
                   <path
                     d="M3 8 C 35 2, 80 2, 117 6"
                     fill="none"
-                    stroke="#F5A524"
+                    stroke="#D9A13B"
                     strokeWidth="5"
                     strokeLinecap="round"
                     opacity="0.55"
@@ -82,9 +85,11 @@ export function Hero() {
               className="mt-6 max-w-xl text-base leading-relaxed text-cream/85 sm:text-lg"
             >
               From the red soils of Anantapur to the coconut groves of Tiptur —
-              seeds dried under the sun, pressed slow in small batches, and
-              bottled with nothing added. Ghee churned the bilona way, honey raw
-              from the wild blossoms of Guntur.
+              seeds dried under open sun, then pressed slow in a wooden{" "}
+              <span className="font-telugu" lang="te">గానుగ</span>{" "}
+              (ganuga) turned below 40°C, and bottled with nothing added.
+              Ghee churned the bilona way, honey raw from the wild blossoms
+              of Guntur.
             </motion.p>
 
             <motion.div
@@ -95,7 +100,7 @@ export function Hero() {
               <Button
                 asChild
                 size="lg"
-                className="h-12 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-7 text-[0.95rem] font-bold text-forest-deep shadow-[0_14px_34px_-10px_rgba(245,165,36,0.65)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-10px_rgba(245,165,36,0.75)]"
+                className="h-12 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-7 text-[0.95rem] font-bold text-forest-deep shadow-[0_14px_34px_-10px_rgba(217,161,59,0.65)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-10px_rgba(217,161,59,0.75)]"
               >
                 <a href="#shop">
                   Shop the harvest
@@ -150,15 +155,19 @@ export function Hero() {
             />
             <div className="relative overflow-hidden rounded-[2.2rem] border border-cream/15 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)]">
               <img
-                src={asset("/brand/hero.png")}
-                alt="Rustic table with bottles of cold-pressed oils, seeds in wooden bowls and fresh leaves in morning light"
+                src={asset("/brand/ganuga.jpg")}
+                alt="Traditional wooden ganuga oil press under a thatched roof — bullocks turning the timber pestle in a stone mortar"
                 className="h-[300px] w-full object-cover sm:h-[420px] lg:h-[480px]"
                 loading="eager"
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-forest-deep/80 via-forest-deep/25 to-transparent p-5 pt-16">
-                <p className="flex items-center gap-2 text-[0.8rem] font-semibold text-cream">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem] font-semibold text-cream">
                   <Sparkles className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
-                  Pressed in small batches — nothing added
+                  <span>
+                    The wooden ganuga —{" "}
+                    <span className="font-telugu" lang="te">గానుగ</span> — turns slow,
+                    below 40°C
+                  </span>
                 </p>
               </div>
             </div>

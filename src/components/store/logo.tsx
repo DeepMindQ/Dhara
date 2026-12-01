@@ -10,9 +10,9 @@ export function LogoMark({ className }: { className?: string }) {
     >
       <defs>
         <linearGradient id="dhara-g" x1="0" y1="0" x2="0.65" y2="1">
-          <stop offset="0" stopColor="#24523A" />
-          <stop offset="0.55" stopColor="#468258" />
-          <stop offset="1" stopColor="#7FB069" />
+          <stop offset="0" stopColor="#5B3A17" />
+          <stop offset="0.55" stopColor="#9A6A2C" />
+          <stop offset="1" stopColor="#E0AA4A" />
         </linearGradient>
       </defs>
       <path
@@ -35,14 +35,14 @@ export function LogoMark({ className }: { className?: string }) {
         <path
           d="M32 21 C32 28 32 40 32 47"
           fill="none"
-          stroke="#2E5A3C"
+          stroke="#4A2D17"
           strokeWidth="1.6"
           strokeLinecap="round"
         />
         <path
           d="M32 46 Q31 52 28.5 55"
           fill="none"
-          stroke="#2E5A3C"
+          stroke="#4A2D17"
           strokeWidth="1.6"
           strokeLinecap="round"
         />
@@ -66,7 +66,7 @@ export function Logo({
           <span className="font-display text-[1.35rem] font-semibold tracking-tight text-foreground">
             Dhara
           </span>
-          <span className="text-[0.62rem] font-semibold uppercase tracking-[0.28em] text-leaf">
+          <span className="text-[0.62rem] font-semibold uppercase tracking-[0.28em] text-gold-dark">
             Naturals
           </span>
         </span>

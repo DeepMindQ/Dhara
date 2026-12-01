@@ -11,8 +11,8 @@ const assurances = [
   {
     icon: Droplets,
     tint: "bg-leaf/15 text-leaf",
-    title: "Slow-pressed",
-    body: "Wooden ghani below 40°C, keeping aroma and nutrients intact.",
+    title: "Ganuga-pressed",
+    body: "Wooden ganuga below 40°C, keeping aroma and nutrients intact.",
   },
   {
     icon: Leaf,
@@ -30,7 +30,7 @@ const NAV = [
 
 export function Footer() {
   return (
-    <footer className="relative mt-auto bg-forest-deep text-cream/80">
+    <footer className="relative mt-auto bg-forest-deep text-cream/80 wood-grain">
       <div
         className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-leaf via-gold to-coral"
         aria-hidden="true"
@@ -39,9 +39,13 @@ export function Footer() {
         <div className="grid gap-10 border-b border-cream/10 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.2fr] lg:gap-16">
           <div>
             <Logo className="[&_span.text-foreground]:text-cream" />
-            <p className="mt-4 max-w-xs text-[0.83rem] leading-relaxed text-cream/60">
-              Sun-dried, slow-pressed oils, bilona ghee and raw honey from the
-              farms of Andhra Pradesh &amp; Telangana — delivered pure.
+            <p className="mt-3 text-[0.78rem] font-semibold tracking-wide text-gold/80">
+              <span className="font-telugu" lang="te">గానుగ నూనె</span> · Ganuga
+              Nune — wood-pressed the old way
+            </p>
+            <p className="mt-3 max-w-xs text-[0.83rem] leading-relaxed text-cream/60">
+              Sun-dried, ganuga-pressed oils, bilona ghee and raw honey from
+              the farms of Andhra Pradesh &amp; Telangana — delivered pure.
             </p>
             <ul className="mt-6 flex flex-col gap-2 text-[0.78rem] text-cream/60">
               <li className="flex items-center gap-2">

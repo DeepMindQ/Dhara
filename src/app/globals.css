@@ -41,7 +41,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* Dhara brand colors — vibrant harvest palette */
+  /* Dhara brand colors — wooden ganuga palette: walnut, oiled timber,
+     golden oil, terracotta brick, jute and olive (from the గానుగ scene) */
   --color-leaf: var(--leaf);
   --color-leaf-dark: var(--leaf-dark);
   --color-forest: var(--forest);
@@ -57,95 +58,95 @@
 
 :root {
   --radius: 0.9rem;
-  --background: #fffef8;
-  --foreground: #13291e;
-  --card: #ffffff;
-  --card-foreground: #13291e;
-  --popover: #ffffff;
-  --popover-foreground: #13291e;
-  --primary: #0f8a4d;
-  --primary-foreground: #f2fff5;
-  --secondary: #e6f8e9;
-  --secondary-foreground: #0d6b3a;
-  --muted: #f4efdd;
-  --muted-foreground: #5f6b57;
-  --accent: #ffedc0;
-  --accent-foreground: #8a5a09;
-  --destructive: #dc4a24;
-  --border: #e9e3cd;
-  --input: #ddd6bd;
-  --ring: #0f8a4d;
-  --chart-1: #0f8a4d;
-  --chart-2: #2bb567;
-  --chart-3: #f5a524;
-  --chart-4: #e8552c;
-  --chart-5: #14b8a6;
-  --sidebar: #e6f8e9;
-  --sidebar-foreground: #13291e;
-  --sidebar-primary: #0f8a4d;
-  --sidebar-primary-foreground: #f2fff5;
-  --sidebar-accent: #ffedc0;
-  --sidebar-accent-foreground: #8a5a09;
-  --sidebar-border: #e9e3cd;
-  --sidebar-ring: #0f8a4d;
-  /* brand */
-  --leaf: #2bb567;
-  --leaf-dark: #0f8a4d;
-  --forest: #0a3b26;
-  --forest-deep: #062a1b;
-  --cream: #fff8e7;
-  --sand: #f6efda;
-  --mint: #e6f8e9;
-  --gold: #f5a524;
-  --gold-dark: #d97706;
-  --coral: #e8552c;
-  --sky-teal: #0ea5a4;
+  --background: #f8f1df;
+  --foreground: #3a2313;
+  --card: #fffaf0;
+  --card-foreground: #3a2313;
+  --popover: #fffaf0;
+  --popover-foreground: #3a2313;
+  --primary: #8a5a24;
+  --primary-foreground: #fdf6e3;
+  --secondary: #f1e3c1;
+  --secondary-foreground: #6e4a1e;
+  --muted: #ede0bf;
+  --muted-foreground: #7c6a4a;
+  --accent: #f3dd9e;
+  --accent-foreground: #7a4c10;
+  --destructive: #b4471f;
+  --border: #e3d3ab;
+  --input: #d9c79c;
+  --ring: #8a5a24;
+  --chart-1: #8a5a24;
+  --chart-2: #d9a13b;
+  --chart-3: #b4471f;
+  --chart-4: #6f7d3e;
+  --chart-5: #c9b06a;
+  --sidebar: #f1e3c1;
+  --sidebar-foreground: #3a2313;
+  --sidebar-primary: #8a5a24;
+  --sidebar-primary-foreground: #fdf6e3;
+  --sidebar-accent: #f3dd9e;
+  --sidebar-accent-foreground: #7a4c10;
+  --sidebar-border: #e3d3ab;
+  --sidebar-ring: #8a5a24;
+  /* brand — oiled wood & golden press */
+  --leaf: #b07a33;
+  --leaf-dark: #8a5a24;
+  --forest: #4a2d17;
+  --forest-deep: #2b1a0c;
+  --cream: #f8ecd0;
+  --sand: #ead9ae;
+  --mint: #f1e3c1;
+  --gold: #d9a13b;
+  --gold-dark: #a96f14;
+  --coral: #b4471f;
+  --sky-teal: #6f7d3e;
 }
 
 .dark {
-  --background: #0a1f13;
-  --foreground: #e9f3e6;
-  --card: #102a1c;
-  --card-foreground: #e9f3e6;
-  --popover: #122d1e;
-  --popover-foreground: #e9f3e6;
-  --primary: #2bb567;
-  --primary-foreground: #062a1b;
-  --secondary: #173c26;
-  --secondary-foreground: #a9e8bd;
-  --muted: #14311f;
-  --muted-foreground: #9db8a0;
-  --accent: #3c2f10;
-  --accent-foreground: #f5c563;
-  --destructive: #f0673d;
-  --border: #1d3a28;
-  --input: #23402e;
-  --ring: #2bb567;
-  --chart-1: #2bb567;
-  --chart-2: #a9e8bd;
-  --chart-3: #f5a524;
-  --chart-4: #f0673d;
-  --chart-5: #14b8a6;
-  --sidebar: #102a1c;
-  --sidebar-foreground: #e9f3e6;
-  --sidebar-primary: #2bb567;
-  --sidebar-primary-foreground: #062a1b;
-  --sidebar-accent: #173c26;
-  --sidebar-accent-foreground: #a9e8bd;
-  --sidebar-border: #1d3a28;
-  --sidebar-ring: #2bb567;
+  --background: #221407;
+  --foreground: #f0e2c4;
+  --card: #2e1c0c;
+  --card-foreground: #f0e2c4;
+  --popover: #2e1c0c;
+  --popover-foreground: #f0e2c4;
+  --primary: #c98f3f;
+  --primary-foreground: #221407;
+  --secondary: #3a2410;
+  --secondary-foreground: #d9b46a;
+  --muted: #33200d;
+  --muted-foreground: #b3a077;
+  --accent: #4a3512;
+  --accent-foreground: #e3bb6a;
+  --destructive: #d05a2b;
+  --border: #3f2812;
+  --input: #46301a;
+  --ring: #c98f3f;
+  --chart-1: #c98f3f;
+  --chart-2: #d9a13b;
+  --chart-3: #d05a2b;
+  --chart-4: #93a15a;
+  --chart-5: #c9b06a;
+  --sidebar: #2e1c0c;
+  --sidebar-foreground: #f0e2c4;
+  --sidebar-primary: #c98f3f;
+  --sidebar-primary-foreground: #221407;
+  --sidebar-accent: #3a2410;
+  --sidebar-accent-foreground: #d9b46a;
+  --sidebar-border: #3f2812;
+  --sidebar-ring: #c98f3f;
   /* brand */
-  --leaf: #2bb567;
-  --leaf-dark: #34c073;
-  --forest: #e9f3e6;
-  --forest-deep: #0a1f13;
-  --cream: #0a1f13;
-  --sand: #14311f;
-  --mint: #173c26;
-  --gold: #f5b93d;
-  --gold-dark: #f5a524;
-  --coral: #f0673d;
-  --sky-teal: #14b8a6;
+  --leaf: #c98f3f;
+  --leaf-dark: #d9a13b;
+  --forest: #f0e2c4;
+  --forest-deep: #221407;
+  --cream: #221407;
+  --sand: #33200d;
+  --mint: #3a2410;
+  --gold: #e0b155;
+  --gold-dark: #c98f3f;
+  --coral: #d05a2b;
+  --sky-teal: #93a15a;
 }
 
 @layer base {
@@ -158,12 +159,14 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    /* faint jute-paper grain across parchment surfaces */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.16 0 0 0 0 0.06 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23p)'/%3E%3C/svg%3E");
   }
   ::selection {
-    background: #ffe9ad;
-    color: #6b430a;
+    background: #f2dca2;
+    color: #5a3a10;
   }
-  /* vibrant slim scrollbar */
+  /* walnut scrollbar */
   *::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -182,6 +185,23 @@
 
 @utility font-display {
   font-family: var(--font-fraunces), Georgia, serif;
+}
+
+/* Telugu script (గానుగ నూనె) — self-hosted Noto Sans Telugu with
+   system fallbacks, so the branding renders on every device */
+@utility font-telugu {
+  font-family: var(--font-telugu), "Noto Sans Telugu", "Nirmala UI",
+    "Kohinoor Telugu", "Telugu Sangam MN", sans-serif;
+}
+
+/* weathered timber planks for dark walnut sections (hero, story, ticker,
+   footer) — plank joints + fine grain, drawn with layered gradients */
+@utility wood-grain {
+  background-image:
+    repeating-linear-gradient(to right, rgb(24 12 4 / 0.2) 0 2px, transparent 2px 176px),
+    repeating-linear-gradient(to right, rgb(255 232 186 / 0.05) 0 1px, transparent 1px 178px),
+    repeating-linear-gradient(to bottom, rgb(24 12 4 / 0.08) 0 1px, transparent 1px 13px),
+    repeating-linear-gradient(to bottom, rgb(255 236 190 / 0.03) 0 1px, transparent 1px 6px);
 }
 
 /* harvest ticker */

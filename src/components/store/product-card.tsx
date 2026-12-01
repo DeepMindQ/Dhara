@@ -28,7 +28,7 @@ function ProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[0_2px_10px_-6px_rgba(10,59,38,0.18)] transition-all duration-300 hover:-translate-y-1.5 hover:border-leaf/40 hover:shadow-[0_20px_40px_-18px_rgba(15,138,77,0.35)]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[0_2px_10px_-6px_rgba(74,45,23,0.18)] transition-all duration-300 hover:-translate-y-1.5 hover:border-leaf/40 hover:shadow-[0_20px_40px_-18px_rgba(138,90,36,0.35)]">
       <div className="relative aspect-square overflow-hidden bg-sand">
         <img
           src={asset(product.image)}
@@ -77,7 +77,7 @@ function ProductCard({ product }: { product: Product }) {
               aria-pressed={i === packIdx}
               className={`min-h-9 rounded-full border px-3 py-1.5 text-[0.72rem] font-bold transition-colors ${
                 i === packIdx
-                  ? "border-transparent bg-gradient-to-r from-leaf-dark to-leaf text-white shadow-[0_6px_14px_-6px_rgba(15,138,77,0.55)]"
+                  ? "border-transparent bg-gradient-to-r from-leaf-dark to-leaf text-white shadow-[0_6px_14px_-6px_rgba(138,90,36,0.55)]"
                   : "border-border bg-background text-muted-foreground hover:border-leaf/60 hover:text-leaf-dark"
               }`}
             >
@@ -100,7 +100,7 @@ function ProductCard({ product }: { product: Product }) {
               onClick={handleAdd}
               size="sm"
               aria-label={`Add ${product.name} ${pack.label} to basket`}
-              className="h-9 gap-1.5 rounded-full bg-gradient-to-r from-leaf-dark to-leaf px-4 text-[0.8rem] font-bold text-white shadow-[0_8px_18px_-8px_rgba(15,138,77,0.65)] transition-all hover:shadow-[0_10px_22px_-8px_rgba(15,138,77,0.8)]"
+              className="h-9 gap-1.5 rounded-full bg-gradient-to-r from-leaf-dark to-leaf px-4 text-[0.8rem] font-bold text-white shadow-[0_8px_18px_-8px_rgba(138,90,36,0.65)] transition-all hover:shadow-[0_10px_22px_-8px_rgba(138,90,36,0.8)]"
             >
               {adding ? (
                 <Check className="h-4 w-4" aria-hidden="true" />

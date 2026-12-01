@@ -202,7 +202,7 @@ export function CheckoutDialog({
             </Button>
             <Button
               onClick={() => handleClose(false)}
-              className="w-full rounded-full bg-gradient-to-r from-leaf-dark to-leaf font-bold text-white shadow-[0_10px_24px_-10px_rgba(15,138,77,0.7)]"
+              className="w-full rounded-full bg-gradient-to-r from-leaf-dark to-leaf font-bold text-white shadow-[0_10px_24px_-10px_rgba(138,90,36,0.7)]"
             >
               Back to the shelf
             </Button>
@@ -419,7 +419,7 @@ export function CheckoutDialog({
                 <Button
                   type="submit"
                   disabled={submitting || items.length === 0}
-                  className="h-11 w-full rounded-full bg-gradient-to-r from-leaf-dark to-leaf text-[0.95rem] font-bold text-white shadow-[0_12px_26px_-10px_rgba(15,138,77,0.7)] hover:shadow-[0_14px_30px_-10px_rgba(15,138,77,0.85)] disabled:opacity-50"
+                  className="h-11 w-full rounded-full bg-gradient-to-r from-leaf-dark to-leaf text-[0.95rem] font-bold text-white shadow-[0_12px_26px_-10px_rgba(138,90,36,0.7)] hover:shadow-[0_14px_30px_-10px_rgba(138,90,36,0.85)] disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   {submitting ? "Placing order…" : `Place order · ${formatINR(total)}`}

@@ -23,21 +23,21 @@ const sources = [
     place: "Vijayawada",
     what: "Sesame, nuvupappu, jaggery",
     note: "White & black sesame, chemical-free jaggery",
-    tint: "from-sky-teal to-emerald-400",
+    tint: "from-sky-teal to-[#93a15a]",
     chip: "bg-sky-teal/10 text-sky-teal",
   },
   {
     place: "Hyderabad",
     what: "Castor, black mustard",
     note: "Household staples, pure pressed",
-    tint: "from-coral to-orange-400",
+    tint: "from-coral to-[#cf7242]",
     chip: "bg-coral/10 text-coral",
   },
   {
     place: "Guntur",
     what: "Multi-floral honey",
     note: "Raw, unpasteurised, single apiary",
-    tint: "from-gold-dark to-amber-300",
+    tint: "from-gold-dark to-[#e9c069]",
     chip: "bg-accent text-accent-foreground",
   },
   {
@@ -86,7 +86,7 @@ export function Sources() {
               key={s.place}
               variants={{ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 } }}
               transition={{ duration: 0.45 }}
-              className="group relative overflow-hidden rounded-2xl border border-border/70 bg-card p-5 transition-all hover:-translate-y-1 hover:shadow-[0_18px_36px_-18px_rgba(10,59,38,0.3)]"
+              className="group relative overflow-hidden rounded-2xl border border-border/70 bg-card p-5 transition-all hover:-translate-y-1 hover:shadow-[0_18px_36px_-18px_rgba(74,45,23,0.3)]"
             >
               <div
                 className={`absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r ${s.tint}`}

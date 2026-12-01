@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Fraunces, Inter, Noto_Sans_Telugu } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { BASE_PATH } from "@/lib/asset";
 import "./globals.css";
@@ -17,13 +17,23 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+const telugu = Noto_Sans_Telugu({
+  variable: "--font-telugu",
+  subsets: ["telugu"],
+  weight: ["400", "600", "700"],
+});
+
 export const metadata: Metadata = {
-  title: "Dhara Naturals — Sun-Dried, Slow-Pressed Oils & Farm Staples",
+  title: "Dhara Naturals — గానుగ నూనె · Ganuga Nune · Wood-Pressed Oils & Farm Staples",
   description:
-    "Cold-pressed groundnut, coconut, sesame and mustard oils, bilona ghee, raw multi-floral honey and sugar-free jaggery — sun-dried, single-origin and delivered pure from the farms of Andhra Pradesh.",
+    "Ganuga-pressed (wooden ghani) groundnut, coconut, sesame and mustard oils, bilona ghee, raw multi-floral honey and sugar-free jaggery — sun-dried, single-origin and delivered pure from the farms of Andhra Pradesh.",
   keywords: [
     "Dhara Naturals",
+    "ganuga nune",
+    "గానుగ నూనె",
+    "wood pressed oils",
     "cold pressed oils",
+    "ganuga oil",
     "groundnut oil",
     "coconut oil",
     "bilona ghee",
@@ -35,9 +45,9 @@ export const metadata: Metadata = {
     icon: `${BASE_PATH}/logo.svg`,
   },
   openGraph: {
-    title: "Dhara Naturals",
+    title: "Dhara Naturals — గానుగ నూనె",
     description:
-      "Sun-dried, slow-pressed oils, bilona ghee, raw honey and farm staples — delivered pure.",
+      "Ganuga-pressed oils, bilona ghee, raw honey and farm staples — delivered pure.",
     siteName: "Dhara Naturals",
     type: "website",
   },
@@ -51,7 +61,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${fraunces.variable} ${inter.variable} antialiased bg-background text-foreground`}
+        className={`${fraunces.variable} ${inter.variable} ${telugu.variable} antialiased bg-background text-foreground`}
       >
         <ThemeProvider
           attribute="class"

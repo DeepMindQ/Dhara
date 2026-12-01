@@ -1,6 +1,11 @@
-const ITEMS = [
+import type { ReactNode } from "react";
+
+const ITEMS: ReactNode[] = [
   "Sun-Dried",
-  "Slow-Pressed",
+  <>
+    Ganuga Nune · <span className="font-telugu" lang="te">గానుగ నూనె</span>
+  </>,
+  "Wood-Pressed",
   "Sulphur-Free",
   "Single-Origin",
   "Bilona Ghee",
@@ -14,7 +19,7 @@ export function Ticker() {
   return (
     <section
       aria-label="Our practices"
-      className="relative overflow-hidden border-y border-gold/30 bg-forest-deep py-4"
+      className="relative overflow-hidden border-y border-gold/30 bg-forest-deep py-4 wood-grain"
     >
       <div
         className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-forest-deep via-forest-deep/70 to-transparent"
@@ -27,7 +32,7 @@ export function Ticker() {
       <div className="flex w-max animate-marquee items-center gap-8">
         {row.map((item, i) => (
           <span
-            key={`${item}-${i}`}
+            key={i}
             className="flex items-center gap-8 font-display text-lg font-semibold italic text-gold/90"
           >
             {item}
