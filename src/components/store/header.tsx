@@ -3,7 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { Moon, Sun, ShoppingCart, Menu, Phone, BadgeCheck } from "lucide-react";
+import {
+  Moon,
+  Sun,
+  ShoppingCart,
+  Menu,
+  Phone,
+  BadgeCheck,
+  UserRound,
+  Sparkles,
+} from "lucide-react";
 import { Logo } from "./logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,9 +23,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCart, cartCount } from "@/lib/cart";
+import { useAuth, initialsOf } from "@/lib/auth";
+import { useUI } from "@/lib/ui";
+import { SearchBox } from "./search";
 
 const NAV = [
   { href: "#shop", label: "Shop" },
+  { href: "#bundles", label: "Bundles" },
   { href: "#story", label: "Our Story" },
   { href: "#sources", label: "Sources" },
 ];
@@ -27,29 +40,32 @@ export function Header() {
   const items = useCart((s) => s.items);
   const setCartOpen = useCart((s) => s.setCartOpen);
   const count = cartCount(items);
+  const user = useAuth((s) => s.user);
+  const setAccountOpen = useUI((s) => s.setAccountOpen);
+  const setAuthOpen = useUI((s) => s.setAuthOpen);
 
   React.useEffect(() => setMounted(true), []);
 
   return (
     <div className="sticky top-0 z-40 w-full">
-      {/* announcement bar — honey amber gradient */}
-      <div className="bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-4 py-2 text-center">
+      {/* vibrant harvest-sale bar */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-4 py-2 text-center">
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-coral/25 via-transparent to-coral/25"
+          aria-hidden="true"
+        />
         <p className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[0.72rem] font-bold tracking-wide text-forest-deep sm:text-xs">
           <span className="inline-flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Harvest Sale — flat ₹50 off your first order
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-forest-deep/85 px-2.5 py-0.5 text-[0.66rem] font-bold uppercase tracking-widest text-gold">
+            code: WELCOME50
+          </span>
+          <span className="hidden items-center gap-1.5 sm:inline-flex">
             <BadgeCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Sun-Dried &amp; Sulphur-Free
+            Sulphur-free · COD Available · FREE delivery above ₹999
           </span>
-          <span aria-hidden="true" className="hidden text-forest-deep/40 sm:inline">
-            •
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />
-            COD Available
-          </span>
-          <span aria-hidden="true" className="hidden text-forest-deep/40 sm:inline">
-            •
-          </span>
-          <span>FREE delivery above ₹999</span>
         </p>
       </div>
 
@@ -60,12 +76,16 @@ export function Header() {
             <Logo />
           </Link>
 
+          <div className="hidden flex-1 justify-center px-4 lg:flex">
+            <SearchBox />
+          </div>
+
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
             {NAV.map((n) => (
               <a
                 key={n.href}
                 href={n.href}
-                className="rounded-full px-4 py-2 text-sm font-semibold text-foreground/80 transition-all hover:bg-secondary hover:text-leaf-dark"
+                className="rounded-full px-3.5 py-2 text-sm font-semibold text-foreground/80 transition-all hover:bg-secondary hover:text-leaf-dark"
               >
                 {n.label}
               </a>
@@ -86,6 +106,34 @@ export function Header() {
                 ) : (
                   <Moon className="h-[1.1rem] w-[1.1rem]" />
                 )}
+              </Button>
+            )}
+
+            {/* account */}
+            {mounted && user ? (
+              <Button
+                size="sm"
+                onClick={() => setAccountOpen(true)}
+                className="relative h-10 gap-2 rounded-full bg-forest px-3.5 text-sm font-bold text-cream shadow-[0_8px_20px_-8px_rgba(43,26,12,0.6)] transition-all hover:-translate-y-0.5"
+                aria-label={`Open account for ${user.name}`}
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-gold to-gold-dark text-[0.6rem] font-bold text-forest-deep">
+                  {initialsOf(user.name)}
+                </span>
+                <span className="hidden max-24 truncate sm:inline">
+                  {user.name.split(" ")[0]}
+                </span>
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setAuthOpen(true)}
+                className="h-10 gap-1.5 rounded-full px-3 text-sm font-semibold text-foreground/75 hover:text-foreground"
+                aria-label="Log in or create account"
+              >
+                <UserRound className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Login</span>
               </Button>
             )}
 

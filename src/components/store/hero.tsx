@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { asset } from "@/lib/asset";
+import { STORE_RATING } from "@/lib/social";
 import { Leaf, Sun, Droplets, Sparkles, Star } from "lucide-react";
 
 const stats = [
@@ -82,7 +83,31 @@ export function Hero() {
             <motion.p
               variants={fadeUp}
               transition={{ duration: 0.5 }}
-              className="mt-6 max-w-xl text-base leading-relaxed text-cream/85 sm:text-lg"
+              className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem] font-semibold text-gold"
+            >
+              <span className="inline-flex items-center gap-0.5">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <Star
+                    key={i}
+                    className={
+                      i <= Math.round(STORE_RATING.avg)
+                        ? "h-3.5 w-3.5 fill-gold text-gold"
+                        : "h-3.5 w-3.5 fill-transparent text-gold/50"
+                    }
+                    aria-hidden="true"
+                  />
+                ))}
+              </span>
+              <span className="text-cream">
+                {STORE_RATING.avg.toFixed(1)} average · {STORE_RATING.count}{" "}
+                verified kitchen reviews
+              </span>
+            </motion.p>
+
+            <motion.p
+              variants={fadeUp}
+              transition={{ duration: 0.5 }}
+              className="mt-2 max-w-xl text-base leading-relaxed text-cream/85 sm:text-lg"
             >
               From the red soils of Anantapur to the coconut groves of Tiptur —
               seeds dried under open sun, then pressed slow in a wooden{" "}

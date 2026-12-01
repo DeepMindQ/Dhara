@@ -63,6 +63,9 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
               className="mt-2 h-2 bg-sand [&>div]:bg-gradient-to-r [&>div]:from-leaf-dark [&>div]:to-leaf"
               aria-label="Progress towards free shipping"
             />
+            <p className="mt-2 text-[0.66rem] font-semibold text-gold-dark">
+              First order? Use code WELCOME50 at checkout for ₹50 off.
+            </p>
           </div>
         )}
 

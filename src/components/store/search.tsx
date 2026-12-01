@@ -1,0 +1,117 @@
+"use client";
+
+import * as React from "react";
+import { Search, X } from "lucide-react";
+import { CATALOG } from "@/lib/catalog";
+import { ratingFor } from "@/lib/social";
+import { useUI } from "@/lib/ui";
+import { formatINR } from "@/lib/format";
+import { asset } from "@/lib/asset";
+
+export function SearchBox() {
+  const [q, setQ] = React.useState("");
+  const [open, setOpen] = React.useState(false);
+  const openProduct = useUI((s) => s.openProduct);
+  const wrapRef = React.useRef<HTMLDivElement>(null);
+
+  const results = React.useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (needle.length < 2) return [];
+    return CATALOG.filter((c) =>
+      [c.name, c.tagline, c.category, c.source, c.material]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle)
+    ).slice(0, 6);
+  }, [q]);
+
+  const pick = (slug: string) => {
+    openProduct(slug);
+    setOpen(false);
+    setQ("");
+  };
+
+  return (
+    <div ref={wrapRef} className="relative hidden flex-1 max-w-xs lg:block">
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={q}
+          placeholder="Search oils, ghee, honey…"
+          aria-label="Search products"
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setOpen(false);
+            if (e.key === "Enter" && results[0]) pick(results[0].slug);
+          }}
+          className="h-10 w-full rounded-full border border-border bg-card pl-10 pr-9 text-[0.8rem] text-foreground placeholder:text-muted-foreground/70 focus:border-gold/60 focus:outline-none focus:ring-2 focus:ring-ring/20"
+        />
+        {q && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              setQ("");
+              setOpen(false);
+            }}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {open && results.length > 0 && (
+        <>
+          <button
+            type="button"
+            aria-hidden="true"
+            tabIndex={-1}
+            className="fixed inset-0 z-40 cursor-default"
+            onClick={() => setOpen(false)}
+          />
+          <ul className="absolute left-0 right-0 top-12 z-50 overflow-hidden rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
+            {results.map((c) => {
+              const r = ratingFor(c.slug);
+              return (
+                <li key={c.slug}>
+                  <button
+                    type="button"
+                    onClick={() => pick(c.slug)}
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-secondary/60"
+                  >
+                    <img
+                      src={asset(c.image)}
+                      alt=""
+                      className="h-10 w-10 rounded-lg object-cover"
+                      loading="lazy"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[0.82rem] font-semibold text-forest">
+                        {c.name}
+                      </span>
+                      <span className="block truncate text-[0.66rem] text-muted-foreground">
+                        {r.count > 0 ? `${r.avg.toFixed(1)}★ · ${r.count} reviews` : c.tagline}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[0.72rem] font-bold text-leaf-dark">
+                      from {formatINR(c.packs[0]?.price ?? 0)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}

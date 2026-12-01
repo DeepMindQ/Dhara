@@ -5,12 +5,16 @@ import { Header } from "./header";
 import { Hero } from "./hero";
 import { TrustStrip } from "./trust-strip";
 import { Shop } from "./shop";
+import { Bundles } from "./bundles";
 import { Story } from "./story";
 import { Sources } from "./sources";
 import { Ticker } from "./ticker";
 import { Footer } from "./footer";
 import { CartDrawer } from "./cart-drawer";
 import { CheckoutDialog } from "./checkout";
+import { ProductDialog } from "./product-dialog";
+import { AuthDialog } from "./auth-dialog";
+import { AccountDrawer } from "./account-drawer";
 import type { Product } from "@/lib/types";
 
 export function Storefront({ products }: { products: Product[] }) {
@@ -23,6 +27,7 @@ export function Storefront({ products }: { products: Product[] }) {
         <Hero />
         <TrustStrip />
         <Shop products={products} />
+        <Bundles />
         <Story />
         <Sources />
         <Ticker />
@@ -30,6 +35,9 @@ export function Storefront({ products }: { products: Product[] }) {
       <Footer />
       <CartDrawer onCheckout={() => setCheckoutOpen(true)} />
       <CheckoutDialog open={checkoutOpen} onOpenChange={setCheckoutOpen} />
+      <ProductDialog />
+      <AuthDialog />
+      <AccountDrawer />
     </div>
   );
 }

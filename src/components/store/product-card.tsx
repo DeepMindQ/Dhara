@@ -2,19 +2,25 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { MapPin, Plus, Check, Sparkles } from "lucide-react";
+import { MapPin, Plus, Check, Sparkles, Eye, Flame } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { asset } from "@/lib/asset";
 import { useCart } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
+import { ratingFor, LOW_STOCK } from "@/lib/social";
+import { useUI } from "@/lib/ui";
+import { Stars } from "./stars";
 import type { Pack, Product } from "@/lib/types";
 
 function ProductCard({ product }: { product: Product }) {
   const add = useCart((s) => s.add);
+  const openProduct = useUI((s) => s.openProduct);
   const [packIdx, setPackIdx] = React.useState(0);
   const [adding, setAdding] = React.useState(false);
   const pack: Pack | undefined = product.packs[packIdx];
+  const rating = React.useMemo(() => ratingFor(product.slug), [product.slug]);
+  const low = LOW_STOCK[product.slug];
 
   if (!pack) return null;
 
@@ -30,14 +36,21 @@ function ProductCard({ product }: { product: Product }) {
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[0_2px_10px_-6px_rgba(74,45,23,0.18)] transition-all duration-300 hover:-translate-y-1.5 hover:border-leaf/40 hover:shadow-[0_20px_40px_-18px_rgba(138,90,36,0.35)]">
       <div className="relative aspect-square overflow-hidden bg-sand">
-        <img
-          src={asset(product.image)}
-          alt={`${product.name} — ${product.material ?? "natural"} ${
-            product.source ? `from ${product.source}` : ""
-          }`}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
-          loading="lazy"
-        />
+        <button
+          type="button"
+          className="absolute inset-0 h-full w-full cursor-pointer"
+          onClick={() => openProduct(product.slug)}
+          aria-label={`Quick view ${product.name}`}
+        >
+          <img
+            src={asset(product.image)}
+            alt={`${product.name} — ${product.material ?? "natural"} ${
+              product.source ? `from ${product.source}` : ""
+            }`}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
+            loading="lazy"
+          />
+        </button>
         {product.featured && (
           <Badge className="absolute left-3 top-3 gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-forest-deep shadow-md">
             <Sparkles className="h-3 w-3" aria-hidden="true" />
@@ -49,13 +62,47 @@ function ProductCard({ product }: { product: Product }) {
             Save {formatINR(pack.save)}
           </Badge>
         ) : null}
+        {low ? (
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-forest-deep/85 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-gold backdrop-blur-sm">
+            <Flame className="h-3 w-3" aria-hidden="true" />
+            Only {low} left
+          </span>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => openProduct(product.slug)}
+          aria-label={`Quick view ${product.name}`}
+          className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-card/90 text-forest shadow-md backdrop-blur-sm transition-all hover:scale-110 hover:bg-card"
+        >
+          <Eye className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
 
       <div className="flex flex-1 flex-col p-4">
         <h3 className="font-display text-[1.05rem] font-semibold leading-snug text-forest">
-          {product.name}
+          <button
+            type="button"
+            className="cursor-pointer text-left transition-colors hover:text-leaf-dark"
+            onClick={() => openProduct(product.slug)}
+          >
+            {product.name}
+          </button>
         </h3>
-        <p className="mt-0.5 line-clamp-1 text-[0.78rem] text-muted-foreground">
+        <button
+          type="button"
+          className="mt-1 inline-flex items-center gap-1.5"
+          onClick={() => openProduct(product.slug)}
+          aria-label={`${product.name} — ${rating.avg.toFixed(1)} out of 5, ${rating.count} reviews`}
+        >
+          <Stars value={rating.avg} size={13} />
+          <span className="text-[0.68rem] font-bold text-forest/80">
+            {rating.avg.toFixed(1)}
+          </span>
+          <span className="text-[0.68rem] font-medium text-muted-foreground">
+            ({rating.count})
+          </span>
+        </button>
+        <p className="mt-1 line-clamp-1 text-[0.78rem] text-muted-foreground">
           {product.tagline}
         </p>
 

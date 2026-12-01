@@ -1,0 +1,196 @@
+"use client";
+
+import * as React from "react";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/lib/auth";
+import { useUI } from "@/lib/ui";
+import { Lock, Mail, Phone, UserRound, LogIn } from "lucide-react";
+
+function fieldError(v: string) {
+  return v.length > 0 ? undefined : "This field is required";
+}
+
+export function AuthDialog() {
+  const open = useUI((s) => s.authOpen);
+  const setAuthOpen = useUI((s) => s.setAuthOpen);
+  const { user, login, signup } = useAuth();
+
+  const [tab, setTab] = React.useState<"login" | "signup">("login");
+  const [loginEmail, setLoginEmail] = React.useState("");
+  const [loginPass, setLoginPass] = React.useState("");
+  const [suName, setSuName] = React.useState("");
+  const [suEmail, setSuEmail] = React.useState("");
+  const [suPhone, setSuPhone] = React.useState("");
+  const [suPass, setSuPass] = React.useState("");
+  const [error, setError] = React.useState("");
+
+  // if already logged in, close the dialog
+  React.useEffect(() => {
+    if (user && open) setAuthOpen(false);
+  }, [user, open, setAuthOpen]);
+
+  const doLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginEmail.trim() || !loginPass) {
+      setError("Enter your email and password");
+      return;
+    }
+    if (!login(loginEmail, loginPass)) {
+      setError("No account found with that email and password");
+      return;
+    }
+    setError("");
+    toast.success("Welcome back!");
+    setAuthOpen(false);
+    setLoginPass("");
+  };
+
+  const doSignup = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!suName.trim() || !suEmail.trim() || suPass.length < 6) {
+      setError("Fill your name, email and a password of at least 6 characters");
+      return;
+    }
+    const ok = signup(suName, suEmail, suPass, suPhone || undefined);
+    if (!ok) {
+      setError("An account with this email already exists — try logging in");
+      return;
+    }
+    setError("");
+    toast.success(`Welcome to Dhara Naturals, ${suName.split(" ")[0]}!`, {
+      description: "Your orders and subscriptions will be tracked in your account.",
+    });
+    setAuthOpen(false);
+    setSuPass("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setAuthOpen}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 font-display text-2xl text-forest">
+            <LogIn className="h-5 w-5 text-leaf-dark" aria-hidden="true" />
+            Your Dhara account
+          </DialogTitle>
+          <DialogDescription>
+            Track orders, manage monthly subscriptions and see your reviews.
+            Checkout stays simple — no account needed to buy.
+          </DialogDescription>
+        </DialogHeader>
+
+        <Tabs value={tab} onValueChange={(v) => { setTab(v as typeof tab); setError(""); }}>
+          <TabsList className="w-full rounded-full bg-secondary/70 p-1">
+            <TabsTrigger value="login" className="rounded-full data-[state=active]:bg-card">
+              Log in
+            </TabsTrigger>
+            <TabsTrigger value="signup" className="rounded-full data-[state=active]:bg-card">
+              Create account
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="login" className="mt-4">
+            <form onSubmit={doLogin} className="space-y-3">
+              <div className="relative">
+                <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  type="email"
+                  placeholder="Email address"
+                  className="h-11 rounded-full pl-10"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                />
+              </div>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  type="password"
+                  placeholder="Password"
+                  className="h-11 rounded-full pl-10"
+                  value={loginPass}
+                  onChange={(e) => setLoginPass(e.target.value)}
+                />
+              </div>
+              {error && (
+                <p className="text-[0.72rem] font-semibold text-destructive">{error}</p>
+              )}
+              <Button
+                type="submit"
+                className="h-11 w-full rounded-full bg-gradient-to-r from-leaf-dark to-leaf font-bold text-white shadow-[0_10px_22px_-10px_rgba(138,90,36,0.7)]"
+              >
+                Log in
+              </Button>
+            </form>
+          </TabsContent>
+
+          <TabsContent value="signup" className="mt-4">
+            <form onSubmit={doSignup} className="space-y-3">
+              <div className="relative">
+                <UserRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  placeholder="Full name"
+                  className="h-11 rounded-full pl-10"
+                  value={suName}
+                  onChange={(e) => setSuName(e.target.value)}
+                />
+              </div>
+              <div className="relative">
+                <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  type="email"
+                  placeholder="Email address"
+                  className="h-11 rounded-full pl-10"
+                  value={suEmail}
+                  onChange={(e) => setSuEmail(e.target.value)}
+                />
+              </div>
+              <div className="relative">
+                <Phone className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  inputMode="numeric"
+                  placeholder="Mobile (optional)"
+                  className="h-11 rounded-full pl-10"
+                  value={suPhone}
+                  onChange={(e) => setSuPhone(e.target.value)}
+                />
+              </div>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  type="password"
+                  placeholder="Password (min 6 characters)"
+                  className="h-11 rounded-full pl-10"
+                  value={suPass}
+                  onChange={(e) => setSuPass(e.target.value)}
+                />
+              </div>
+              {error && (
+                <p className="text-[0.72rem] font-semibold text-destructive">{error}</p>
+              )}
+              <Button
+                type="submit"
+                className="h-11 w-full rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark font-bold text-forest-deep shadow-[0_10px_22px_-10px_rgba(169,111,20,0.7)]"
+              >
+                Create my account
+              </Button>
+            </form>
+          </TabsContent>
+        </Tabs>
+
+        <p className="text-center text-[0.66rem] leading-relaxed text-muted-foreground">
+          Your account lives on this device — enough for a demo storefront with
+          no server. Connect it to a real backend anytime.
+        </p>
+      </DialogContent>
+    </Dialog>
+  );
+}

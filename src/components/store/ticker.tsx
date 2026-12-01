@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { STORE_RATING } from "@/lib/social";
 
 const ITEMS: ReactNode[] = [
   "Sun-Dried",
@@ -6,8 +7,11 @@ const ITEMS: ReactNode[] = [
     Ganuga Nune · <span className="font-telugu" lang="te">గానుగ నూనె</span>
   </>,
   "Wood-Pressed",
+  <>
+    {`${STORE_RATING.avg.toFixed(1)}\u2605 · ${STORE_RATING.count} verified reviews`}
+  </>,
+  "Subscribe & Save 10%",
   "Sulphur-Free",
-  "Single-Origin",
   "Bilona Ghee",
   "Raw Honey",
   "No Preservatives",

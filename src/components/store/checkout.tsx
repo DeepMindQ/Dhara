@@ -29,9 +29,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone } from "lucide-react";
+import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone, TicketPercent } from "lucide-react";
 import { useCart, cartSubtotal } from "@/lib/cart";
 import { formatINR, shippingFor } from "@/lib/format";
+import { COUPONS } from "@/lib/social";
+import { useAuth } from "@/lib/auth";
 import type { CartItem } from "@/lib/types";
 
 const formSchema = z.object({
@@ -73,12 +75,23 @@ export function CheckoutDialog({
 }) {
   const items = useCart((s) => s.items);
   const clear = useCart((s) => s.clear);
+  const user = useAuth((s) => s.user);
   const [submitting, setSubmitting] = React.useState(false);
   const [placed, setPlaced] = React.useState<PlacedOrder | null>(null);
+  const [couponInput, setCouponInput] = React.useState("");
+  const [coupon, setCoupon] = React.useState<
+    (typeof COUPONS)[keyof typeof COUPONS] | null
+  >(null);
+  const [couponMsg, setCouponMsg] = React.useState("");
 
   const subtotal = cartSubtotal(items);
   const shipping = shippingFor(subtotal);
-  const total = subtotal + shipping;
+  const discount = coupon
+    ? coupon.kind === "flat"
+      ? Math.min(coupon.value, subtotal)
+      : Math.round((subtotal * coupon.value) / 100)
+    : 0;
+  const total = subtotal + shipping - discount;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -93,6 +106,44 @@ export function CheckoutDialog({
       paymentMethod: "cod",
     },
   });
+
+  // Prefill from the logged-in account, and keep it fresh if the user
+  // logs in while the dialog is closed.
+  React.useEffect(() => {
+    if (user) {
+      form.reset({
+        customerName: form.getValues("customerName") || user.name,
+        phone: form.getValues("phone") || (user.phone ?? ""),
+        email: form.getValues("email") || user.email,
+        address: form.getValues("address"),
+        city: form.getValues("city"),
+        pincode: form.getValues("pincode"),
+        notes: form.getValues("notes"),
+        paymentMethod: form.getValues("paymentMethod") || "cod",
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.email]);
+
+  const applyCoupon = () => {
+    const code = couponInput.trim().toUpperCase();
+    const found = COUPONS[code];
+    if (!found) {
+      setCoupon(null);
+      setCouponMsg("That code is not valid.");
+      return;
+    }
+    if (subtotal < found.minSubtotal) {
+      setCoupon(null);
+      setCouponMsg(
+        `${code} needs a minimum order of ${formatINR(found.minSubtotal)}.`
+      );
+      return;
+    }
+    setCoupon(found);
+    setCouponMsg(`${code} applied — ${found.label.toLowerCase()}.`);
+    toast.success(`Coupon ${code} applied!`);
+  };
 
   const resetAll = () => {
     setPlaced(null);
@@ -113,6 +164,7 @@ export function CheckoutDialog({
         ...values,
         orderNo,
         total,
+        coupon: coupon?.code,
         items: items.map((i) => ({
           name: i.name,
           packLabel: i.packLabel,
@@ -139,6 +191,9 @@ export function CheckoutDialog({
         phone: values.phone,
       });
       clear();
+      setCoupon(null);
+      setCouponInput("");
+      setCouponMsg("");
       toast.success("Order placed!");
       setSubmitting(false);
     }, 700);
@@ -240,11 +295,57 @@ export function CheckoutDialog({
                     {shipping === 0 ? "Free" : formatINR(shipping)}
                   </span>
                 </li>
+                {discount > 0 && (
+                  <li className="flex justify-between font-semibold text-coral">
+                    <span>Coupon {coupon?.code}</span>
+                    <span className="tabular-nums">
+                      −{formatINR(discount)}
+                    </span>
+                  </li>
+                )}
                 <li className="flex justify-between font-semibold text-forest">
                   <span>Total</span>
                   <span className="tabular-nums">{formatINR(total)}</span>
                 </li>
               </ul>
+            )}
+
+            {items.length > 0 && (
+              <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <TicketPercent
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gold-dark"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      placeholder="Coupon code — try WELCOME50"
+                      className="h-9 rounded-full pl-9 text-[0.78rem] uppercase"
+                      aria-label="Coupon code"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={applyCoupon}
+                    className="h-9 rounded-full border-gold/50 font-bold text-gold-dark hover:bg-accent/40"
+                  >
+                    Apply
+                  </Button>
+                </div>
+                {couponMsg && (
+                  <p
+                    className={`mt-1.5 text-[0.66rem] font-semibold ${
+                      coupon ? "text-leaf-dark" : "text-destructive"
+                    }`}
+                  >
+                    {couponMsg}
+                  </p>
+                )}
+              </div>
             )}
 
             <Form {...form}>
