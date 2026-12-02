@@ -389,6 +389,52 @@
   animation-play-state: paused;
 }
 
+/* ——— curated packs: the moving shelf ———
+   Seamless loop: the card list renders twice and the track translates
+   by exactly one half. Card spacing comes from a trailing margin on
+   each <li>, so both halves stay equal and the loop never jumps. */
+@keyframes dhara-packs {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.packs-track {
+  animation: dhara-packs 58s linear infinite;
+  will-change: transform;
+}
+.packs-viewport:hover .packs-track,
+.packs-viewport:focus-within .packs-track {
+  animation-play-state: paused;
+}
+/* soft edge wash: cards dissolve into the band colour at the shelf edges
+   (matches the harvest-ticker treatment) instead of fading to clipped
+   half-read text. --packs-band mirrors the section's translucent band. */
+.packs-band {
+  --packs-band: color-mix(in srgb, var(--secondary) 45%, var(--background));
+}
+.packs-wash-l {
+  background: linear-gradient(to right, var(--packs-band), transparent);
+}
+.packs-wash-r {
+  background: linear-gradient(to left, var(--packs-band), transparent);
+}
+/* press-and-hold pause (works on touch; hover pause is also wired) */
+.packs-viewport.packs-hold .packs-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .packs-track {
+    animation: none;
+  }
+  .packs-viewport {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+}
+
 /* slow oil-drip float for hero emblem */
 @keyframes dhara-float {
   0%,

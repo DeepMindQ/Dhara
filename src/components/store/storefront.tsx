@@ -31,10 +31,10 @@ export function Storefront({ products }: { products: Product[] }) {
       <Header />
       <main className="flex-1">
         <Hero />
+        <Bundles />
         <TrustStrip />
         <Shop products={products} />
         <Method />
-        <Bundles />
         <Compare />
         <Testimonials />
         <Story />
