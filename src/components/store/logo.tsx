@@ -29,8 +29,8 @@ export function Logo({
       <LogoMark />
       {!compact && (
         <span className="flex flex-col leading-none">
-          <span className="font-cinzel text-[0.94rem] font-bold leading-none sm:text-[1.18rem]">
-            <span className="gold-text">DHARA</span>{" "}
+          <span className="font-cinzel text-[0.94rem] font-bold leading-none tracking-wide sm:text-[1.18rem]">
+            <span className="text-gold-dark">DHARA</span>{" "}
             <span className="text-leaf">NATURALS</span>
           </span>
           <span

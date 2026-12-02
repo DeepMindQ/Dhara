@@ -34,7 +34,7 @@ function ProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <article className="card-gold group relative flex h-full flex-col overflow-hidden rounded-2xl border border-gold/18 bg-card shadow-[0_10px_26px_-16px_rgba(0,0,0,0.7)]">
+    <article className="card-gold group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_10px_26px_-18px_rgba(59,44,24,0.4)]">
       <div className="relative aspect-square overflow-hidden bg-sand">
         <button
           type="button"
@@ -51,10 +51,10 @@ function ProductCard({ product }: { product: Product }) {
             loading="lazy"
           />
         </button>
-        {/* engraved bottom fade */}
+        {/* soft bottom fade over the photo */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-espresso-deep/55 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-espresso-deep/35 to-transparent"
         />
         {product.featured && (
           <Badge className="absolute left-3 top-3 gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-espresso-deep shadow-md">
@@ -87,7 +87,7 @@ function ProductCard({ product }: { product: Product }) {
         <h3 className="font-display text-[1.05rem] font-semibold leading-snug text-forest">
           <button
             type="button"
-            className="cursor-pointer text-left transition-colors hover:text-gold-light"
+            className="cursor-pointer text-left transition-colors hover:text-leaf-dark"
             onClick={() => openProduct(product.slug)}
           >
             {product.name}
@@ -129,8 +129,8 @@ function ProductCard({ product }: { product: Product }) {
               aria-pressed={i === packIdx}
               className={`min-h-9 rounded-full border px-3 py-1.5 text-[0.72rem] font-bold transition-all duration-300 ${
                 i === packIdx
-                  ? "border-gold/70 bg-gradient-to-r from-gold-dark to-gold text-espresso-deep shadow-[0_6px_16px_-6px_rgba(217,161,59,0.6)]"
-                  : "border-gold/20 bg-cream/[0.04] text-cream/70 hover:border-gold/45 hover:text-gold-light"
+                  ? "border-leaf-dark/60 bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.18)]"
+                  : "border-border bg-secondary text-forest/75 hover:border-leaf/50 hover:text-leaf-dark"
               }`}
             >
               {p.sub}
@@ -141,7 +141,7 @@ function ProductCard({ product }: { product: Product }) {
         <div className="mt-auto pt-3.5">
           <div className="flex items-end justify-between gap-2">
             <div className="flex flex-col">
-              <span className="font-display text-lg font-semibold leading-none text-gold-light">
+              <span className="font-display text-lg font-semibold leading-none text-forest">
                 {formatINR(pack.price)}
               </span>
               <span className="mt-1 text-[0.66rem] font-semibold text-muted-foreground">
@@ -152,7 +152,7 @@ function ProductCard({ product }: { product: Product }) {
               onClick={handleAdd}
               size="sm"
               aria-label={`Add ${product.name} ${pack.label} to basket`}
-              className="btn-sheen h-9 gap-1.5 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-4 text-[0.8rem] font-bold text-espresso-deep shadow-[0_8px_20px_-8px_rgba(217,161,59,0.7)] transition-all hover:shadow-[0_12px_26px_-8px_rgba(217,161,59,0.85)] active:translate-y-0"
+              className="btn-sheen h-9 gap-1.5 rounded-full bg-primary px-4 text-[0.8rem] font-bold text-primary-foreground shadow-[0_8px_20px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:bg-leaf-dark hover:shadow-[0_12px_26px_-8px_rgba(46,91,60,0.7),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.25)]"
             >
               {adding ? (
                 <Check className="h-4 w-4" aria-hidden="true" />
@@ -170,7 +170,7 @@ function ProductCard({ product }: { product: Product }) {
 
 function ProductCardSkeleton() {
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-gold/18 bg-card">
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card">
       <div className="aspect-square animate-pulse bg-sand" />
       <div className="flex flex-1 flex-col gap-2.5 p-4">
         <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />

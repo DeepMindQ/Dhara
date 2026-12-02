@@ -125,7 +125,7 @@ export function AuthDialog() {
               )}
               <Button
                 type="submit"
-                className="h-11 w-full rounded-full bg-gradient-to-r from-leaf-dark to-leaf font-bold text-white shadow-[0_10px_22px_-10px_rgba(138,90,36,0.7)]"
+                className="h-11 w-full rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_22px_-10px_rgba(46,91,60,0.55)]"
               >
                 Log in
               </Button>
@@ -178,7 +178,7 @@ export function AuthDialog() {
               )}
               <Button
                 type="submit"
-                className="h-11 w-full rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark font-bold text-espresso-deep shadow-[0_10px_22px_-10px_rgba(169,111,20,0.7)]"
+                className="btn-sheen h-11 w-full rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 font-bold"
               >
                 Create my account
               </Button>

@@ -161,7 +161,7 @@ export function Testimonials() {
         </motion.ul>
 
         <motion.div
-          className="mx-auto mt-10 flex max-w-3xl flex-col items-center gap-3 rounded-2xl border border-gold/30 bg-gradient-to-r from-gold/10 via-gold/15 to-gold/10 px-6 py-6 text-center sm:flex-row sm:justify-between sm:text-left"
+          className="mx-auto mt-10 flex max-w-3xl flex-col items-center gap-3 rounded-2xl border border-leaf/30 bg-accent px-6 py-6 text-center sm:flex-row sm:justify-between sm:text-left"
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.4 }}
@@ -180,7 +180,7 @@ export function Testimonials() {
           <Button
             asChild
             size="lg"
-            className="h-11 shrink-0 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-6 text-[0.9rem] font-bold text-espresso-deep shadow-[0_12px_28px_-10px_rgba(217,161,59,0.65)] transition-all hover:-translate-y-0.5"
+            className="btn-sheen h-11 shrink-0 rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 px-6 text-[0.9rem] font-bold"
           >
             <a href="#shop">Shop the harvest</a>
           </Button>

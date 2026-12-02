@@ -42,8 +42,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* Dhara brand — the wooden-oil-barrel cellar: dark espresso timber,
-     aged gold, deep forest green, warm cream lettering */
+  /* Dhara brand — the Sunlit Mill: warm linen canvas, deep leaf green,
+     walnut timber, aged brass. Wood is an accent, not the room. */
   --color-espresso: var(--espresso);
   --color-espresso-deep: var(--espresso-deep);
   --color-leaf: var(--leaf);
@@ -60,98 +60,121 @@
   --color-sky-teal: var(--sky-teal);
 }
 
+/* ————————————————————————————————————————————————
+   SUNLIT MILL — light (default)
+   canvas: warm linen · primary: mill green · wood: walnut bands
+   ———————————————————————————————————————————————— */
 :root {
   --radius: 0.9rem;
-  --background: #17100a;
-  --foreground: #efe1c2;
-  --card: #20140a;
-  --card-foreground: #efe1c2;
-  --popover: #241608;
-  --popover-foreground: #efe1c2;
-  --primary: #d9a13b;
-  --primary-foreground: #241608;
-  --secondary: #261808;
-  --secondary-foreground: #d9b46a;
-  --muted: #2a1b0c;
-  --muted-foreground: #cfc08c;
-  --accent: #32200e;
-  --accent-foreground: #e3bb6a;
-  --destructive: #d05a2b;
-  --border: #3a2712;
-  --input: #3f2a15;
-  --ring: #d9a13b;
-  --chart-1: #d9a13b;
-  --chart-2: #b27f2b;
-  --chart-3: #d05a2b;
-  --chart-4: #7d9a4e;
-  --chart-5: #c9b06a;
-  --sidebar: #241608;
-  --sidebar-foreground: #efe1c2;
-  --sidebar-primary: #d9a13b;
-  --sidebar-primary-foreground: #241608;
-  --sidebar-accent: #32200e;
-  --sidebar-accent-foreground: #e3bb6a;
-  --sidebar-border: #3a2712;
-  --sidebar-ring: #d9a13b;
-  /* brand — oiled barrel wood & aged gold */
-  --espresso: #211408;
-  --espresso-deep: #120b05;
-  --leaf: #6aa872;
-  --leaf-dark: #2e6a3a;
-  --forest: #f2e6cb;
-  --forest-deep: #d9b46a;
-  --cream: #f6ecd2;
-  --sand: #2a1b0c;
-  --mint: #241608;
-  --gold: #d9a13b;
-  --gold-dark: #a96f14;
-  --gold-light: #f2d492;
-  --coral: #d05a2b;
-  --sky-teal: #8fa356;
+  --background: #f7f3e9;
+  --foreground: #33291b;
+  --card: #fefcf5;
+  --card-foreground: #33291b;
+  --popover: #fffef8;
+  --popover-foreground: #33291b;
+  --primary: #2e5b3c;
+  --primary-foreground: #f7f3e5;
+  --secondary: #efe7d5;
+  --secondary-foreground: #63502f;
+  --muted: #f1eada;
+  --muted-foreground: #7c6e57;
+  --accent: #e3eedd;
+  --accent-foreground: #2e5b3c;
+  --destructive: #b5471f;
+  --border: #e4daca;
+  --input: #dbd2bf;
+  --ring: #2e5b3c;
+  --chart-1: #2e5b3c;
+  --chart-2: #a87c3e;
+  --chart-3: #b5471f;
+  --chart-4: #6e8b4e;
+  --chart-5: #8a6527;
+  --sidebar: #fffef8;
+  --sidebar-foreground: #33291b;
+  --sidebar-primary: #2e5b3c;
+  --sidebar-primary-foreground: #f7f3e5;
+  --sidebar-accent: #e3eedd;
+  --sidebar-accent-foreground: #2e5b3c;
+  --sidebar-border: #e4daca;
+  --sidebar-ring: #2e5b3c;
+  /* brand */
+  --espresso: #3b2c18;
+  --espresso-deep: #291e0f;
+  --leaf: #3f7350;
+  --leaf-dark: #2e5b3c;
+  --forest: #3b3021;
+  --forest-deep: #8a6527;
+  --cream: #f5eedc;
+  --sand: #efe7d3;
+  --mint: #e3eedd;
+  --gold: #a87c3e;
+  --gold-dark: #87632a;
+  --gold-light: #c2a061;
+  --coral: #b5471f;
+  --sky-teal: #6e8b4e;
+  /* paper grain — barely-there linen speckle */
+  --body-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.36 0 0 0 0 0.26 0 0 0 0.03 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23p)'/%3E%3C/svg%3E");
+  /* shimmer stops for brass text */
+  --shimmer-a: #87632a;
+  --shimmer-b: #c2a061;
+  --shimmer-c: #e8d9ae;
 }
 
+/* ————————————————————————————————————————————————
+   MILL AT NIGHT — dark (toggle)
+   umber cellar with leaf green + brass; wood stays warm
+   ———————————————————————————————————————————————— */
 .dark {
-  --background: #100a05;
-  --foreground: #e8d9b8;
-  --card: #1a1007;
-  --card-foreground: #e8d9b8;
-  --popover: #1e1206;
-  --popover-foreground: #e8d9b8;
-  --primary: #c98f3f;
-  --primary-foreground: #1a1007;
-  --secondary: #201409;
-  --secondary-foreground: #c9a45e;
-  --muted: #231708;
-  --muted-foreground: #bfae7f;
-  --accent: #2b1c0c;
-  --accent-foreground: #d3ab5c;
-  --destructive: #c25225;
-  --border: #31200e;
-  --input: #362311;
-  --ring: #c98f3f;
-  --sidebar: #1a1007;
-  --sidebar-foreground: #e8d9b8;
-  --sidebar-primary: #c98f3f;
-  --sidebar-primary-foreground: #1a1007;
-  --sidebar-accent: #2b1c0c;
-  --sidebar-accent-foreground: #d3ab5c;
-  --sidebar-border: #31200e;
-  --sidebar-ring: #c98f3f;
+  --background: #191410;
+  --foreground: #e7ddc7;
+  --card: #211a12;
+  --card-foreground: #e7ddc7;
+  --popover: #261f15;
+  --popover-foreground: #e7ddc7;
+  --primary: #7ca473;
+  --primary-foreground: #10190e;
+  --secondary: #2a2216;
+  --secondary-foreground: #d8c9a5;
+  --muted: #2a2318;
+  --muted-foreground: #b7a88a;
+  --accent: #263021;
+  --accent-foreground: #a9c79f;
+  --destructive: #c25a2e;
+  --border: #372e1e;
+  --input: #3d3322;
+  --ring: #a87c3e;
+  --chart-1: #7ca473;
+  --chart-2: #cba35e;
+  --chart-3: #c25a2e;
+  --chart-4: #9ab068;
+  --chart-5: #a97f35;
+  --sidebar: #261f15;
+  --sidebar-foreground: #e7ddc7;
+  --sidebar-primary: #7ca473;
+  --sidebar-primary-foreground: #10190e;
+  --sidebar-accent: #263021;
+  --sidebar-accent-foreground: #a9c79f;
+  --sidebar-border: #372e1e;
+  --sidebar-ring: #a87c3e;
   /* brand */
-  --espresso: #1a1007;
-  --espresso-deep: #0c0703;
-  --leaf: #5c9663;
-  --leaf-dark: #275633;
-  --forest: #e8d9b8;
+  --espresso: #241c11;
+  --espresso-deep: #151009;
+  --leaf: #8fbb92;
+  --leaf-dark: #5e8e6a;
+  --forest: #e7ddc7;
   --forest-deep: #c9a45e;
-  --cream: #e8d9b8;
-  --sand: #201409;
-  --mint: #201409;
-  --gold: #c98f3f;
-  --gold-dark: #a96f14;
-  --gold-light: #e5c88a;
-  --coral: #c25225;
-  --sky-teal: #7d924c;
+  --cream: #e7ddc7;
+  --sand: #2b2317;
+  --mint: #263021;
+  --gold: #cba35e;
+  --gold-dark: #a97f35;
+  --gold-light: #e8ce8e;
+  --coral: #c25a2e;
+  --sky-teal: #9ab068;
+  --body-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.9 0 0 0 0 0.75 0 0 0 0 0.45 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23p)'/%3E%3C/svg%3E");
+  --shimmer-a: #a97f35;
+  --shimmer-b: #e8ce8e;
+  --shimmer-c: #fff3d6;
 }
 
 @layer base {
@@ -164,14 +187,17 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-    /* faint timber grain across the cellar */
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.9 0 0 0 0 0.75 0 0 0 0 0.45 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23p)'/%3E%3C/svg%3E");
+    background-image: var(--body-grain);
   }
   ::selection {
-    background: #d9a13b;
-    color: #241608;
+    background: #2e5b3c;
+    color: #f7f3e5;
   }
-  /* aged-brass scrollbar */
+  .dark ::selection {
+    background: #a87c3e;
+    color: #151009;
+  }
+  /* timber scrollbar */
   *::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -180,7 +206,7 @@
     background: transparent;
   }
   *::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--gold-dark) 70%, transparent);
+    background: color-mix(in srgb, var(--gold-dark) 60%, transparent);
     border-radius: 999px;
   }
   *::-webkit-scrollbar-thumb:hover {
@@ -192,7 +218,7 @@
   font-family: var(--font-fraunces), Georgia, serif;
 }
 
-/* Cinzel — the engraved brand caps (matches the bottle labels) */
+/* Cinzel — the engraved brand caps (wordmark & seals only) */
 @utility font-cinzel {
   font-family: var(--font-cinzel), var(--font-fraunces), Georgia, serif;
 }
@@ -204,8 +230,8 @@
     "Kohinoor Telugu", "Telugu Sangam MN", sans-serif;
 }
 
-/* weathered timber planks for dark walnut sections (hero, story, ticker,
-   footer) — plank joints + fine grain, drawn with layered gradients */
+/* weathered timber planks for the walnut anchor bands (announcement bar,
+   ganuga-method timeline, footer) — plank joints + fine grain */
 @utility wood-grain {
   background-image:
     repeating-linear-gradient(to right, rgb(8 4 1 / 0.35) 0 2px, transparent 2px 176px),
@@ -214,28 +240,25 @@
     repeating-linear-gradient(to bottom, rgb(255 226 168 / 0.028) 0 1px, transparent 1px 6px);
 }
 
-/* engraved gold text (poster headline treatment) */
+/* engraved brass text — for walnut-band headlines & the emblem seal */
 @utility gold-text {
   background-image: linear-gradient(
     178deg,
-    #ffeec2 0%,
-    #f2d492 30%,
-    #e0aa4a 55%,
-    #c98f3f 78%,
-    #f7e3ae 100%
+    var(--gold-light) 0%,
+    var(--gold) 45%,
+    var(--gold-dark) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.55));
 }
 
-/* honey-gold radial glow for hero / section accents */
+/* soft green/amber halos for hero & section accents */
 @utility glow-amber {
   background-image: radial-gradient(
     closest-side,
-    rgb(217 161 59 / 0.22),
-    rgb(217 161 59 / 0.08) 55%,
+    rgb(168 124 62 / 0.16),
+    rgb(168 124 62 / 0.06) 55%,
     transparent 72%
   );
 }
@@ -248,18 +271,18 @@
   content: "";
   position: absolute;
   inset: 10px;
-  border: 1px solid rgb(178 127 43 / 0.65);
+  border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent);
   pointer-events: none;
 }
 .ornate-frame::after {
   content: "";
   position: absolute;
   inset: 15px;
-  border: 1px solid rgb(178 127 43 / 0.35);
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
   pointer-events: none;
 }
 
-/* gold sheen sweep for premium buttons — add .btn-sheen to any gold button */
+/* brass sheen sweep for premium buttons — add .btn-sheen to any solid button */
 .btn-sheen {
   position: relative;
   overflow: hidden;
@@ -273,9 +296,9 @@
   background: linear-gradient(
     105deg,
     transparent 32%,
-    rgb(255 240 200 / 0.55) 46%,
-    rgb(255 248 220 / 0.85) 50%,
-    rgb(255 240 200 / 0.55) 54%,
+    rgb(255 250 235 / 0.4) 46%,
+    rgb(255 253 244 / 0.62) 50%,
+    rgb(255 250 235 / 0.4) 54%,
     transparent 68%
   );
   transform: translateX(-120%);
@@ -292,7 +315,7 @@
   }
 }
 
-/* soft gold edge for cards on hover */
+/* soft brass edge for cards on hover */
 .card-gold {
   transition:
     transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
@@ -301,11 +324,16 @@
 }
 .card-gold:hover {
   transform: translateY(-4px);
-  border-color: rgb(217 161 59 / 0.55);
+  border-color: color-mix(in srgb, var(--gold) 55%, transparent);
   box-shadow:
-    0 24px 48px -20px rgb(0 0 0 / 0.65),
-    0 0 0 1px rgb(217 161 59 / 0.22),
-    0 0 34px -12px rgb(217 161 59 / 0.3);
+    0 22px 40px -22px rgb(59 44 24 / 0.35),
+    0 0 0 1px color-mix(in srgb, var(--gold) 20%, transparent);
+}
+.dark .card-gold:hover {
+  box-shadow:
+    0 24px 48px -20px rgb(0 0 0 / 0.6),
+    0 0 0 1px color-mix(in srgb, var(--gold) 22%, transparent),
+    0 0 34px -12px color-mix(in srgb, var(--gold) 30%, transparent);
 }
 
 /* engraved divider: line with diamond center (label motif) */
@@ -315,8 +343,8 @@
   background: linear-gradient(
     to right,
     transparent,
-    rgb(178 127 43 / 0.55) 18%,
-    rgb(178 127 43 / 0.55) 82%,
+    color-mix(in srgb, var(--gold) 55%, transparent) 18%,
+    color-mix(in srgb, var(--gold) 55%, transparent) 82%,
     transparent
   );
 }
@@ -328,7 +356,7 @@
   width: 8px;
   height: 8px;
   transform: translate(-50%, -50%) rotate(45deg);
-  border: 1.5px solid rgb(178 127 43 / 0.9);
+  border: 1.5px solid color-mix(in srgb, var(--gold) 90%, transparent);
   background: var(--background);
 }
 
@@ -375,7 +403,7 @@
   animation: dhara-float 7s ease-in-out infinite;
 }
 
-/* candlelight flicker for the amber glow */
+/* sunlight flicker for the amber glow */
 @keyframes dhara-glow {
   0%,
   100% {
@@ -391,7 +419,7 @@
   animation: dhara-glow 9s ease-in-out infinite;
 }
 
-/* gold shimmer for the "NOT JUST OIL" ribbon text */
+/* brass shimmer for the "NOT JUST OIL" ribbon text */
 @keyframes dhara-shimmer {
   0% {
     background-position: -200% 0;
@@ -403,11 +431,11 @@
 .shimmer-gold {
   background: linear-gradient(
     100deg,
-    #a96f14 20%,
-    #f2d492 40%,
-    #ffeec2 50%,
-    #f2d492 60%,
-    #a96f14 80%
+    var(--shimmer-a) 20%,
+    var(--shimmer-b) 40%,
+    var(--shimmer-c) 50%,
+    var(--shimmer-b) 60%,
+    var(--shimmer-a) 80%
   );
   background-size: 200% auto;
   -webkit-background-clip: text;

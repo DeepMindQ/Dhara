@@ -30,7 +30,7 @@ const telugu = Noto_Sans_Telugu({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#17100a",
+  themeColor: "#f7f3e9",
   width: "device-width",
   initialScale: 1,
 };

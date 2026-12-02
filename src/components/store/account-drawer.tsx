@@ -97,7 +97,7 @@ export function AccountDrawer() {
                 setAccountOpen(false);
                 setAuthOpen(true);
               }}
-              className="rounded-full bg-gradient-to-r from-leaf-dark to-leaf font-bold text-white shadow-[0_10px_22px_-10px_rgba(138,90,36,0.7)]"
+              className="rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_22px_-10px_rgba(46,91,60,0.55)]"
             >
               Log in / Create account
             </Button>
@@ -106,7 +106,7 @@ export function AccountDrawer() {
           <div className="flex flex-col gap-5 px-4 pb-8">
             {/* Profile card */}
             <div className="flex items-center gap-4 rounded-2xl border border-border/70 bg-card p-4">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-leaf-dark to-leaf font-display text-lg font-bold text-white">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary font-display text-lg font-bold text-primary-foreground">
                 {initialsOf(user.name)}
               </span>
               <div className="min-w-0 flex-1">
@@ -155,7 +155,7 @@ export function AccountDrawer() {
                       className="rounded-xl border border-border/70 bg-card p-4"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <Badge className="bg-leaf-dark font-mono text-[0.66rem] tracking-wider text-white">
+                        <Badge className="bg-primary text-primary-foreground font-mono text-[0.66rem] tracking-wider">
                           {o.orderNo}
                         </Badge>
                         <span className="text-[0.66rem] font-medium text-muted-foreground">
@@ -233,7 +233,7 @@ export function AccountDrawer() {
                           </p>
                         </div>
                         {s.status === "active" ? (
-                          <Badge className="bg-leaf-dark text-[0.6rem] font-bold text-white">
+                          <Badge className="bg-primary text-primary-foreground text-[0.6rem] font-bold">
                             Active
                           </Badge>
                         ) : (

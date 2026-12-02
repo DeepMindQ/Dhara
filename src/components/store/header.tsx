@@ -28,6 +28,7 @@ import { SearchBox } from "./search";
 
 const NAV = [
   { href: "#shop", label: "Shop" },
+  { href: "#method", label: "Process" },
   { href: "#bundles", label: "Bundles" },
   { href: "#reviews", label: "Reviews" },
   { href: "#story", label: "Our Story" },
@@ -48,7 +49,7 @@ export function Header() {
 
   return (
     <div className="sticky top-0 z-40 w-full">
-      {/* gold-ribbon announcement bar — deep cellar, gold lettering */}
+      {/* walnut announcement band — the first wood anchor */}
       <div className="relative overflow-hidden bg-espresso-deep px-4 py-2 text-center wood-grain">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/70 to-transparent"
@@ -69,8 +70,8 @@ export function Header() {
         </p>
       </div>
 
-      {/* main bar — dark walnut, engraved gold accents */}
-      <header className="border-b border-gold/25 bg-espresso/92 backdrop-blur-md">
+      {/* main bar — linen glass over the mill */}
+      <header className="border-b border-border bg-background/92 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link href="#top" className="shrink-0" aria-label="Dhara Naturals home">
             <Logo />
@@ -85,12 +86,12 @@ export function Header() {
               <a
                 key={n.href}
                 href={n.href}
-                className="group relative rounded-full px-3.5 py-2 text-sm font-semibold text-cream/75 transition-colors hover:text-gold"
+                className="group relative rounded-full px-3.5 py-2 text-sm font-semibold text-forest/75 transition-colors hover:text-leaf-dark"
               >
                 {n.label}
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-3.5 -bottom-px h-0.5 origin-left scale-x-0 rounded-full bg-gradient-to-r from-gold to-gold-light transition-transform duration-300 group-hover:scale-x-100"
+                  className="absolute inset-x-3.5 -bottom-px h-0.5 origin-left scale-x-0 rounded-full bg-gradient-to-r from-leaf-dark to-leaf transition-transform duration-300 group-hover:scale-x-100"
                 />
               </a>
             ))}
@@ -101,10 +102,9 @@ export function Header() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="hidden sm:inline-flex"
+                className="hidden h-10 w-10 text-forest/60 hover:text-gold-dark sm:inline-flex"
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="h-10 w-10 text-cream/60 hover:text-gold"
               >
                 {theme === "dark" ? (
                   <Sun className="h-[1.1rem] w-[1.1rem]" />
@@ -119,10 +119,10 @@ export function Header() {
               <Button
                 size="sm"
                 onClick={() => setAccountOpen(true)}
-                className="relative h-10 gap-2 rounded-full border border-gold/40 bg-gold/10 px-3.5 text-sm font-bold text-cream shadow-[0_8px_20px_-8px_rgba(0,0,0,0.6)] transition-all hover:-translate-y-0.5 hover:border-gold/70 hover:bg-gold/20"
+                className="relative h-10 gap-2 rounded-full border border-leaf/40 bg-leaf/10 px-3.5 text-sm font-bold text-forest shadow-[0_8px_20px_-10px_rgba(59,44,24,0.35)] transition-all hover:-translate-y-0.5 hover:border-leaf/70 hover:bg-leaf/15"
                 aria-label={`Open account for ${user.name}`}
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-gold to-gold-dark text-[0.6rem] font-bold text-espresso-deep">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-leaf to-leaf-dark text-[0.6rem] font-bold text-cream">
                   {initialsOf(user.name)}
                 </span>
                 <span className="hidden max-24 truncate sm:inline">
@@ -134,7 +134,7 @@ export function Header() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setAuthOpen(true)}
-                className="h-10 gap-1.5 rounded-full px-3 text-sm font-semibold text-cream/75 hover:text-gold"
+                className="h-10 gap-1.5 rounded-full px-3 text-sm font-semibold text-forest/75 hover:text-leaf-dark"
                 aria-label="Log in or create account"
               >
                 <UserRound className="h-4 w-4" aria-hidden="true" />
@@ -144,7 +144,7 @@ export function Header() {
 
             <Button
               size="sm"
-              className="btn-sheen relative h-10 gap-2 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-3.5 sm:px-4 text-sm font-bold text-espresso-deep shadow-[0_8px_22px_-8px_rgba(217,161,59,0.7)] transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-8px_rgba(217,161,59,0.85)] active:translate-y-0"
+              className="btn-sheen relative h-10 gap-2 rounded-full bg-primary px-3.5 text-sm font-bold text-primary-foreground shadow-[0_8px_22px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_12px_28px_-8px_rgba(46,91,60,0.7),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.25)] sm:px-4"
               onClick={() => setCartOpen(true)}
               aria-label={`Open basket, ${count} items`}
             >
@@ -164,7 +164,7 @@ export function Header() {
                     variant="ghost"
                     size="icon"
                     aria-label="Open menu"
-                    className="h-10 w-10 text-cream/80"
+                    className="h-10 w-10 text-forest/80"
                   >
                     <Menu className="h-5 w-5" />
                   </Button>

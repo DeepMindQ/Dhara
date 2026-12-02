@@ -11,6 +11,19 @@ export type Pack = {
   save?: number;
 };
 
+/* Kitchen intelligence — how each item is made and how to use it.
+   Values follow industry-standard figures for unrefined, cold-pressed
+   products; smoke points are approximate. */
+export type Specs = {
+  method: string;
+  temp: string;
+  smokePoint?: string;
+  bestFor: string;
+  settling?: string;
+  shelfLife: string;
+  note?: string;
+};
+
 export type CatalogItem = {
   slug: string;
   name: string;
@@ -24,6 +37,7 @@ export type CatalogItem = {
   featured: boolean;
   sortOrder: number;
   packs: Pack[];
+  specs: Specs;
 };
 
 const oilPacks = (
@@ -93,6 +107,15 @@ export const CATALOG: CatalogItem[] = [
     featured: true,
     sortOrder: 1,
     packs: oilPacks(400, 380, 360),
+    specs: {
+      method: "Wooden ganuga press",
+      temp: "Below 40°C",
+      smokePoint: "≈ 160°C",
+      bestFor: "Frying, tempering & everyday cooking",
+      settling: "3–5 days natural settling, cloth-filtered",
+      shelfLife: "9–12 months in a cool dark place",
+      note: "Solid deposits in winter are natural — unrefined oil keeps its seed character.",
+    },
   },
   {
     slug: "coconut-oil",
@@ -108,6 +131,15 @@ export const CATALOG: CatalogItem[] = [
     featured: true,
     sortOrder: 2,
     packs: oilPacks(720, 700, 690),
+    specs: {
+      method: "Wooden ganuga press",
+      temp: "Below 40°C",
+      smokePoint: "≈ 175°C",
+      bestFor: "Cooking, baking, hair & skin care",
+      settling: "3–5 days natural settling, cloth-filtered",
+      shelfLife: "12 months in a cool dark place",
+      note: "Melts around 24°C — turning creamy or firm in winter is a fingerprint of purity.",
+    },
   },
   {
     slug: "sunflower-oil",
@@ -123,6 +155,14 @@ export const CATALOG: CatalogItem[] = [
     featured: false,
     sortOrder: 3,
     packs: oilPacks(575, 560, 550),
+    specs: {
+      method: "Wooden ganuga press",
+      temp: "Below 40°C",
+      smokePoint: "≈ 160°C",
+      bestFor: "Light cooking, salads & dressings",
+      settling: "3–5 days natural settling, cloth-filtered",
+      shelfLife: "9 months in a cool dark place",
+    },
   },
   {
     slug: "sesame-oil",
@@ -138,6 +178,15 @@ export const CATALOG: CatalogItem[] = [
     featured: false,
     sortOrder: 4,
     packs: oilPacks(570, 560, 560),
+    specs: {
+      method: "Wooden ganuga press",
+      temp: "Below 40°C",
+      smokePoint: "≈ 175°C",
+      bestFor: "Tempering, marinades & traditional sweets",
+      settling: "3–5 days natural settling, cloth-filtered",
+      shelfLife: "12 months in a cool dark place",
+      note: "Available in white and black sesame presses.",
+    },
   },
   {
     slug: "nuvupappu",
@@ -153,6 +202,14 @@ export const CATALOG: CatalogItem[] = [
     featured: false,
     sortOrder: 5,
     packs: oilPacks(570, 560, 550),
+    specs: {
+      method: "Wooden ganuga press",
+      temp: "Below 40°C",
+      smokePoint: "≈ 175°C",
+      bestFor: "Tempering & drizzling",
+      settling: "3–5 days natural settling, cloth-filtered",
+      shelfLife: "12 months in a cool dark place",
+    },
   },
   {
     slug: "safflower-oil",
@@ -168,6 +225,14 @@ export const CATALOG: CatalogItem[] = [
     featured: false,
     sortOrder: 6,
     packs: oilPacks(570, 530, 510),
+    specs: {
+      method: "Wooden ganuga press",
+      temp: "Below 40°C",
+      smokePoint: "≈ 160°C",
+      bestFor: "Light sautéing & salads",
+      settling: "3–5 days natural settling, cloth-filtered",
+      shelfLife: "9 months in a cool dark place",
+    },
   },
   {
     slug: "castor-oil",
@@ -183,6 +248,15 @@ export const CATALOG: CatalogItem[] = [
     featured: false,
     sortOrder: 7,
     packs: oilPacks(550, 530, 520),
+    specs: {
+      method: "Wooden ganuga press",
+      temp: "Below 40°C",
+      smokePoint: "—",
+      bestFor: "External use — hair, skin & wellness rituals",
+      settling: "3–5 days natural settling, cloth-filtered",
+      shelfLife: "24 months in a cool dark place",
+      note: "Not for cooking. Cold-pressed and hexane-free.",
+    },
   },
   {
     slug: "mustard-oil",
@@ -198,6 +272,14 @@ export const CATALOG: CatalogItem[] = [
     featured: false,
     sortOrder: 8,
     packs: oilPacks(550, 530, 520),
+    specs: {
+      method: "Kachi ghani wooden press",
+      temp: "Below 40°C",
+      smokePoint: "≈ 200°C",
+      bestFor: "Indian tempering, marinades & pickling",
+      settling: "3–5 days natural settling, cloth-filtered",
+      shelfLife: "12 months in a cool dark place",
+    },
   },
   {
     slug: "buffalo-ghee",
@@ -213,6 +295,14 @@ export const CATALOG: CatalogItem[] = [
     featured: false,
     sortOrder: 9,
     packs: kgPacks(1400, true),
+    specs: {
+      method: "Hand-churned bilona",
+      temp: "Slow-cooked on wood fire",
+      smokePoint: "≈ 250°C",
+      bestFor: "High-heat cooking, spooning over rice & rotis",
+      shelfLife: "12 months; refrigerate in high summer",
+      note: "Grainy texture and a nutty aroma are marks of the bilona method.",
+    },
   },
   {
     slug: "cow-ghee",
@@ -228,6 +318,14 @@ export const CATALOG: CatalogItem[] = [
     featured: true,
     sortOrder: 10,
     packs: kgPacks(2400, true),
+    specs: {
+      method: "Hand-churned bilona",
+      temp: "Slow-cooked on wood fire",
+      smokePoint: "≈ 250°C",
+      bestFor: "High-heat cooking, spooning over rice & rotis",
+      shelfLife: "12 months; refrigerate in high summer",
+      note: "Grainy texture and a nutty aroma are marks of the bilona method.",
+    },
   },
   {
     slug: "honey",
@@ -243,6 +341,14 @@ export const CATALOG: CatalogItem[] = [
     featured: true,
     sortOrder: 11,
     packs: kgPacks(460, true),
+    specs: {
+      method: "Wild-combed, raw & unpasteurised",
+      temp: "Never heated above 40°C",
+      smokePoint: "—",
+      bestFor: "Tea, toast, desserts & daily spoons",
+      shelfLife: "Keeps indefinitely; may crystallise naturally",
+      note: "Crystallisation is raw honey proving it was never heated.",
+    },
   },
   {
     slug: "jaggery-powder",
@@ -258,6 +364,14 @@ export const CATALOG: CatalogItem[] = [
     featured: false,
     sortOrder: 12,
     packs: kgPacks(180, false),
+    specs: {
+      method: "Boiled, settled & sun-dried",
+      temp: "Open-pan boil, no additives",
+      smokePoint: "—",
+      bestFor: "Tea, coffee, sweets & everyday sweetness",
+      shelfLife: "12+ months; keep dry and sealed",
+      note: "Sugar-free and chemical-free — no sulphur bleaching.",
+    },
   },
   {
     slug: "coconut-powder",
@@ -273,6 +387,13 @@ export const CATALOG: CatalogItem[] = [
     featured: false,
     sortOrder: 13,
     packs: kgPacks(270, false),
+    specs: {
+      method: "Milled in small batches",
+      temp: "Slow sun-drying before milling",
+      smokePoint: "—",
+      bestFor: "Curries, bakes & breakfast bowls",
+      shelfLife: "9 months; keep dry and sealed",
+    },
   },
 ];
 

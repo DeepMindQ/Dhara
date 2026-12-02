@@ -195,7 +195,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                   setOpen(false);
                   onCheckout();
                 }}
-                className="flex-1 gap-1.5 rounded-full bg-gradient-to-r from-leaf-dark to-leaf font-bold text-white shadow-[0_10px_24px_-10px_rgba(138,90,36,0.7)] transition-all hover:shadow-[0_12px_28px_-10px_rgba(138,90,36,0.85)]"
+                className="flex-1 gap-1.5 rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_24px_-10px_rgba(46,91,60,0.55)] transition-all hover:shadow-[0_12px_28px_-10px_rgba(46,91,60,0.65)]"
               >
                 Checkout
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

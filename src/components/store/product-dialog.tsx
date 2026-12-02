@@ -23,6 +23,7 @@ import {
   Repeat,
   BadgeCheck,
   Package,
+  Info,
 } from "lucide-react";
 import { asset } from "@/lib/asset";
 import { useCart } from "@/lib/cart";
@@ -175,7 +176,7 @@ function ReviewForm({
       />
       <Button
         type="submit"
-        className="h-10 w-full rounded-full bg-gradient-to-r from-leaf-dark to-leaf font-bold text-white shadow-[0_10px_22px_-10px_rgba(138,90,36,0.7)]"
+        className="h-10 w-full rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_22px_-10px_rgba(46,91,60,0.55)]"
       >
         Post review
       </Button>
@@ -204,7 +205,7 @@ function ReviewList({ reviews }: { reviews: Review[] }) {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-leaf-dark to-leaf text-[0.7rem] font-bold text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-[0.7rem] font-bold text-primary-foreground">
                 {r.author
                   .split(/\s+/)
                   .slice(0, 2)
@@ -373,6 +374,49 @@ export function ProductDialog() {
               {item.description}
             </p>
 
+            {/* Kitchen intelligence — how it's made & how to use it */}
+            {item.specs && (
+              <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full border border-leaf/30 bg-leaf/10 text-leaf-dark">
+                    <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[0.64rem] font-bold uppercase tracking-[0.18em] text-leaf-dark">
+                    How it&rsquo;s made &amp; how to use it
+                  </span>
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
+                  {[
+                    ["Method", item.specs.method],
+                    ["Temperature", item.specs.temp],
+                    ...(item.specs.smokePoint
+                      ? ([["Smoke point", item.specs.smokePoint]] as [string, string][])
+                      : []),
+                    ["Best for", item.specs.bestFor],
+                    ...(item.specs.settling
+                      ? ([["Settling", item.specs.settling]] as [string, string][])
+                      : []),
+                    ["Shelf life", item.specs.shelfLife],
+                  ].map(([k, v]) => (
+                    <div key={k} className="min-w-0">
+                      <dt className="text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                        {k}
+                      </dt>
+                      <dd className="mt-0.5 text-[0.76rem] font-medium leading-snug text-forest">
+                        {v}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {item.specs.note && (
+                  <p className="mt-3 flex items-start gap-1.5 border-t border-dashed border-border pt-2.5 text-[0.7rem] leading-relaxed text-muted-foreground">
+                    <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-gold-dark" aria-hidden="true" />
+                    {item.specs.note}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Pack selector */}
             <div
               role="group"
@@ -387,7 +431,7 @@ export function ProductDialog() {
                   aria-pressed={i === packIdx}
                   className={`min-h-9 rounded-full border px-3.5 py-1.5 text-[0.75rem] font-bold transition-colors ${
                     i === packIdx
-                      ? "border-transparent bg-gradient-to-r from-leaf-dark to-leaf text-white shadow-[0_6px_14px_-6px_rgba(138,90,36,0.55)]"
+                      ? "border-transparent bg-primary text-primary-foreground shadow-[0_6px_14px_-6px_rgba(46,91,60,0.55)]"
                       : "border-border bg-card text-muted-foreground hover:border-gold/60 hover:text-leaf-dark"
                   }`}
                 >
@@ -449,7 +493,7 @@ export function ProductDialog() {
               <Button
                 onClick={mode === "sub" ? handleSubscribe : handleAdd}
                 size="lg"
-                className="h-12 gap-1.5 rounded-full bg-gradient-to-r from-leaf-dark to-leaf px-6 text-[0.9rem] font-bold text-white shadow-[0_12px_26px_-10px_rgba(138,90,36,0.7)]"
+                className="h-12 gap-1.5 rounded-full bg-primary px-6 text-[0.9rem] font-bold text-primary-foreground shadow-[0_12px_26px_-10px_rgba(46,91,60,0.55)]"
               >
                 {mode === "sub" ? (
                   <>
@@ -579,7 +623,7 @@ export function ProductDialog() {
                 </div>
                 <Button
                   onClick={handleAddAll}
-                  className="mt-4 h-10 w-full gap-1.5 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark font-bold text-espresso-deep shadow-[0_10px_22px_-10px_rgba(169,111,20,0.7)]"
+                  className="btn-sheen mt-4 h-10 w-full gap-1.5 rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 font-bold"
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />
                   Add all {alsoBought.length + 1} to basket ·{" "}

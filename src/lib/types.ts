@@ -7,6 +7,16 @@ export type Pack = {
   save?: number;
 };
 
+export type Specs = {
+  method: string;
+  temp: string;
+  smokePoint?: string;
+  bestFor: string;
+  settling?: string;
+  shelfLife: string;
+  note?: string;
+};
+
 export type Product = {
   id: string;
   slug: string;
@@ -21,6 +31,7 @@ export type Product = {
   featured: boolean;
   sortOrder: number;
   packs: Pack[];
+  specs?: Specs;
 };
 
 export type CartItem = {

@@ -137,7 +137,7 @@ export function Bundles() {
                           description: `${lines.length} items · you saved ${formatINR(save)}`,
                         });
                       }}
-                      className="btn-sheen mt-3 h-10 w-full gap-1.5 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark text-[0.8rem] font-bold text-espresso-deep shadow-[0_8px_20px_-8px_rgba(217,161,59,0.7)] transition-all hover:shadow-[0_12px_26px_-8px_rgba(217,161,59,0.85)]"
+                      className="btn-sheen mt-3 h-10 w-full gap-1.5 rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 text-[0.8rem] font-bold"
                     >
                       <PackageCheck className="h-4 w-4" aria-hidden="true" />
                       Add bundle to basket
@@ -260,7 +260,7 @@ export function Bundles() {
           </div>
           <Button
             asChild
-            className="btn-sheen relative h-11 shrink-0 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-7 font-bold text-espresso-deep shadow-[0_10px_26px_-10px_rgba(217,161,59,0.75)] transition-all hover:-translate-y-0.5"
+            className="btn-sheen relative h-11 shrink-0 rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 px-7 font-bold"
           >
             <a href="#shop">Choose your staples</a>
           </Button>

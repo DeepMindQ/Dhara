@@ -32,7 +32,7 @@ const ASSURANCES = [
 
 export function TrustStrip() {
   return (
-    <section aria-label="Our promises" className="border-b border-gold/25 bg-espresso-deep">
+    <section aria-label="Our promises" className="border-b border-border bg-accent/70">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
         <motion.ul
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"

@@ -7,11 +7,11 @@ import { CATEGORY_LABELS } from "@/lib/catalog";
 import type { Product } from "@/lib/types";
 
 const FILTERS = [
-  { id: "all", label: "Everything", activeClasses: "border-gold/70 bg-gradient-to-r from-gold-dark to-gold text-espresso-deep shadow-[0_8px_18px_-8px_rgba(217,161,59,0.6)]" },
-  { id: "oils", label: "Cold-Pressed Oils", activeClasses: "border-gold/70 bg-gold/20 text-gold-light shadow-[0_8px_18px_-8px_rgba(217,161,59,0.5)]" },
-  { id: "ghee", label: "Bilona Ghee", activeClasses: "border-gold/70 bg-gradient-to-r from-gold-dark to-gold text-espresso-deep shadow-[0_8px_18px_-8px_rgba(169,111,20,0.55)]" },
-  { id: "sweeteners", label: "Honey & Sweeteners", activeClasses: "border-coral/60 bg-coral/20 text-coral shadow-[0_8px_18px_-8px_rgba(208,90,43,0.5)]" },
-  { id: "pantry", label: "Pantry", activeClasses: "border-leaf/50 bg-leaf/20 text-leaf shadow-[0_8px_18px_-8px_rgba(46,106,58,0.5)]" },
+  { id: "all", label: "Everything", activeClasses: "border-leaf-dark/60 bg-primary text-primary-foreground shadow-[0_8px_18px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.18)]" },
+  { id: "oils", label: "Cold-Pressed Oils", activeClasses: "border-gold/60 bg-gold/15 text-gold-dark shadow-[0_8px_18px_-8px_rgba(135,99,42,0.45)]" },
+  { id: "ghee", label: "Bilona Ghee", activeClasses: "border-gold/60 bg-gold/15 text-gold-dark shadow-[0_8px_18px_-8px_rgba(135,99,42,0.45)]" },
+  { id: "sweeteners", label: "Honey & Sweeteners", activeClasses: "border-coral/60 bg-coral/15 text-coral shadow-[0_8px_18px_-8px_rgba(181,71,31,0.4)]" },
+  { id: "pantry", label: "Pantry", activeClasses: "border-leaf/60 bg-leaf/15 text-leaf-dark shadow-[0_8px_18px_-8px_rgba(46,91,60,0.4)]" },
 ];
 
 export function Shop({ products }: { products: Product[] }) {
@@ -22,15 +22,15 @@ export function Shop({ products }: { products: Product[] }) {
     id === "all" ? products.length : products.filter((p) => p.category === id).length;
 
   return (
-    <section id="shop" className="scroll-mt-24 border-t border-gold/15 bg-background py-14 sm:py-20">
+    <section id="shop" className="scroll-mt-24 border-t border-border bg-background py-14 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[0.66rem] font-bold uppercase tracking-[0.2em] text-gold">
+            <span className="inline-flex items-center gap-2 rounded-full border border-leaf/40 bg-accent px-4 py-1.5 text-[0.66rem] font-bold uppercase tracking-[0.2em] text-leaf-dark">
               The full harvest
             </span>
             <h2 className="mt-4 font-display text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
-              Our kitchen <span className="gold-text">shelf</span>
+              Our kitchen <em className="font-display italic font-medium text-leaf-dark">shelf</em>
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[0.95rem]">
               Every bottle carries its source. Pick your pack — the per-litre
@@ -52,7 +52,7 @@ export function Shop({ products }: { products: Product[] }) {
                 className={`rounded-full border px-3.5 py-1.5 text-[0.78rem] font-bold transition-all duration-300 ${
                   active === f.id
                     ? f.activeClasses
-                    : "border-gold/20 bg-card/70 text-cream/70 hover:border-gold/45 hover:text-gold-light"
+                    : "border-border bg-card/70 text-forest/70 hover:border-leaf/50 hover:text-leaf-dark"
                 }`}
               >
                 {f.label}

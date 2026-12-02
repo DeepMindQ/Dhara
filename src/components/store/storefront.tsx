@@ -5,9 +5,12 @@ import { Header } from "./header";
 import { Hero } from "./hero";
 import { TrustStrip } from "./trust-strip";
 import { Shop } from "./shop";
+import { Method } from "./method";
 import { Bundles } from "./bundles";
+import { Compare } from "./compare";
 import { Testimonials } from "./testimonials";
 import { Story } from "./story";
+import { Purity } from "./purity";
 import { Sources } from "./sources";
 import { Ticker } from "./ticker";
 import { Faq } from "./faq";
@@ -30,9 +33,12 @@ export function Storefront({ products }: { products: Product[] }) {
         <Hero />
         <TrustStrip />
         <Shop products={products} />
+        <Method />
         <Bundles />
+        <Compare />
         <Testimonials />
         <Story />
+        <Purity />
         <Sources />
         <Faq />
         <Ticker />

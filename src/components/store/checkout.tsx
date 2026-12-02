@@ -225,7 +225,7 @@ export function CheckoutDialog({
             <div className="mt-2 w-full space-y-3 rounded-xl border border-border/70 bg-secondary/40 p-4">
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium text-muted-foreground">Order number</span>
-                <Badge className="bg-gradient-to-r from-leaf-dark to-leaf font-mono text-xs tracking-wider text-white">
+                <Badge className="bg-primary font-mono text-xs tracking-wider text-primary-foreground">
                   {placed.orderNo}
                 </Badge>
               </div>
@@ -257,7 +257,7 @@ export function CheckoutDialog({
             </Button>
             <Button
               onClick={() => handleClose(false)}
-              className="w-full rounded-full bg-gradient-to-r from-leaf-dark to-leaf font-bold text-white shadow-[0_10px_24px_-10px_rgba(138,90,36,0.7)]"
+              className="w-full rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_24px_-10px_rgba(46,91,60,0.55)]"
             >
               Back to the shelf
             </Button>
@@ -520,7 +520,7 @@ export function CheckoutDialog({
                 <Button
                   type="submit"
                   disabled={submitting || items.length === 0}
-                  className="h-11 w-full rounded-full bg-gradient-to-r from-leaf-dark to-leaf text-[0.95rem] font-bold text-white shadow-[0_12px_26px_-10px_rgba(138,90,36,0.7)] hover:shadow-[0_14px_30px_-10px_rgba(138,90,36,0.85)] disabled:opacity-50"
+                  className="btn-sheen h-11 w-full rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 text-[0.95rem] font-bold disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   {submitting ? "Placing order…" : `Place order · ${formatINR(total)}`}
