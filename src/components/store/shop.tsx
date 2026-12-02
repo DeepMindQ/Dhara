@@ -3,16 +3,15 @@
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ProductCard } from "./product-card";
-import { Badge } from "@/components/ui/badge";
 import { CATEGORY_LABELS } from "@/lib/catalog";
 import type { Product } from "@/lib/types";
 
 const FILTERS = [
-  { id: "all", label: "Everything", activeClasses: "border-transparent bg-gradient-to-r from-leaf-dark to-leaf text-white shadow-[0_8px_18px_-8px_rgba(138,90,36,0.55)]" },
-  { id: "oils", label: "Cold-Pressed Oils", activeClasses: "border-transparent bg-leaf-dark text-white shadow-[0_8px_18px_-8px_rgba(138,90,36,0.55)]" },
-  { id: "ghee", label: "Bilona Ghee", activeClasses: "border-transparent bg-gradient-to-r from-gold-dark to-gold text-forest-deep shadow-[0_8px_18px_-8px_rgba(169,111,20,0.55)]" },
-  { id: "sweeteners", label: "Honey & Sweeteners", activeClasses: "border-transparent bg-coral text-white shadow-[0_8px_18px_-8px_rgba(180,71,31,0.55)]" },
-  { id: "pantry", label: "Pantry", activeClasses: "border-transparent bg-sky-teal text-white shadow-[0_8px_18px_-8px_rgba(111,125,62,0.55)]" },
+  { id: "all", label: "Everything", activeClasses: "border-gold/70 bg-gradient-to-r from-gold-dark to-gold text-espresso-deep shadow-[0_8px_18px_-8px_rgba(217,161,59,0.6)]" },
+  { id: "oils", label: "Cold-Pressed Oils", activeClasses: "border-gold/70 bg-gold/20 text-gold-light shadow-[0_8px_18px_-8px_rgba(217,161,59,0.5)]" },
+  { id: "ghee", label: "Bilona Ghee", activeClasses: "border-gold/70 bg-gradient-to-r from-gold-dark to-gold text-espresso-deep shadow-[0_8px_18px_-8px_rgba(169,111,20,0.55)]" },
+  { id: "sweeteners", label: "Honey & Sweeteners", activeClasses: "border-coral/60 bg-coral/20 text-coral shadow-[0_8px_18px_-8px_rgba(208,90,43,0.5)]" },
+  { id: "pantry", label: "Pantry", activeClasses: "border-leaf/50 bg-leaf/20 text-leaf shadow-[0_8px_18px_-8px_rgba(46,106,58,0.5)]" },
 ];
 
 export function Shop({ products }: { products: Product[] }) {
@@ -23,15 +22,15 @@ export function Shop({ products }: { products: Product[] }) {
     id === "all" ? products.length : products.filter((p) => p.category === id).length;
 
   return (
-    <section id="shop" className="scroll-mt-24 bg-secondary/45 py-14 sm:py-20">
+    <section id="shop" className="scroll-mt-24 border-t border-gold/15 bg-background py-14 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <Badge className="gap-1.5 rounded-full border-transparent bg-leaf-dark px-3.5 py-1.5 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-white">
+            <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[0.66rem] font-bold uppercase tracking-[0.2em] text-gold">
               The full harvest
-            </Badge>
-            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
-              Our kitchen shelf
+            </span>
+            <h2 className="mt-4 font-display text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
+              Our kitchen <span className="gold-text">shelf</span>
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[0.95rem]">
               Every bottle carries its source. Pick your pack — the per-litre
@@ -50,10 +49,10 @@ export function Shop({ products }: { products: Product[] }) {
                 type="button"
                 onClick={() => setActive(f.id)}
                 aria-pressed={active === f.id}
-                className={`rounded-full border px-3.5 py-1.5 text-[0.78rem] font-bold transition-all ${
+                className={`rounded-full border px-3.5 py-1.5 text-[0.78rem] font-bold transition-all duration-300 ${
                   active === f.id
                     ? f.activeClasses
-                    : "border-border bg-card text-muted-foreground hover:border-leaf/50 hover:text-leaf-dark"
+                    : "border-gold/20 bg-card/70 text-cream/70 hover:border-gold/45 hover:text-gold-light"
                 }`}
               >
                 {f.label}

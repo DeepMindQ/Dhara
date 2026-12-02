@@ -96,6 +96,7 @@ export const ALSO_BOUGHT: Record<string, string[]> = {
 // ---- Bundled packs: curated combos at a bundle discount ----
 export type Bundle = {
   id: string;
+  image?: string;
   name: string;
   blurb: string;
   badge?: string;
@@ -106,6 +107,7 @@ export type Bundle = {
 export const BUNDLES: Bundle[] = [
   {
     id: "everyday-trio",
+    image: "/bundles/everyday-trio.png",
     name: "Everyday Kitchen Trio",
     blurb: "The daily-cooking set — frying oil, pan oil and a natural sweetener for your tea.",
     badge: "Most loved",
@@ -118,6 +120,7 @@ export const BUNDLES: Bundle[] = [
   },
   {
     id: "grandmother-pack",
+    image: "/bundles/grandmother-pack.png",
     name: "Grandmother's Ritual Pack",
     blurb: "Morning ritual in one box — cow ghee, raw honey and wood-pressed sesame oil.",
     badge: "Best value",
@@ -141,6 +144,7 @@ export const BUNDLES: Bundle[] = [
   },
   {
     id: "festival-sweets-kit",
+    image: "/bundles/festival-sweets-kit.png",
     name: "Festival Sweets Kit",
     blurb: "Ariselu, laddus and ghee-lit sweets — nuvupappu oil, jaggery and bilona cow ghee.",
     badge: "Festive pick",
@@ -186,6 +190,7 @@ export const BUNDLES: Bundle[] = [
   },
   {
     id: "ganuga-family-box",
+    image: "/bundles/ganuga-family-box.png",
     name: "The Ganuga Family Box",
     blurb: "The whole village press in one box — two oils, ghee, honey and jaggery.",
     badge: "Biggest saving",

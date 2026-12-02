@@ -1,22 +1,23 @@
 import { Logo } from "./logo";
+import { asset } from "@/lib/asset";
 import { Sun, Droplets, Leaf, Phone, Mail, MapPin, Heart } from "lucide-react";
 
 const assurances = [
   {
     icon: Sun,
-    tint: "bg-gold/15 text-gold",
+    tint: "border border-gold/30 bg-gold/10 text-gold",
     title: "Sun-dried",
     body: "Every seed dries naturally under open sun — no machine driers.",
   },
   {
     icon: Droplets,
-    tint: "bg-leaf/15 text-leaf",
+    tint: "border border-leaf/30 bg-leaf/10 text-leaf",
     title: "Ganuga-pressed",
     body: "Wooden ganuga below 40°C, keeping aroma and nutrients intact.",
   },
   {
     icon: Leaf,
-    tint: "bg-sky-teal/15 text-sky-teal",
+    tint: "border border-sky-teal/30 bg-sky-teal/10 text-sky-teal",
     title: "Nothing added",
     body: "No preservatives, no blending, no refining — the harvest, bottled.",
   },
@@ -31,15 +32,15 @@ const NAV = [
 
 export function Footer() {
   return (
-    <footer className="relative mt-auto bg-forest-deep text-cream/80 wood-grain">
+    <footer className="relative mt-auto bg-espresso-deep text-cream/80 wood-grain">
       <div
-        className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-leaf via-gold to-coral"
+        className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-gold to-transparent"
         aria-hidden="true"
       />
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-10 border-b border-cream/10 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.2fr] lg:gap-16">
+        <div className="grid gap-10 border-b border-gold/15 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.2fr] lg:gap-16">
           <div>
-            <Logo className="[&_span.text-foreground]:text-cream" />
+            <Logo tagline />
             <p className="mt-3 text-[0.78rem] font-semibold tracking-wide text-gold/80">
               <span className="font-telugu" lang="te">గానుగ నూనె</span> · Ganuga
               Nune — wood-pressed the old way
@@ -65,7 +66,7 @@ export function Footer() {
           </div>
 
           <nav aria-label="Footer">
-            <h3 className="text-[0.7rem] font-bold uppercase tracking-[0.18em] text-gold/70">
+            <h3 className="font-cinzel text-[0.7rem] font-bold uppercase tracking-[0.18em] text-gold/70">
               Explore
             </h3>
             <ul className="mt-4 flex flex-col gap-2.5">
@@ -91,7 +92,7 @@ export function Footer() {
           </nav>
 
           <div>
-            <h3 className="text-[0.7rem] font-bold uppercase tracking-[0.18em] text-gold/70">
+            <h3 className="font-cinzel text-[0.7rem] font-bold uppercase tracking-[0.18em] text-gold/70">
               Our promise
             </h3>
             <ul className="mt-4 flex flex-col gap-4">
@@ -112,6 +113,19 @@ export function Footer() {
               ))}
             </ul>
           </div>
+        </div>
+
+        {/* engraved centre crest */}
+        <div className="flex flex-col items-center gap-3 border-b border-gold/12 py-7">
+          <img
+            src={asset("/brand/emblem-eagle.png")}
+            alt="The Dhara Naturals crest — an eagle with spread wings over a golden oil drop, ringed in laurels"
+            className="h-16 w-auto opacity-90 drop-shadow-[0_6px_16px_rgba(217,161,59,0.25)]"
+            loading="lazy"
+          />
+          <p className="font-cinzel text-[0.72rem] font-bold uppercase tracking-[0.4em] text-gold/75">
+            A unit of Eaglefleet Exim
+          </p>
         </div>
 
         <div className="flex flex-col items-center justify-between gap-3 py-6 sm:flex-row">

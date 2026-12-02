@@ -14,13 +14,19 @@ import { Gift, PackageCheck, Repeat, Percent } from "lucide-react";
 export function Bundles() {
   const addToCart = useCart((s) => s.add);
   const openProduct = useUI((s) => s.openProduct);
+  const featured = BUNDLES.filter((b) => b.image);
+  const rest = BUNDLES.filter((b) => !b.image);
 
   return (
     <section
       id="bundles"
-      className="scroll-mt-24 border-y border-border/60 bg-secondary/45 py-14 sm:py-20"
+      className="relative scroll-mt-24 border-y border-gold/20 bg-espresso py-14 wood-grain sm:py-20"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-40 top-10 h-[26rem] w-[26rem] rounded-full bg-gold/10 blur-[130px]"
+      />
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -29,12 +35,13 @@ export function Bundles() {
           className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
         >
           <div>
-            <Badge className="gap-1.5 rounded-full bg-gradient-to-r from-coral to-[#cf7242] px-3.5 py-1.5 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-white shadow-[0_8px_18px_-8px_rgba(180,71,31,0.55)]">
-              <Gift className="h-3 w-3" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.2em] text-gold">
+              <Gift className="h-3.5 w-3.5" aria-hidden="true" />
               Bundle &amp; save up to 12%
-            </Badge>
-            <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
-              Curated packs, village prices
+            </span>
+            <h2 className="mt-4 font-display text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
+              Curated packs,{" "}
+              <span className="gold-text">village prices</span>
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[0.95rem]">
               Our grandmothers never bought one thing at a time — kitchens run
@@ -43,14 +50,15 @@ export function Bundles() {
           </div>
         </motion.div>
 
+        {/* hero-shot bundle cards */}
         <motion.ul
-          className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
           initial="initial"
           whileInView="animate"
           viewport={{ once: true, amount: 0.2 }}
-          transition={{ staggerChildren: 0.08 }}
+          transition={{ staggerChildren: 0.09 }}
         >
-          {BUNDLES.map((b) => {
+          {featured.map((b) => {
             const { lines, total, price, save } = bundlePrice(b);
             return (
               <motion.li
@@ -60,48 +68,43 @@ export function Bundles() {
                   animate: { opacity: 1, y: 0 },
                 }}
                 transition={{ duration: 0.45 }}
-                className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-card p-5 transition-all hover:-translate-y-1 hover:shadow-[0_20px_38px_-18px_rgba(74,45,23,0.35)]"
+                className="card-gold group relative flex h-full flex-col overflow-hidden rounded-2xl border border-gold/20 bg-card shadow-[0_14px_34px_-18px_rgba(0,0,0,0.75)]"
               >
-                {b.badge && (
-                  <Badge className="absolute right-4 top-4 gap-1 rounded-full bg-gradient-to-r from-gold-dark to-gold px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-forest-deep shadow-md">
-                    {b.badge}
-                  </Badge>
-                )}
-                <div className="flex -space-x-4">
-                  {lines.map(({ item }) => (
-                    item && (
-                      <button
-                        key={item.slug}
-                        type="button"
-                        onClick={() => openProduct(item.slug)}
-                        aria-label={`View ${item.name}`}
-                        className="relative h-16 w-16 overflow-hidden rounded-xl border-2 border-card bg-sand shadow-md transition-transform hover:-translate-y-1"
-                      >
-                        <img
-                          src={asset(item.image)}
-                          alt=""
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                        />
-                      </button>
-                    )
-                  ))}
+                <div className="relative aspect-[4/3] overflow-hidden bg-sand">
+                  <img
+                    src={asset(b.image!)}
+                    alt={`${b.name} — ${lines
+                      .map(({ item }) => item?.name)
+                      .filter(Boolean)
+                      .join(", ")}`}
+                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                    loading="lazy"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-card to-transparent"
+                  />
+                  {b.badge && (
+                    <Badge className="absolute right-3 top-3 gap-1 rounded-full bg-gradient-to-r from-gold-dark to-gold px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-espresso-deep shadow-md">
+                      {b.badge}
+                    </Badge>
+                  )}
                 </div>
-                <h3 className="mt-4 font-display text-[1.1rem] font-semibold text-forest">
-                  {b.name}
-                </h3>
-                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-muted-foreground">
-                  {b.blurb}
-                </p>
-                <ul className="mt-3 space-y-1">
-                  {lines.map(({ item, pack }) => (
-                    item && (
+                <div className="flex flex-1 flex-col p-5">
+                  <h3 className="font-display text-[1.12rem] font-semibold text-forest">
+                    {b.name}
+                  </h3>
+                  <p className="mt-1.5 text-[0.78rem] leading-relaxed text-muted-foreground">
+                    {b.blurb}
+                  </p>
+                  <ul className="mt-3 space-y-1">
+                    {lines.map(({ item, pack }) => (
                       <li
-                        key={item.slug}
+                        key={item?.slug ?? Math.random()}
                         className="flex items-center justify-between text-[0.72rem]"
                       >
-                        <span className="text-foreground/75">
-                          {item.name}{" "}
+                        <span className="text-cream/80">
+                          {item?.name}{" "}
                           <span className="text-muted-foreground">
                             · {pack?.sub}
                           </span>
@@ -110,18 +113,100 @@ export function Bundles() {
                           {formatINR(pack?.price ?? 0)}
                         </span>
                       </li>
-                    )
+                    ))}
+                  </ul>
+                  <div className="mt-auto pt-4">
+                    <div className="flex items-end gap-2">
+                      <span className="font-display text-xl font-semibold text-gold-light">
+                        {formatINR(price)}
+                      </span>
+                      <span className="text-[0.75rem] font-semibold text-muted-foreground line-through">
+                        {formatINR(total)}
+                      </span>
+                      <Badge className="h-5 gap-0.5 rounded-full border border-leaf/40 bg-leaf/15 px-1.5 text-[0.6rem] font-bold text-leaf">
+                        <Percent className="h-2.5 w-2.5" aria-hidden="true" />
+                        save {formatINR(save)}
+                      </Badge>
+                    </div>
+                    <Button
+                      onClick={() => {
+                        for (const { item, pack } of lines) {
+                          if (item && pack) addToCart(item, pack, 1);
+                        }
+                        toast.success(`${b.name} added to basket`, {
+                          description: `${lines.length} items · you saved ${formatINR(save)}`,
+                        });
+                      }}
+                      className="btn-sheen mt-3 h-10 w-full gap-1.5 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark text-[0.8rem] font-bold text-espresso-deep shadow-[0_8px_20px_-8px_rgba(217,161,59,0.7)] transition-all hover:shadow-[0_12px_26px_-8px_rgba(217,161,59,0.85)]"
+                    >
+                      <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                      Add bundle to basket
+                    </Button>
+                  </div>
+                </div>
+              </motion.li>
+            );
+          })}
+        </motion.ul>
+
+        {/* compact bundle cards (no photo) */}
+        <motion.ul
+          className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          initial="initial"
+          whileInView="animate"
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ staggerChildren: 0.07 }}
+        >
+          {rest.map((b) => {
+            const { lines, total, price, save } = bundlePrice(b);
+            return (
+              <motion.li
+                key={b.id}
+                variants={{
+                  initial: { opacity: 0, y: 14 },
+                  animate: { opacity: 1, y: 0 },
+                }}
+                transition={{ duration: 0.4 }}
+                className="card-gold group relative flex h-full flex-col overflow-hidden rounded-2xl border border-gold/18 bg-card/70 p-5"
+              >
+                {b.badge && (
+                  <Badge className="absolute right-4 top-4 gap-1 rounded-full border border-gold/45 bg-gold/12 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-gold">
+                    {b.badge}
+                  </Badge>
+                )}
+                <div className="flex -space-x-4">
+                  {lines.map(({ item }) => (
+                    <button
+                      key={item?.slug ?? Math.random()}
+                      type="button"
+                      onClick={() => item && openProduct(item.slug)}
+                      aria-label={`View ${item?.name}`}
+                      className="relative h-16 w-16 overflow-hidden rounded-xl border-2 border-card bg-sand shadow-md ring-1 ring-gold/25 transition-transform duration-300 hover:-translate-y-1"
+                    >
+                      <img
+                        src={item ? asset(item.image) : ""}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    </button>
                   ))}
-                </ul>
+                </div>
+                <h3 className="mt-4 font-display text-[1.05rem] font-semibold text-forest">
+                  {b.name}
+                </h3>
+                <p className="mt-1.5 text-[0.76rem] leading-relaxed text-muted-foreground">
+                  {b.blurb}
+                </p>
                 <div className="mt-auto pt-4">
                   <div className="flex items-end gap-2">
-                    <span className="font-display text-xl font-semibold text-forest">
+                    <span className="font-display text-lg font-semibold text-gold-light">
                       {formatINR(price)}
                     </span>
-                    <span className="text-[0.75rem] font-semibold text-muted-foreground line-through">
+                    <span className="text-[0.72rem] font-semibold text-muted-foreground line-through">
                       {formatINR(total)}
                     </span>
-                    <Badge className="h-5 gap-0.5 rounded-full bg-leaf-dark px-1.5 text-[0.6rem] font-bold text-white">
+                    <Badge className="h-5 gap-0.5 rounded-full border border-leaf/40 bg-leaf/15 px-1.5 text-[0.6rem] font-bold text-leaf">
                       <Percent className="h-2.5 w-2.5" aria-hidden="true" />
                       save {formatINR(save)}
                     </Badge>
@@ -135,10 +220,10 @@ export function Bundles() {
                         description: `${lines.length} items · you saved ${formatINR(save)}`,
                       });
                     }}
-                    className="mt-3 h-10 w-full gap-1.5 rounded-full bg-gradient-to-r from-leaf-dark to-leaf text-[0.8rem] font-bold text-white shadow-[0_8px_18px_-8px_rgba(138,90,36,0.65)] transition-all hover:shadow-[0_10px_22px_-8px_rgba(138,90,36,0.8)]"
+                    className="mt-3 h-9 w-full gap-1.5 rounded-full border border-gold/40 bg-gold/10 text-[0.78rem] font-bold text-gold-light transition-all duration-300 hover:border-gold/70 hover:bg-gold/20"
                   >
                     <PackageCheck className="h-4 w-4" aria-hidden="true" />
-                    Add bundle to basket
+                    Add bundle
                   </Button>
                 </div>
               </motion.li>
@@ -146,20 +231,24 @@ export function Bundles() {
           })}
         </motion.ul>
 
-        {/* Subscribe & Save strip */}
+        {/* Subscribe & Save strip — engraved gold on deep forest */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.4 }}
           transition={{ duration: 0.5 }}
-          className="mt-8 flex flex-col items-start gap-4 overflow-hidden rounded-2xl bg-forest p-6 text-cream wood-grain sm:flex-row sm:items-center sm:justify-between"
+          className="ornate-frame relative mt-10 flex flex-col items-start gap-4 overflow-hidden rounded-2xl border border-gold/30 bg-leaf-dark/90 p-6 text-cream wood-grain sm:flex-row sm:items-center sm:justify-between"
         >
-          <div className="flex items-start gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gold/15 text-gold">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-gold/15 blur-[90px]"
+          />
+          <div className="relative flex items-start gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-gold/40 bg-gold/15 text-gold-light">
               <Repeat className="h-6 w-6" aria-hidden="true" />
             </span>
             <div>
-              <h3 className="font-display text-xl font-semibold">
+              <h3 className="font-display text-xl font-semibold text-gold-light">
                 Never run dry — Subscribe &amp; Save 10%
               </h3>
               <p className="mt-1 max-w-xl text-[0.8rem] leading-relaxed text-cream/80">
@@ -171,7 +260,7 @@ export function Bundles() {
           </div>
           <Button
             asChild
-            className="h-11 shrink-0 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-6 font-bold text-forest-deep shadow-[0_10px_24px_-10px_rgba(217,161,59,0.7)]"
+            className="btn-sheen relative h-11 shrink-0 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-7 font-bold text-espresso-deep shadow-[0_10px_26px_-10px_rgba(217,161,59,0.75)] transition-all hover:-translate-y-0.5"
           >
             <a href="#shop">Choose your staples</a>
           </Button>

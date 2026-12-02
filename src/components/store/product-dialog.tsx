@@ -312,7 +312,7 @@ export function ProductDialog() {
         <div className="grid gap-0 md:grid-cols-[0.9fr_1.1fr]">
           {/* Left: image */}
           <div className="relative min-h-0 bg-sand/60 md:border-r md:border-border/60">
-            <div className="relative aspect-square overflow-hidden md:absolute md:inset-0">
+            <div className="relative aspect-square md:aspect-auto overflow-hidden md:absolute md:inset-0">
               <img
                 src={asset(item.image)}
                 alt={`${item.name} — ${item.material ?? "natural"} from ${item.source}`}
@@ -322,12 +322,12 @@ export function ProductDialog() {
             </div>
             <div className="absolute left-3 top-3 flex flex-col gap-2">
               {item.featured && (
-                <Badge className="gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-forest-deep shadow-md">
+                <Badge className="gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-espresso-deep shadow-md">
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
                   Bestseller
                 </Badge>
               )}
-              <Badge className="gap-1 rounded-full bg-forest px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-cream shadow-md">
+              <Badge className="gap-1 rounded-full bg-espresso px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-cream shadow-md">
                 <Package className="h-3 w-3" aria-hidden="true" />
                 Wood-pressed
               </Badge>
@@ -579,7 +579,7 @@ export function ProductDialog() {
                 </div>
                 <Button
                   onClick={handleAddAll}
-                  className="mt-4 h-10 w-full gap-1.5 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark font-bold text-forest-deep shadow-[0_10px_22px_-10px_rgba(169,111,20,0.7)]"
+                  className="mt-4 h-10 w-full gap-1.5 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark font-bold text-espresso-deep shadow-[0_10px_22px_-10px_rgba(169,111,20,0.7)]"
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />
                   Add all {alsoBought.length + 1} to basket ·{" "}

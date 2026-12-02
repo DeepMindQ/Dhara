@@ -31,7 +31,7 @@ export function WhatsAppFab() {
         style={{ animation: "dhara-wa-pulse 2.6s ease-out infinite" }}
       />
       <MessageCircle className="h-6 w-6" aria-hidden="true" />
-      <span className="pointer-events-none absolute right-full top-1/2 mr-3 hidden -translate-y-1/2 whitespace-nowrap rounded-full bg-forest-deep px-3.5 py-1.5 text-[0.72rem] font-bold text-cream opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 sm:block">
+      <span className="pointer-events-none absolute right-full top-1/2 mr-3 hidden -translate-y-1/2 whitespace-nowrap rounded-full bg-espresso-deep px-3.5 py-1.5 text-[0.72rem] font-bold text-cream opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 sm:block">
         Order on WhatsApp
       </span>
     </a>

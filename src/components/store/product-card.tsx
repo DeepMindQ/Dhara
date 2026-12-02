@@ -34,7 +34,7 @@ function ProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[0_2px_10px_-6px_rgba(74,45,23,0.18)] transition-all duration-300 hover:-translate-y-1.5 hover:border-leaf/40 hover:shadow-[0_20px_40px_-18px_rgba(138,90,36,0.35)]">
+    <article className="card-gold group relative flex h-full flex-col overflow-hidden rounded-2xl border border-gold/18 bg-card shadow-[0_10px_26px_-16px_rgba(0,0,0,0.7)]">
       <div className="relative aspect-square overflow-hidden bg-sand">
         <button
           type="button"
@@ -47,12 +47,17 @@ function ProductCard({ product }: { product: Product }) {
             alt={`${product.name} — ${product.material ?? "natural"} ${
               product.source ? `from ${product.source}` : ""
             }`}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
+            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
             loading="lazy"
           />
         </button>
+        {/* engraved bottom fade */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-espresso-deep/55 to-transparent"
+        />
         {product.featured && (
-          <Badge className="absolute left-3 top-3 gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-forest-deep shadow-md">
+          <Badge className="absolute left-3 top-3 gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-espresso-deep shadow-md">
             <Sparkles className="h-3 w-3" aria-hidden="true" />
             Bestseller
           </Badge>
@@ -63,7 +68,7 @@ function ProductCard({ product }: { product: Product }) {
           </Badge>
         ) : null}
         {low ? (
-          <span className="absolute left-3 top-[3.6rem] inline-flex items-center gap-1 rounded-full bg-forest-deep/85 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-gold backdrop-blur-sm">
+          <span className="absolute left-3 top-[3.6rem] inline-flex items-center gap-1 rounded-full bg-espresso-deep/90 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-gold backdrop-blur-sm">
             <Flame className="h-3 w-3" aria-hidden="true" />
             Only {low} left
           </span>
@@ -72,7 +77,7 @@ function ProductCard({ product }: { product: Product }) {
           type="button"
           onClick={() => openProduct(product.slug)}
           aria-label={`Quick view ${product.name}`}
-          className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-card/90 text-forest shadow-md backdrop-blur-sm transition-all hover:scale-110 hover:bg-card"
+          className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full border border-gold/40 bg-espresso/85 text-gold-light shadow-md backdrop-blur-sm transition-all duration-300 hover:scale-110 hover:border-gold hover:bg-espresso"
         >
           <Eye className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -82,7 +87,7 @@ function ProductCard({ product }: { product: Product }) {
         <h3 className="font-display text-[1.05rem] font-semibold leading-snug text-forest">
           <button
             type="button"
-            className="cursor-pointer text-left transition-colors hover:text-leaf-dark"
+            className="cursor-pointer text-left transition-colors hover:text-gold-light"
             onClick={() => openProduct(product.slug)}
           >
             {product.name}
@@ -95,7 +100,7 @@ function ProductCard({ product }: { product: Product }) {
           aria-label={`${product.name} — ${rating.avg.toFixed(1)} out of 5, ${rating.count} reviews`}
         >
           <Stars value={rating.avg} size={13} />
-          <span className="text-[0.68rem] font-bold text-forest/80">
+          <span className="text-[0.68rem] font-bold text-forest/85">
             {rating.avg.toFixed(1)}
           </span>
           <span className="text-[0.68rem] font-medium text-muted-foreground">
@@ -106,7 +111,7 @@ function ProductCard({ product }: { product: Product }) {
           {product.tagline}
         </p>
 
-        <p className="mt-2.5 flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wide text-leaf-dark">
+        <p className="mt-2.5 flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wide text-gold-dark">
           <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span className="line-clamp-1">{product.source}</span>
         </p>
@@ -122,10 +127,10 @@ function ProductCard({ product }: { product: Product }) {
               type="button"
               onClick={() => setPackIdx(i)}
               aria-pressed={i === packIdx}
-              className={`min-h-9 rounded-full border px-3 py-1.5 text-[0.72rem] font-bold transition-colors ${
+              className={`min-h-9 rounded-full border px-3 py-1.5 text-[0.72rem] font-bold transition-all duration-300 ${
                 i === packIdx
-                  ? "border-transparent bg-gradient-to-r from-leaf-dark to-leaf text-white shadow-[0_6px_14px_-6px_rgba(138,90,36,0.55)]"
-                  : "border-border bg-background text-muted-foreground hover:border-leaf/60 hover:text-leaf-dark"
+                  ? "border-gold/70 bg-gradient-to-r from-gold-dark to-gold text-espresso-deep shadow-[0_6px_16px_-6px_rgba(217,161,59,0.6)]"
+                  : "border-gold/20 bg-cream/[0.04] text-cream/70 hover:border-gold/45 hover:text-gold-light"
               }`}
             >
               {p.sub}
@@ -136,7 +141,7 @@ function ProductCard({ product }: { product: Product }) {
         <div className="mt-auto pt-3.5">
           <div className="flex items-end justify-between gap-2">
             <div className="flex flex-col">
-              <span className="font-display text-lg font-semibold leading-none text-forest">
+              <span className="font-display text-lg font-semibold leading-none text-gold-light">
                 {formatINR(pack.price)}
               </span>
               <span className="mt-1 text-[0.66rem] font-semibold text-muted-foreground">
@@ -147,7 +152,7 @@ function ProductCard({ product }: { product: Product }) {
               onClick={handleAdd}
               size="sm"
               aria-label={`Add ${product.name} ${pack.label} to basket`}
-              className="h-9 gap-1.5 rounded-full bg-gradient-to-r from-leaf-dark to-leaf px-4 text-[0.8rem] font-bold text-white shadow-[0_8px_18px_-8px_rgba(138,90,36,0.65)] transition-all hover:shadow-[0_10px_22px_-8px_rgba(138,90,36,0.8)]"
+              className="btn-sheen h-9 gap-1.5 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-4 text-[0.8rem] font-bold text-espresso-deep shadow-[0_8px_20px_-8px_rgba(217,161,59,0.7)] transition-all hover:shadow-[0_12px_26px_-8px_rgba(217,161,59,0.85)] active:translate-y-0"
             >
               {adding ? (
                 <Check className="h-4 w-4" aria-hidden="true" />
@@ -165,8 +170,8 @@ function ProductCard({ product }: { product: Product }) {
 
 function ProductCardSkeleton() {
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-card">
-      <div className="aspect-square animate-pulse bg-muted" />
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-gold/18 bg-card">
+      <div className="aspect-square animate-pulse bg-sand" />
       <div className="flex flex-1 flex-col gap-2.5 p-4">
         <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
         <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />

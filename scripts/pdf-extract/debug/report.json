@@ -1,0 +1,54 @@
+{
+ "groundnut-oil": {
+  "method": "vlm-box",
+  "aspect": 1.38
+ },
+ "coconut-oil": {
+  "method": "vlm-box",
+  "aspect": 1.26
+ },
+ "sunflower-oil": {
+  "method": "vlm-box",
+  "aspect": 1.06
+ },
+ "sesame-oil": {
+  "method": "otsu",
+  "aspect": 1.4
+ },
+ "nuvupappu": {
+  "method": "vlm-box",
+  "aspect": 1.07
+ },
+ "safflower-oil": {
+  "method": "vlm-box",
+  "aspect": 1.5
+ },
+ "castor-oil": {
+  "method": "vlm-box",
+  "aspect": 1.04
+ },
+ "mustard-oil": {
+  "method": "vlm-box",
+  "aspect": 1.4
+ },
+ "buffalo-ghee": {
+  "method": "vlm-box",
+  "aspect": 1.4
+ },
+ "cow-ghee": {
+  "method": "vlm-box",
+  "aspect": 1.4
+ },
+ "honey": {
+  "method": "vlm-box",
+  "aspect": 1.4
+ },
+ "jaggery-powder": {
+  "method": "otsu",
+  "aspect": 1.26
+ },
+ "coconut-powder": {
+  "method": "vlm-box",
+  "aspect": 1.4
+ }
+}

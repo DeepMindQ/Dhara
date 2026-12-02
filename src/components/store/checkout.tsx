@@ -210,7 +210,7 @@ export function CheckoutDialog({
         {placed ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-gold to-gold-dark shadow-lg">
-              <PartyPopper className="h-7 w-7 text-forest-deep" aria-hidden="true" />
+              <PartyPopper className="h-7 w-7 text-espresso-deep" aria-hidden="true" />
             </div>
             <DialogHeader className="items-center space-y-1.5">
               <DialogTitle className="font-display text-2xl text-forest">

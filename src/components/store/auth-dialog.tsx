@@ -178,7 +178,7 @@ export function AuthDialog() {
               )}
               <Button
                 type="submit"
-                className="h-11 w-full rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark font-bold text-forest-deep shadow-[0_10px_22px_-10px_rgba(169,111,20,0.7)]"
+                className="h-11 w-full rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark font-bold text-espresso-deep shadow-[0_10px_22px_-10px_rgba(169,111,20,0.7)]"
               >
                 Create my account
               </Button>

@@ -34,7 +34,7 @@ const practices = [
 
 export function Story() {
   return (
-    <section id="story" className="relative scroll-mt-24 overflow-hidden bg-forest text-cream wood-grain sm:py-24 py-16">
+    <section id="story" className="relative scroll-mt-24 overflow-hidden bg-espresso text-cream wood-grain sm:py-24 py-16">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-32 top-0 h-[26rem] w-[26rem] rounded-full bg-gold/15 blur-[120px]"
@@ -63,8 +63,8 @@ export function Story() {
               />
             </div>
             <div className="absolute -bottom-5 right-6 rounded-2xl bg-gradient-to-br from-gold to-gold-dark px-5 py-4 shadow-xl">
-              <p className="font-display text-xl font-semibold text-forest-deep">6</p>
-              <p className="text-[0.66rem] font-bold uppercase tracking-wider text-forest-deep/75">
+              <p className="font-display text-xl font-semibold text-espresso-deep">6</p>
+              <p className="text-[0.66rem] font-bold uppercase tracking-wider text-espresso-deep/75">
                 source regions
               </p>
             </div>

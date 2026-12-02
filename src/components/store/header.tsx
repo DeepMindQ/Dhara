@@ -8,7 +8,6 @@ import {
   Sun,
   ShoppingCart,
   Menu,
-  Phone,
   BadgeCheck,
   UserRound,
   Sparkles,
@@ -49,8 +48,8 @@ export function Header() {
 
   return (
     <div className="sticky top-0 z-40 w-full">
-      {/* harvest-sale bar — deep walnut, gold lettering */}
-      <div className="relative overflow-hidden bg-forest-deep px-4 py-2 text-center wood-grain">
+      {/* gold-ribbon announcement bar — deep cellar, gold lettering */}
+      <div className="relative overflow-hidden bg-espresso-deep px-4 py-2 text-center wood-grain">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/70 to-transparent"
           aria-hidden="true"
@@ -70,8 +69,8 @@ export function Header() {
         </p>
       </div>
 
-      {/* main bar */}
-      <header className="border-b border-border/70 bg-background/90 backdrop-blur-md">
+      {/* main bar — dark walnut, engraved gold accents */}
+      <header className="border-b border-gold/25 bg-espresso/92 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link href="#top" className="shrink-0" aria-label="Dhara Naturals home">
             <Logo />
@@ -86,9 +85,13 @@ export function Header() {
               <a
                 key={n.href}
                 href={n.href}
-                className="rounded-full px-3.5 py-2 text-sm font-semibold text-foreground/80 transition-all hover:bg-secondary hover:text-leaf-dark"
+                className="group relative rounded-full px-3.5 py-2 text-sm font-semibold text-cream/75 transition-colors hover:text-gold"
               >
                 {n.label}
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-3.5 -bottom-px h-0.5 origin-left scale-x-0 rounded-full bg-gradient-to-r from-gold to-gold-light transition-transform duration-300 group-hover:scale-x-100"
+                />
               </a>
             ))}
           </nav>
@@ -98,9 +101,10 @@ export function Header() {
               <Button
                 variant="ghost"
                 size="icon"
+                className="hidden sm:inline-flex"
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="h-10 w-10 text-foreground/70 hover:text-foreground"
+                className="h-10 w-10 text-cream/60 hover:text-gold"
               >
                 {theme === "dark" ? (
                   <Sun className="h-[1.1rem] w-[1.1rem]" />
@@ -115,10 +119,10 @@ export function Header() {
               <Button
                 size="sm"
                 onClick={() => setAccountOpen(true)}
-                className="relative h-10 gap-2 rounded-full bg-forest px-3.5 text-sm font-bold text-cream shadow-[0_8px_20px_-8px_rgba(43,26,12,0.6)] transition-all hover:-translate-y-0.5"
+                className="relative h-10 gap-2 rounded-full border border-gold/40 bg-gold/10 px-3.5 text-sm font-bold text-cream shadow-[0_8px_20px_-8px_rgba(0,0,0,0.6)] transition-all hover:-translate-y-0.5 hover:border-gold/70 hover:bg-gold/20"
                 aria-label={`Open account for ${user.name}`}
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-gold to-gold-dark text-[0.6rem] font-bold text-forest-deep">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-gold to-gold-dark text-[0.6rem] font-bold text-espresso-deep">
                   {initialsOf(user.name)}
                 </span>
                 <span className="hidden max-24 truncate sm:inline">
@@ -130,7 +134,7 @@ export function Header() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setAuthOpen(true)}
-                className="h-10 gap-1.5 rounded-full px-3 text-sm font-semibold text-foreground/75 hover:text-foreground"
+                className="h-10 gap-1.5 rounded-full px-3 text-sm font-semibold text-cream/75 hover:text-gold"
                 aria-label="Log in or create account"
               >
                 <UserRound className="h-4 w-4" aria-hidden="true" />
@@ -140,7 +144,7 @@ export function Header() {
 
             <Button
               size="sm"
-              className="relative h-10 gap-2 rounded-full bg-gradient-to-r from-leaf-dark to-leaf px-4 text-sm font-bold text-white shadow-[0_8px_20px_-8px_rgba(138,90,36,0.6)] transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-8px_rgba(138,90,36,0.7)]"
+              className="btn-sheen relative h-10 gap-2 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-3.5 sm:px-4 text-sm font-bold text-espresso-deep shadow-[0_8px_22px_-8px_rgba(217,161,59,0.7)] transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-8px_rgba(217,161,59,0.85)] active:translate-y-0"
               onClick={() => setCartOpen(true)}
               aria-label={`Open basket, ${count} items`}
             >
@@ -160,7 +164,7 @@ export function Header() {
                     variant="ghost"
                     size="icon"
                     aria-label="Open menu"
-                    className="h-10 w-10 text-foreground/80"
+                    className="h-10 w-10 text-cream/80"
                   >
                     <Menu className="h-5 w-5" />
                   </Button>

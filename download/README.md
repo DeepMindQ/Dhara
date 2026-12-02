@@ -1,33 +1,39 @@
-# Dhara Naturals — deliverables
+# Dhara Naturals — GitHub Pages deploy bundle
 
-**dhara-gh-pages-deploy.zip** — the full static build of the storefront
-(what is already deployed and live on GitHub Pages). Contents match the
-`gh-pages` branch of https://github.com/DeepMindQ/Dhara exactly. Keep it
-as a backup, or upload its contents to any static host.
+`dhara-gh-pages-deploy.zip` (4.1 MB) is the complete static site, ready to
+deploy. It includes the `.nojekyll` marker (fixes the GitHub Pages blank
+page) and all new assets:
 
-Live site: https://deepmindq.github.io/Dhara/
+- 13 product photos with the real brand label (eagle crest, DHARA NATURALS,
+  gold frame) printed on white labels
+- 4 bundle hero shots (Everyday Kitchen Trio, Grandmother's Ritual Pack,
+  Ganuga Family Box, Festival Sweets Kit)
+- The wooden-barrel dark theme with gold engraved accents
 
-## Updating the live site
+## Deploy
 
-From the project root (sandbox):
+Option A — one command from the project root (needs a PAT with repo write
+access, e.g. `github_pat_...`):
 
-    bun run deploy
+    GITHUB_TOKEN=<your PAT> bun run deploy
 
-That runs the Pages export build and pushes `out/` to the `gh-pages`
-branch; GitHub Pages rebuilds automatically within a minute or two.
+Option B — manual:
 
-Or rebuild the classic way:
+1. Unzip `dhara-gh-pages-deploy.zip` (contents at the archive root, incl.
+   `.nojekyll` — use `unzip` so the dotfile is kept).
+2. Push the folder contents to the `gh-pages` branch of
+   `https://github.com/DeepMindQ/Dhara` (orphan commit, root of branch).
+3. GitHub Pages serves it at https://deepmindq.github.io/Dhara/
+   (first build takes ~1–2 minutes).
 
-    bun run build:pages     # produces out/ with .nojekyll
-    scripts/deploy-gh-pages.sh
+## What was built this round
 
-## This round of premium enhancements
-
-- Circular "DHARA NATURALS · WOOD-PRESSED" brand seal stamped on all 13
-  product photos (`public/products/*-sealed.png`) — the logo now appears
-  on every image.
-- New conversion sections: customer reviews ("Kitchens that made the
-  switch"), honest FAQ accordion, floating WhatsApp order button, hero
-  trust row (refund promise / COD / WhatsApp), walnut sale bar.
-- Brand assets: wood-palette favicon, apple-touch-icon, 1200x630
-  og-image for link shares.
+- Real logo assets extracted from `01Flex_compressed.pdf` (eagle crest,
+  hexagon emblem, wordmark) and applied across the site: header, hero,
+  footer, favicons, og-image and every product label.
+- New product photography pipeline: base photos with blank white labels
+  generated, then the exact label artwork (rendered with Cinzel/Fraunces +
+  the real crest) printed via image-edit for photoreal results.
+- Full theme restyle: dark espresso wood + aged gold + forest green
+  ("wooden oil barrel cellar"), gold sheen buttons, floating hexagon emblem,
+  shimmer ribbons, marquee, scroll reveals, reduced-motion support.

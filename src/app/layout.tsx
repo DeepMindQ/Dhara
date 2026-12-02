@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter, Noto_Sans_Telugu } from "next/font/google";
+import { Fraunces, Inter, Noto_Sans_Telugu, Cinzel } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { BASE_PATH } from "@/lib/asset";
 import "./globals.css";
@@ -17,6 +17,12 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+const cinzel = Cinzel({
+  variable: "--font-cinzel",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+});
+
 const telugu = Noto_Sans_Telugu({
   variable: "--font-telugu",
   subsets: ["telugu"],
@@ -24,7 +30,7 @@ const telugu = Noto_Sans_Telugu({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#4a2d17",
+  themeColor: "#17100a",
   width: "device-width",
   initialScale: 1,
 };
@@ -33,7 +39,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://deepmindq.github.io"),
   title: "Dhara Naturals — గానుగ నూనె · Ganuga Nune · Wood-Pressed Oils & Farm Staples",
   description:
-    "Ganuga-pressed (wooden ghani) groundnut, coconut, sesame and mustard oils, bilona ghee, raw multi-floral honey and sugar-free jaggery — sun-dried, single-origin and delivered pure from the farms of Andhra Pradesh.",
+    "Not just oil — a legacy of purity. Ganuga-pressed (wooden ghani) groundnut, coconut, sesame and mustard oils, bilona ghee, raw multi-floral honey and sugar-free jaggery — extracted slowly, crafted naturally, delivered pure from the farms of Andhra Pradesh.",
   keywords: [
     "Dhara Naturals",
     "ganuga nune",
@@ -49,7 +55,7 @@ export const metadata: Metadata = {
     "organic India",
   ],
   icons: {
-    icon: `${BASE_PATH}/logo.svg`,
+    icon: `${BASE_PATH}/logo.png`,
     apple: `${BASE_PATH}/apple-touch-icon.png`,
   },
   openGraph: {
@@ -84,7 +90,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${fraunces.variable} ${inter.variable} ${telugu.variable} antialiased bg-background text-foreground`}
+        className={`${fraunces.variable} ${inter.variable} ${cinzel.variable} ${telugu.variable} antialiased bg-background text-foreground`}
       >
         <ThemeProvider
           attribute="class"
@@ -93,7 +99,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           {children}
-          <Toaster position="bottom-right" richColors />
+          <Toaster position="bottom-center" richColors />
         </ThemeProvider>
       </body>
     </html>

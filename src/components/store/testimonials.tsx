@@ -21,7 +21,7 @@ const CURATED: { slug: string; id: string }[] = [
 ];
 
 const AVATAR_TINTS = [
-  "bg-gradient-to-br from-gold to-gold-dark text-forest-deep",
+  "bg-gradient-to-br from-gold to-gold-dark text-espresso-deep",
   "bg-gradient-to-br from-leaf to-leaf-dark text-white",
   "bg-gradient-to-br from-coral to-[#d05a2b] text-white",
   "bg-gradient-to-br from-sky-teal to-[#5a6a2e] text-white",
@@ -180,7 +180,7 @@ export function Testimonials() {
           <Button
             asChild
             size="lg"
-            className="h-11 shrink-0 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-6 text-[0.9rem] font-bold text-forest-deep shadow-[0_12px_28px_-10px_rgba(217,161,59,0.65)] transition-all hover:-translate-y-0.5"
+            className="h-11 shrink-0 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-6 text-[0.9rem] font-bold text-espresso-deep shadow-[0_12px_28px_-10px_rgba(217,161,59,0.65)] transition-all hover:-translate-y-0.5"
           >
             <a href="#shop">Shop the harvest</a>
           </Button>
