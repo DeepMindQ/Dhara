@@ -20,6 +20,7 @@ import {
 import { StatusChip, rupees, api } from "./shared";
 
 type Stats = {
+  period:{days:number;from:string|null;to:string;previousGross:number;previousOrders:number};
   kpis: {
     grossSales: number;
     netSales: number;
@@ -42,6 +43,8 @@ type Stats = {
     pendingRefunds: number;
     supportTickets: number;
     paymentExceptions: number;
+    overdue:number;
+    stalePacking:number;
   };
   lowStockList: { product: string; pack: string; stock: number }[];
   recentOrders: {
@@ -66,10 +69,11 @@ const monthName = (m: string) => {
 export function Overview({onNavigate}:{onNavigate:(id:string,status?:string,query?:string)=>void}) {
   const [stats, setStats] = React.useState<Stats | null>(null);
   const [error,setError]=React.useState(false);
+  const [period,setPeriod]=React.useState("30");
 
   const load = React.useCallback(async () => {
-    try{const {ok,data}=await api<Stats>("/api/admin/stats");if(!ok)throw Error("Unavailable");setStats(data);setError(false);}catch{setError(true);}
-  }, []);
+    try{const {ok,data}=await api<Stats>("/api/admin/stats?period="+period);if(!ok)throw Error("Unavailable");setStats(data);setError(false);}catch{setError(true);}
+  }, [period]);
 
   React.useEffect(() => {
     void load();
@@ -82,7 +86,7 @@ export function Overview({onNavigate}:{onNavigate:(id:string,status?:string,quer
 
   const kpis = [
     { label: "Confirmed order value", value: rupees(stats.kpis.grossSales), icon: IndianRupee },
-    { label: "Order value less completed refunds", value: rupees(stats.kpis.netSales), icon: Landmark },
+    { label: "Order value minus period refunds", value: rupees(stats.kpis.netSales), icon: Landmark },
     { label: "Total Orders", value: String(stats.kpis.totalOrders), icon: ShoppingBasket },
     { label: "Customers", value: String(stats.kpis.customers), icon: Users },
     { label: "Pending Orders", value: String(stats.kpis.pendingOrders), icon: PackageCheck },
@@ -101,12 +105,14 @@ export function Overview({onNavigate}:{onNavigate:(id:string,status?:string,quer
     { label: "Support tickets", value: stats.actionRequired.supportTickets, tone: "gold",target:"tickets" },
     { label: "Payment exceptions", value: stats.actionRequired.paymentExceptions, tone: "red",target:"payments" },
     {label:"Ready for courier",value:stats.statusBreakdown.ready??0,tone:"gold",target:"fulfilment",status:"ready"},
-    {label:"Delivery exceptions",value:(stats.statusBreakdown.delivery_failed??0)+(stats.statusBreakdown.returned_to_origin??0),tone:"red",target:"fulfilment",status:"exceptions"},
+    {label:"Delivery exceptions",value:(stats.statusBreakdown.delivery_failed??0)+(stats.statusBreakdown.returned_to_origin??0)+(stats.statusBreakdown.partially_delivered??0),tone:"red",target:"fulfilment",status:"exceptions"},
+    {label:"Overdue deliveries",value:stats.actionRequired.overdue,tone:"red",target:"fulfilment",status:"overdue"},
+    {label:"Unfulfilled over 48 hours",value:stats.actionRequired.stalePacking,tone:"gold",target:"fulfilment",status:"stale_packing"},
   ];
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl bg-[#214334] px-5 py-4 text-white"><p className="text-xs uppercase tracking-widest text-[#c6d9c9]">Business overview · all-time totals</p><h2 className="mt-1 text-xl font-semibold">Your operations at a glance</h2><p className="mt-1 text-xs text-[#d8e7db]">Database-backed figures · refreshes every minute</p></div>
+      <div className="rounded-xl bg-[#214334] px-5 py-4 text-white"><p className="text-xs uppercase tracking-widest text-[#c6d9c9]">Business overview · {stats.period.days?`last ${stats.period.days} calendar days (IST)`:"all time"}</p><h2 className="mt-1 text-xl font-semibold">Your operations at a glance</h2><p className="mt-1 text-xs text-[#d8e7db]">Database-backed figures · operational queues and stock are current, not period-filtered.</p><div className="mt-3 flex flex-wrap items-center gap-2">{[["7","7 days"],["30","30 days"],["90","90 days"],["all","All time"]].map(([id,label])=><button key={id} type="button" onClick={()=>setPeriod(id)} className={`rounded-md border px-3 py-1.5 text-xs ${period===id?"bg-white text-[#214334]":"border-white/30 text-white"}`}>{label}</button>)}</div>{stats.period.days>0&&<p className="mt-2 text-xs text-[#d8e7db]">Previous equivalent period: confirmed order value {rupees(stats.period.previousGross)} · {stats.period.previousOrders} confirmed orders</p>}</div>
       {/* KPI grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {kpis.map((k) => (
@@ -124,7 +130,7 @@ export function Overview({onNavigate}:{onNavigate:(id:string,status?:string,quer
         {/* sales performance */}
         <Card className="rounded-xl border-border/70 bg-card shadow-sm lg:col-span-2">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold text-forest">Sales performance (6 months)</CardTitle>
+            <CardTitle className="text-base font-semibold text-forest">Confirmed order value (rolling 6 months)</CardTitle>
           </CardHeader>
           <CardContent className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -200,7 +206,7 @@ export function Overview({onNavigate}:{onNavigate:(id:string,status?:string,quer
           </CardHeader>
           <CardContent className="space-y-1.5 text-sm">
             {stats.lowStockList.length === 0 ? (
-              <p className="text-muted-foreground">All SKUs healthy.</p>
+              <p className="text-muted-foreground">No active pack at or below five units.</p>
             ) : (
               stats.lowStockList.map((s, i) => (
                 <div key={i} className="flex items-center justify-between">

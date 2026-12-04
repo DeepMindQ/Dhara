@@ -85,14 +85,22 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
   const [detail, setDetail] = React.useState<AdminOrder | null>(null);
   const [transitions, setTransitions] = React.useState<string[]>([]);
   const [selected,setSelected]=React.useState<string[]>([]);
+  const [source,setSource]=React.useState("");const [payment,setPayment]=React.useState("");const [sort,setSort]=React.useState("-createdAt");
+  const [columns,setColumns]=React.useState({items:true,payment:true,placed:true});
+  type View={name:string;status:string;source:string;payment:string;sort:string;columns:typeof columns};
+  const [views,setViews]=React.useState<View[]>([]);
+  const storageKey="dhara-order-views-v1";
+  React.useEffect(()=>{try{const data=JSON.parse(localStorage.getItem(storageKey)??"[]");if(Array.isArray(data))setViews(data.filter(v=>typeof v.name==="string"&&typeof v.status==="string"&&v.columns).slice(0,12));}catch{}},[]);
+  const saveView=()=>{const name=window.prompt("Name this order view")?.trim().slice(0,40);if(!name)return;const next=[...views.filter(v=>v.name!==name),{name,status,source,payment,sort,columns}].slice(-12);setViews(next);try{localStorage.setItem(storageKey,JSON.stringify(next));}catch{toast.error("Browser storage unavailable");}};
+  const loadView=(name:string)=>{const view=views.find(v=>v.name===name);if(!view)return;setQ("");setFrom("");setTo("");setStatus(view.status);setSource(view.source);setPayment(view.payment);setSort(view.sort);setColumns(view.columns);setPage(1);};
   const pageSize = 20;
   const printSelected=(kind:string,size="a4")=>{const ids=selected.filter(id=>rows.some(r=>r.id===id));if(ids.length)window.open("/api/admin/fulfilment/print?kind="+kind+"&size="+size+"&ids="+encodeURIComponent(ids.join(",")),"_blank","noopener,noreferrer");};
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const url = `/api/admin/orders?q=${encodeURIComponent(q)}&status=${status}&from=${from}&to=${to}&page=${page}&pageSize=${pageSize}`;
+    const url = `/api/admin/orders?q=${encodeURIComponent(q)}&status=${status}&from=${from}&to=${to}&page=${page}&pageSize=${pageSize}&source=${source}&payment=${payment}&sort=${sort}`;
     try {const {ok,data}=await api<{orders:AdminOrder[];total:number}>(url);if(!ok)throw Error("Unavailable");setRows(data.orders??[]);setTotal(data.total??0);setError(false);}catch{setError(true);}finally{setLoading(false);}
-  }, [q, status, from, to, page]);
+  }, [q, status, from, to, page,source,payment,sort]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
@@ -118,7 +126,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
         q={q}
         setQ={v=>{setQ(v);setPage(1);}}
         placeholder="Search order, customer, phone, invoice, AWB…"
-        statuses={[...ORDER_STATUSES,"exceptions"]}
+        statuses={[...ORDER_STATUSES,"exceptions","overdue","stale_packing"]}
         status={status}
         setStatus={v=>{setStatus(v);setPage(1);}}
         from={from}
@@ -132,6 +140,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
         }
       />
 
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3"><select aria-label="Sales channel" className="rounded-md border bg-background p-2 text-sm" value={source} onChange={e=>{setSource(e.target.value);setPage(1);}}><option value="">All channels</option>{["website","phone","whatsapp","walk_in"].map(s=><option key={s} value={s}>{s.replaceAll("_"," ")}</option>)}</select><select aria-label="Payment method" className="rounded-md border bg-background p-2 text-sm" value={payment} onChange={e=>{setPayment(e.target.value);setPage(1);}}><option value="">All payment types</option>{["cod","upi","razorpay"].map(s=><option key={s} value={s}>{s.toUpperCase()}</option>)}</select><select aria-label="Sort orders" className="rounded-md border bg-background p-2 text-sm" value={sort} onChange={e=>{setSort(e.target.value);setPage(1);}}><option value="-createdAt">Newest first</option><option value="createdAt">Oldest first</option><option value="-total">Highest value</option><option value="total">Lowest value</option></select><Button size="sm" variant="outline" onClick={saveView}>Save view</Button><select aria-label="Saved views" value="" className="rounded-md border bg-background p-2 text-sm" onChange={e=>loadView(e.target.value)}><option value="">Saved views</option>{views.map(v=><option key={v.name} value={v.name}>{v.name}</option>)}</select><details className="text-xs"><summary className="cursor-pointer">Columns</summary>{(Object.keys(columns) as (keyof typeof columns)[]).map(k=><label key={k} className="flex items-center gap-1"><input type="checkbox" checked={columns[k]} onChange={e=>setColumns(prev=>({...prev,[k]:e.target.checked}))}/>{k}</label>)}</details></div>
       <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3"><Printer className="h-4 w-4 text-leaf-dark"/><span className="text-sm font-medium">{selected.filter(id=>rows.some(r=>r.id===id)).length} selected</span>{[["label","a4","A4 labels"],["label","thermal","4 × 6 labels"],["packing","a4","Packing slips"],["picking","a4","Picking slips"],["manifest","a4","Manifest"]].map(([kind,size,label])=><Button key={label} size="sm" variant="outline" disabled={!selected.some(id=>rows.some(r=>r.id===id))} onClick={()=>printSelected(kind,size)}>{label}</Button>)}</div>
       {error ? <div className="rounded-xl border p-6">Orders could not be loaded. <button className="underline" onClick={()=>void load()}>Retry</button></div> : loading ? (
         <Loading />
@@ -144,16 +153,16 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
                   <th className="p-3"><input type="checkbox" aria-label="Select all visible orders" checked={rows.length>0&&rows.every(r=>selected.includes(r.id))} onChange={e=>setSelected(e.target.checked?rows.map(r=>r.id):[])}/></th>
                   <th className="px-4 py-2.5">Order</th>
                   <th className="px-4 py-2.5">Customer</th>
-                  <th className="px-4 py-2.5">Items</th>
+                  {columns.items&&<th className="px-4 py-2.5">Items</th>}
                   <th className="px-4 py-2.5 text-right">Total</th>
-                  <th className="px-4 py-2.5">Payment</th>
+                  {columns.payment&&<th className="px-4 py-2.5">Payment</th>}
                   <th className="px-4 py-2.5">Status</th>
-                  <th className="px-4 py-2.5">Placed</th>
+                  {columns.placed&&<th className="px-4 py-2.5">Placed</th>}
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <EmptyRow colSpan={8} text="No orders match these filters." />
+                  <EmptyRow colSpan={5+Object.values(columns).filter(Boolean).length} text="No orders match these filters." />
                 ) : (
                   rows.map((o) => (
                     <tr
@@ -167,18 +176,18 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
                         <span className="text-forest/90">{o.customerName}</span>
                         <span className="ml-1 text-xs text-muted-foreground">· {o.city}</span>
                       </td>
-                      <td className="px-4 py-2.5 tabular-nums text-forest/80">{o.items.length}</td>
+                      {columns.items&&<td className="px-4 py-2.5 tabular-nums text-forest/80">{o.items.reduce((n,i)=>n+i.qty,0)}</td>}
                       <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-forest">
                         {rupees(o.total)}
                       </td>
-                      <td className="px-4 py-2.5">
+                      {columns.payment&&<td className="px-4 py-2.5">
                         <StatusChip status={o.payments[0]?.status ?? "pending"} />
                         <span className="ml-1.5 text-xs uppercase text-muted-foreground">{o.paymentMethod}</span>
-                      </td>
+                      </td>}
                       <td className="px-4 py-2.5">
                         <StatusChip status={o.status} />
                       </td>
-                      <td className="px-4 py-2.5 text-xs text-muted-foreground">{fmtDate(o.createdAt)}</td>
+                      {columns.placed&&<td className="px-4 py-2.5 text-xs text-muted-foreground">{fmtDate(o.createdAt)}</td>}
                     </tr>
                   ))
                 )}

@@ -15,8 +15,14 @@ export async function GET(req: Request) {
     const to = url.searchParams.get("to");
     const requestedSort=url.searchParams.get("sort")??"-createdAt";
     const sort=["createdAt","-createdAt","total","-total","orderNo","-orderNo"].includes(requestedSort)?requestedSort:"-createdAt";
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-    const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 20)));
+    const rawPage=Number(url.searchParams.get("page")??1);
+    const page=Number.isSafeInteger(rawPage)?Math.min(100000,Math.max(1,rawPage)):1;
+    const source=url.searchParams.get("source");
+    const payment=url.searchParams.get("payment");
+    const rawSize=Number(url.searchParams.get("pageSize")??20);
+    const pageSize=Number.isSafeInteger(rawSize)?Math.min(100,Math.max(5,rawSize)):20;
+    if([from,to].some(d=>d&&(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(+new Date(d))||new Date(d).toISOString().slice(0,10)!==d)))return json({error:"Invalid date range"},400);
+    if(from&&to&&from>to)return json({error:"Invalid date range"},400);
 
     const where: Prisma.OrderWhereInput = {
       ...(q
@@ -32,12 +38,15 @@ export async function GET(req: Request) {
             ],
           }
         : {}),
-      ...(status==="exceptions"?{status:{in:["delivery_failed","returned_to_origin","partially_delivered"]}}:status && status !== "all" ? { status } : {}),
+      ...(["website","phone","whatsapp","walk_in"].includes(source??"")?{source:source!}:{}),
+      ...(["cod","upi","razorpay"].includes(payment??"")?{paymentMethod:payment!}:{}),
+      ...(status==="overdue"?{status:{in:["shipped","out_for_delivery","delivery_failed"]},expectedDelivery:{lt:new Date()}}:status==="stale_packing"?{status:{in:["placed","confirmed","processing","ready"]},createdAt:{lt:new Date(Date.now()-2*86400000)}}:status==="exceptions"?{status:{in:["delivery_failed","returned_to_origin","partially_delivered"]}}:status && status !== "all" ? { status } : {}),
       ...(from || to
         ? {
             createdAt: {
-              ...(from ? { gte: new Date(from) } : {}),
-              ...(to ? { lte: new Date(`${to}T23:59:59`) } : {}),
+              ...(from ? { gte: new Date(from+"T00:00:00+05:30") } : {}),
+              ...(to ? { lt: new Date(+new Date(to+"T00:00:00+05:30")+86400000) } : {}),
+              ...(status==="stale_packing"?{lt:new Date(Math.min(to?+new Date(to+"T00:00:00+05:30")+86400000:Infinity,Date.now()-2*86400000))}:{}),
             },
           }
         : {}),

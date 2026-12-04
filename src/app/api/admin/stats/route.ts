@@ -9,10 +9,18 @@ import { packAvailability } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
 import {sumPaise,paise} from "@/lib/money";
 
-export async function GET() {
+export async function GET(req:Request) {
   return guarded(async () => {
     await requireRole("dashboard", "view");
 
+    const requested=new URL(req.url).searchParams.get("period")??"30";
+    const days=requested==="all"?0:requested==="7"?7:requested==="90"?90:30;
+    const now=new Date();
+    const istDay=new Date(+now+19800000).toISOString().slice(0,10);
+    const end=new Date(+new Date(istDay+"T00:00:00+05:30")+86400000);
+    const start=days?new Date(+end-days*86400000):null;
+    const previousStart=start?new Date(+start-days*86400000):null;
+    const inPeriod=(d:Date|null)=>Boolean(d&&(!start||+d>=+start)&&+d<+end);
     const [orders, customers, products, payments, returns, refunds, tickets, coupons] =
       await Promise.all([
         db.order.findMany({ include: { payments: true } }),
@@ -28,9 +36,13 @@ export async function GET() {
     const paidOrders = orders.filter(
       (o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status)
     );
-    const cancelled = orders.filter((o) => o.status === "cancelled");
-    const grossSales = sumPaise(paidOrders.map(o=>o.total))/100;
-    const refundTotal = sumPaise(refunds.filter(r=>r.status==="completed"&&paidOrders.some(o=>o.id===r.orderId)).map(r=>r.amount))/100;
+    const periodOrders=orders.filter(o=>inPeriod(o.createdAt));
+    const periodConfirmed=paidOrders.filter(o=>inPeriod(o.createdAt));
+    const previousConfirmed=previousStart&&start?paidOrders.filter(o=>+o.createdAt>=+previousStart&&+o.createdAt<+start):[];
+    const cancelled = periodOrders.filter((o) => o.status === "cancelled");
+    const grossSales = sumPaise(periodConfirmed.map(o=>o.total))/100;
+    const previousGross=sumPaise(previousConfirmed.map(o=>o.total))/100;
+    const refundTotal = sumPaise(refunds.filter(r=>r.status==="completed"&&inPeriod(r.processedAt)).map(r=>r.amount))/100;
     const netSales = (paise(grossSales)-paise(refundTotal))/100;
 
     const settings = await getSettings();
@@ -62,13 +74,14 @@ export async function GET() {
 
     // sales by month (last 6)
     const monthly = new Map<string, number>();
-    const now = new Date();
+    const overdue=orders.filter(o=>["shipped","out_for_delivery","delivery_failed"].includes(o.status)&&o.expectedDelivery&&+o.expectedDelivery<+now).length;
+    const stalePacking=orders.filter(o=>["placed","confirmed","processing","ready"].includes(o.status)&&+o.createdAt<+now-2*86400000).length;
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       monthly.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, 0);
     }
     for (const o of paidOrders) {
-      const k = `${o.createdAt.getFullYear()}-${String(o.createdAt.getMonth() + 1).padStart(2, "0")}`;
+      const k = new Date(+o.createdAt+19800000).toISOString().slice(0,7);
       if (monthly.has(k)) monthly.set(k, (monthly.get(k) ?? 0) + paise(o.total));
     }
     const salesSeries = Array.from(monthly.entries()).map(([month, total]) => ({
@@ -86,10 +99,11 @@ export async function GET() {
     });
 
     return json({
+      period:{days,from:start?.toISOString()??null,to:end.toISOString(),previousGross,previousOrders:previousConfirmed.length},
       kpis: {
         grossSales,
         netSales,
-        totalOrders: orders.length,
+        totalOrders: periodOrders.length,
         customers,
         pendingOrders,
         refundAmount: refundTotal,
@@ -108,6 +122,7 @@ export async function GET() {
         pendingRefunds: pendingRefunds.length,
         supportTickets: tickets.filter((t) => ["open", "in_progress"].includes(t.status)).length,
         paymentExceptions,
+        overdue,stalePacking,
       },
       lowStockList: lowStockPacks.slice(0, 12),
       recentOrders: recent.map((o) => ({
