@@ -63,12 +63,12 @@ const monthName = (m: string) => {
   ];
 };
 
-export function Overview() {
+export function Overview({onNavigate}:{onNavigate:(id:string,status?:string,query?:string)=>void}) {
   const [stats, setStats] = React.useState<Stats | null>(null);
+  const [error,setError]=React.useState(false);
 
   const load = React.useCallback(async () => {
-    const { data } = await api<Stats>("/api/admin/stats");
-    setStats(data);
+    try{const {ok,data}=await api<Stats>("/api/admin/stats");if(!ok)throw Error("Unavailable");setStats(data);setError(false);}catch{setError(true);}
   }, []);
 
   React.useEffect(() => {
@@ -77,32 +77,36 @@ export function Overview() {
     return () => window.clearInterval(t);
   }, [load]);
 
-  if (!stats) return null;
+  if(error) return <div className="rounded-xl border p-6">Business data could not be loaded. <button className="underline" onClick={()=>void load()}>Retry</button></div>;
+  if (!stats) return <p role="status" className="py-12 text-center text-muted-foreground">Loading business overview…</p>;
 
   const kpis = [
-    { label: "Gross Sales", value: rupees(stats.kpis.grossSales), icon: IndianRupee },
-    { label: "Net Sales", value: rupees(stats.kpis.netSales), icon: Landmark },
+    { label: "Confirmed order value", value: rupees(stats.kpis.grossSales), icon: IndianRupee },
+    { label: "Order value less completed refunds", value: rupees(stats.kpis.netSales), icon: Landmark },
     { label: "Total Orders", value: String(stats.kpis.totalOrders), icon: ShoppingBasket },
     { label: "Customers", value: String(stats.kpis.customers), icon: Users },
     { label: "Pending Orders", value: String(stats.kpis.pendingOrders), icon: PackageCheck },
     { label: "Refund Amount", value: rupees(stats.kpis.refundAmount), icon: Undo2 },
     { label: "Active Products", value: String(stats.kpis.activeProducts), icon: Package },
     { label: "Low Stock SKUs", value: String(stats.kpis.lowStockSkus), icon: AlertTriangle },
-    { label: "Pending Settlements", value: rupees(stats.kpis.pendingSettlements), icon: Landmark },
+    { label: "Captured, unreconciled", value: rupees(stats.kpis.pendingSettlements), icon: Landmark },
     { label: "Coupon Uses", value: String(stats.kpis.couponUsage), icon: Percent },
   ];
 
   const actions = [
-    { label: "New orders", value: stats.actionRequired.newOrders, tone: "gold" },
-    { label: "Low-stock products", value: stats.actionRequired.lowStock, tone: "red" },
-    { label: "Return requests", value: stats.actionRequired.returnRequests, tone: "gold" },
-    { label: "Pending refunds", value: stats.actionRequired.pendingRefunds, tone: "gold" },
-    { label: "Support tickets", value: stats.actionRequired.supportTickets, tone: "gold" },
-    { label: "Payment exceptions", value: stats.actionRequired.paymentExceptions, tone: "red" },
+    { label: "New orders", value: stats.actionRequired.newOrders, tone: "gold", target:"orders",status:"placed" },
+    { label: "Low-stock products", value: stats.actionRequired.lowStock, tone: "red",target:"inventory" },
+    { label: "Return requests", value: stats.actionRequired.returnRequests, tone: "gold",target:"returns" },
+    { label: "Pending refunds", value: stats.actionRequired.pendingRefunds, tone: "gold",target:"refunds" },
+    { label: "Support tickets", value: stats.actionRequired.supportTickets, tone: "gold",target:"tickets" },
+    { label: "Payment exceptions", value: stats.actionRequired.paymentExceptions, tone: "red",target:"payments" },
+    {label:"Ready for courier",value:stats.statusBreakdown.ready??0,tone:"gold",target:"fulfilment",status:"ready"},
+    {label:"Delivery exceptions",value:(stats.statusBreakdown.delivery_failed??0)+(stats.statusBreakdown.returned_to_origin??0),tone:"red",target:"fulfilment",status:"exceptions"},
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <div className="rounded-xl bg-[#214334] px-5 py-4 text-white"><p className="text-xs uppercase tracking-widest text-[#c6d9c9]">Business overview · all-time totals</p><h2 className="mt-1 text-xl font-semibold">Your operations at a glance</h2><p className="mt-1 text-xs text-[#d8e7db]">Database-backed figures · refreshes every minute</p></div>
       {/* KPI grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {kpis.map((k) => (
@@ -135,7 +139,7 @@ export function Overview() {
                 />
                 <Tooltip
                   cursor={{ fill: "rgba(47,82,51,0.06)" }}
-                  formatter={(value) => [rupees(Number(value)), "Net sales"]}
+                  formatter={(value) => [rupees(Number(value)), "Confirmed order value"]}
                   contentStyle={{ borderRadius: 12, border: "1px solid #eee7da", fontSize: 12 }}
                 />
                 <Bar dataKey="sales" fill="#2f5233" radius={[6, 6, 0, 0]} maxBarSize={38} />
@@ -151,9 +155,9 @@ export function Overview() {
           </CardHeader>
           <CardContent className="space-y-2">
             {actions.map((a) => (
-              <div
+              <button type="button" onClick={()=>onNavigate(a.target,a.status??"all")}
                 key={a.label}
-                className="flex items-center justify-between rounded-lg border border-border/60 bg-secondary/30 px-3 py-2 text-sm"
+                className="flex w-full items-center justify-between rounded-lg border border-border/60 bg-secondary/30 px-3 py-2 text-left text-sm hover:border-leaf"
               >
                 <span className="text-forest/80">{a.label}</span>
                 <span
@@ -167,7 +171,7 @@ export function Overview() {
                 >
                   {a.value}
                 </span>
-              </div>
+              </button>
             ))}
           </CardContent>
         </Card>
@@ -219,7 +223,7 @@ export function Overview() {
           </CardHeader>
           <CardContent className="space-y-2">
             {stats.recentOrders.map((o) => (
-              <div key={o.id} className="flex items-center justify-between gap-2 text-sm">
+              <button type="button" onClick={()=>onNavigate("orders","all",o.orderNo)} key={o.id} className="flex w-full items-center justify-between gap-2 text-left text-sm hover:underline">
                 <span className="min-w-0">
                   <span className="font-semibold text-forest">{o.orderNo}</span>
                   <span className="ml-1.5 truncate text-xs text-muted-foreground">
@@ -227,7 +231,7 @@ export function Overview() {
                   </span>
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums text-forest">{rupees(o.total)}</span>
-              </div>
+              </button>
             ))}
           </CardContent>
         </Card>

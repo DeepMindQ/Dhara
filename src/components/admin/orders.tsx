@@ -62,15 +62,16 @@ const ORDER_STATUSES = [
   "returned",
 ] as const;
 
-export function OrdersTab() {
+export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false}:{initialStatus?:string;initialQuery?:string;fulfilment?:boolean}={}) {
   const [rows, setRows] = React.useState<AdminOrder[]>([]);
   const [total, setTotal] = React.useState(0);
-  const [q, setQ] = React.useState("");
-  const [status, setStatus] = React.useState("all");
+  const [q, setQ] = React.useState(initialQuery);
+  const [status, setStatus] = React.useState(initialStatus==="all"&&fulfilment?"ready":initialStatus);
   const [from, setFrom] = React.useState("");
   const [to, setTo] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
+  const [error,setError]=React.useState(false);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [detail, setDetail] = React.useState<AdminOrder | null>(null);
   const [transitions, setTransitions] = React.useState<string[]>([]);
@@ -79,10 +80,7 @@ export function OrdersTab() {
   const load = React.useCallback(async () => {
     setLoading(true);
     const url = `/api/admin/orders?q=${encodeURIComponent(q)}&status=${status}&from=${from}&to=${to}&page=${page}&pageSize=${pageSize}`;
-    const { data } = await api<{ orders: AdminOrder[]; total: number }>(url);
-    setRows(data.orders ?? []);
-    setTotal(data.total ?? 0);
-    setLoading(false);
+    try {const {ok,data}=await api<{orders:AdminOrder[];total:number}>(url);if(!ok)throw Error("Unavailable");setRows(data.orders??[]);setTotal(data.total??0);setError(false);}catch{setError(true);}finally{setLoading(false);}
   }, [q, status, from, to, page]);
 
   React.useEffect(() => {
@@ -102,18 +100,19 @@ export function OrdersTab() {
   const openDetail = (o: AdminOrder) => setOpenId(o.id);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {fulfilment&&<div className="rounded-xl border bg-card p-4"><h2 className="text-lg font-semibold text-forest">Offline fulfilment workbench</h2><p className="mt-1 text-sm text-muted-foreground">Pick, pack, print and register the courier handover. Use Xpressbees for live movement.</p><div className="mt-3 flex flex-wrap gap-2">{[["confirmed","Pick"],["processing","Pack"],["ready","Ready to dispatch"],["shipped","Dispatched"],["out_for_delivery","Out for delivery"],["exceptions","Exceptions"],["delivered","Delivered"]].map(([id,label])=><Button key={id} size="sm" variant={status===id?"default":"outline"} onClick={()=>{setStatus(id);setPage(1);}}>{label}</Button>)}</div></div>}
       <Toolbar
         q={q}
-        setQ={setQ}
-        placeholder="Search order no, customer, phone, invoice…"
-        statuses={ORDER_STATUSES}
+        setQ={v=>{setQ(v);setPage(1);}}
+        placeholder="Search order, customer, phone, invoice, AWB…"
+        statuses={[...ORDER_STATUSES,"exceptions"]}
         status={status}
-        setStatus={setStatus}
+        setStatus={v=>{setStatus(v);setPage(1);}}
         from={from}
-        setFrom={setFrom}
+        setFrom={v=>{setFrom(v);setPage(1);}}
         to={to}
-        setTo={setTo}
+        setTo={v=>{setTo(v);setPage(1);}}
         extra={
           <Button size="sm" variant="outline" className="rounded-full" onClick={() => void load()}>
             Refresh
@@ -121,7 +120,7 @@ export function OrdersTab() {
         }
       />
 
-      {loading ? (
+      {error ? <div className="rounded-xl border p-6">Orders could not be loaded. <button className="underline" onClick={()=>void load()}>Retry</button></div> : loading ? (
         <Loading />
       ) : (
         <>

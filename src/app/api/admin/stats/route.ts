@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/server/roles";
 import { packsOf } from "@/lib/server/orders";
 import { packAvailability } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
+import {sumPaise,paise} from "@/lib/money";
 
 export async function GET() {
   return guarded(async () => {
@@ -28,11 +29,9 @@ export async function GET() {
       (o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status)
     );
     const cancelled = orders.filter((o) => o.status === "cancelled");
-    const grossSales = paidOrders.reduce((s, o) => s + o.total, 0);
-    const refundTotal = refunds
-      .filter((r) => r.status !== "failed")
-      .reduce((s, r) => s + r.amount, 0);
-    const netSales = grossSales - refundTotal;
+    const grossSales = sumPaise(paidOrders.map(o=>o.total))/100;
+    const refundTotal = sumPaise(refunds.filter(r=>r.status==="completed"&&paidOrders.some(o=>o.id===r.orderId)).map(r=>r.amount))/100;
+    const netSales = (paise(grossSales)-paise(refundTotal))/100;
 
     const settings = await getSettings();
     const availability = await packAvailability(
@@ -57,8 +56,8 @@ export async function GET() {
       ["pending", "approved", "processing"].includes(r.status)
     );
     const pendingSettlement = payments
-      .filter((p) => p.status === "success" && !p.reconciled)
-      .reduce((s, p) => s + (p.netSettlement ?? p.amount), 0);
+      .filter((p) => ["success","partially_refunded","refunded"].includes(p.status) && !p.reconciled)
+      .reduce((s, p) => s + paise(p.amount), 0)/100;
     const paymentExceptions = payments.filter((p) => p.status === "failed").length;
 
     // sales by month (last 6)
@@ -70,11 +69,11 @@ export async function GET() {
     }
     for (const o of paidOrders) {
       const k = `${o.createdAt.getFullYear()}-${String(o.createdAt.getMonth() + 1).padStart(2, "0")}`;
-      if (monthly.has(k)) monthly.set(k, (monthly.get(k) ?? 0) + o.total);
+      if (monthly.has(k)) monthly.set(k, (monthly.get(k) ?? 0) + paise(o.total));
     }
     const salesSeries = Array.from(monthly.entries()).map(([month, total]) => ({
       month,
-      total,
+      total:total/100,
     }));
 
     const statusCounts: Record<string, number> = {};

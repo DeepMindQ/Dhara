@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ConsoleWorkspace } from "@/components/admin/console-workspace";
 import { Leaf, Store, LogOut, Lock, Loader2 } from "lucide-react";
 import { Overview } from "@/components/admin/overview";
 import { OrdersTab } from "@/components/admin/orders";
@@ -46,7 +46,7 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <TopBar />
-      <main className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1800px] px-3 pb-12 pt-4 sm:px-5">
         {!BACKEND ? <NeedsServer /> : <AdminShell />}
       </main>
     </div>
@@ -55,16 +55,16 @@ export default function AdminPage() {
 
 function TopBar() {
   return (
-    <header className="border-b border-border bg-espresso-deep wood-grain">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-border bg-[#193d30]">
+      <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-gold/40 bg-gold/15 text-gold-light">
             <Leaf className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
-            <p className="font-display text-[1rem] font-semibold text-cream">Dhara back office</p>
+            <p className="font-display text-[1rem] font-semibold text-cream">Dhara Business Console</p>
             <p className="font-cinzel text-[0.58rem] font-bold uppercase tracking-[0.3em] text-gold-light/80">
-              The mill ledger
+              Commerce & operations
             </p>
           </div>
         </div>
@@ -128,76 +128,34 @@ function AdminShell() {
 
   if (me.requiresMfaEnrollment) return <StaffEnrollment onDone={loadMe} />;
 
-  const modules = me.modules ?? [];
-  const can = (m: string) => modules.includes(m);
+  return <BusinessWorkspace me={me} onLogout={async()=>{await fetch("/api/auth/logout",{method:"POST"});setMe(null);}} />;
+}
 
-  const TABS: [string, string, string, React.ReactNode][] = [
-    ["overview", "Overview", "dashboard", <Overview key="ov" />],
-    ["orders", "Orders", "orders", <OrdersTab key="or" />],
-    ["products", "Products", "products", <ProductsTab key="pr" />],
-    ["inventory", "Inventory · Batches", "inventory", <InventoryTab key="inv" />],
-    ["customers", "Customers", "customers", <CustomersTab key="cu" />],
-    ["returns", "Returns", "returns", <ReturnsTab key="re" />],
-    ["refunds", "Refunds", "refunds", <RefundsTab key="rf" />],
-    ["payments", "Payments", "payments", <PaymentsTab key="pa" />],
-    ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[["tax-docs","GST Documents","payments",<TaxDocumentsTab key="td"/>] as [string,string,string,React.ReactNode]]:[]),
-    ["coupons", "Coupons", "coupons", <CouponsTab key="co" />],
-    ["reviews", "Reviews", "reviews", <ReviewsTab key="rv" />],
-    ["tickets", "Support", "support", <TicketsTab key="ti" />],
-    ["reports", "Reports", "reports", <ReportsTab key="rp" />],
-    ["users", "Staff & Roles", "users", <StaffTab key="us" meId={me.id} />],
-    ["audit", "Audit log", "audit", <AuditTab key="au" />],
-    ["settings", "Settings", "settings", <SettingsTab key="se" />],
-    ...(me.role==="SUPER_ADMIN"?[["email-outbox","Email Delivery","settings",<EmailOutboxTab key="eo"/>] as [string,string,string,React.ReactNode]]:[]),
-  ];
-
-  const visible = TABS.filter(([, , module]) => can(module));
-
-  return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-forest">
-            Good day, {me.name.split(" ")[0]}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Signed in as <strong>{me.role}</strong> · {visible.length - 1} management modules
-            {STAFF_ROLES.indexOf(me.role) > 0 ? " available to your role" : ""}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          onClick={async () => {
-            await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-            setMe(null);
-          }}
-          className="rounded-full border-border text-muted-foreground hover:bg-secondary/60"
-        >
-          <LogOut className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          Sign out
-        </Button>
-      </div>
-
-      <Tabs defaultValue="overview">
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-2xl bg-secondary/70 p-1 sm:w-auto">
-          {visible.map(([value, label]) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              className="rounded-full data-[state=active]:bg-card data-[state=active]:text-forest"
-            >
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {visible.map(([value, , , node]) => (
-          <TabsContent key={value} value={value} className="mt-6">
-            {node}
-          </TabsContent>
-        ))}
-      </Tabs>
-    </div>
-  );
+function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promise<void>}) {
+  const [target,setTarget]=React.useState({id:"overview",status:"all",query:"",version:0});
+  const navigate=(id:string,status="all",query="")=>setTarget(prev=>({id,status,query,version:prev.version+1}));
+  const modules=me.modules??[];
+  const entries=[
+    {id:"overview",label:"Overview",module:"dashboard",group:"Workspace",node:<Overview onNavigate={navigate}/>},
+    {id:"orders",label:"Orders",module:"orders",group:"Commerce",node:<OrdersTab initialStatus={target.status} initialQuery={target.query}/>},
+    {id:"fulfilment",label:"Fulfilment & dispatch",module:"orders",group:"Commerce",node:<OrdersTab fulfilment initialStatus={target.status} initialQuery={target.query}/>},
+    {id:"products",label:"Product catalogue",module:"products",group:"Commerce",node:<ProductsTab/>},
+    {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab/>},
+    {id:"customers",label:"Customers",module:"customers",group:"Customer experience",node:<CustomersTab/>},
+    {id:"returns",label:"Returns & replacements",module:"returns",group:"Customer experience",node:<ReturnsTab/>},
+    {id:"tickets",label:"Support tickets",module:"support",group:"Customer experience",node:<TicketsTab/>},
+    {id:"reviews",label:"Reviews",module:"reviews",group:"Customer experience",node:<ReviewsTab/>},
+    {id:"coupons",label:"Coupons & offers",module:"coupons",group:"Growth",node:<CouponsTab/>},
+    {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab/>},
+    {id:"payments",label:"Payments & collections",module:"payments",group:"Finance",node:<PaymentsTab/>},
+    {id:"refunds",label:"Refunds",module:"refunds",group:"Finance",node:<RefundsTab/>},
+    ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"tax-docs",label:"GST documents",module:"payments",group:"Finance",node:<TaxDocumentsTab/>}]:[]),
+    {id:"users",label:"Staff & roles",module:"users",group:"Administration",node:<StaffTab meId={me.id}/>},
+    {id:"audit",label:"Audit history",module:"audit",group:"Administration",node:<AuditTab/>},
+    {id:"settings",label:"Store settings",module:"settings",group:"Administration",node:<SettingsTab/>},
+    ...(me.role==="SUPER_ADMIN"?[{id:"email-outbox",label:"Email delivery",module:"settings",group:"Administration",node:<EmailOutboxTab/>}]:[]),
+  ].filter(e=>modules.includes(e.module));
+  return <ConsoleWorkspace entries={entries} active={target.id} version={target.version} name={me.name} role={me.role} onNavigate={navigate} onLogout={onLogout}/>;
 }
 
 /* ——— login gate ——— */

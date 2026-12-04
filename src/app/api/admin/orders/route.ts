@@ -13,7 +13,8 @@ export async function GET(req: Request) {
     const status = url.searchParams.get("status") ?? "";
     const from = url.searchParams.get("from");
     const to = url.searchParams.get("to");
-    const sort = url.searchParams.get("sort") ?? "createdAt";
+    const requestedSort=url.searchParams.get("sort")??"-createdAt";
+    const sort=["createdAt","-createdAt","total","-total","orderNo","-orderNo"].includes(requestedSort)?requestedSort:"-createdAt";
     const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
     const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 20)));
 
@@ -21,16 +22,17 @@ export async function GET(req: Request) {
       ...(q
         ? {
             OR: [
-              { orderNo: { contains: q } },
-              { customerName: { contains: q } },
+              { orderNo: { contains: q,mode:"insensitive" } },
+              { customerName: { contains: q,mode:"insensitive" } },
               { phone: { contains: q } },
-              { email: { contains: q } },
-              { city: { contains: q } },
-              { invoiceNo: { contains: q } },
+              { email: { contains: q,mode:"insensitive" } },
+              { city: { contains: q,mode:"insensitive" } },
+              { invoiceNo: { contains: q,mode:"insensitive" } },
+              { trackingNumber:{contains:q,mode:"insensitive"} },
             ],
           }
         : {}),
-      ...(status && status !== "all" ? { status } : {}),
+      ...(status==="exceptions"?{status:{in:["delivery_failed","returned_to_origin","partially_delivered"]}}:status && status !== "all" ? { status } : {}),
       ...(from || to
         ? {
             createdAt: {
