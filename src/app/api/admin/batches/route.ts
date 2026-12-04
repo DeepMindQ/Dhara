@@ -203,6 +203,7 @@ export async function PATCH(req: Request) {
 
     if (input.action === "reactivate") {
       if (batch.status === "recalled") return json({error:"Recalled batches cannot be reactivated"},409);
+      if(batch.qty<=0|| (env.isProduction&&!batch.bestBefore))return json({error:"No eligible stock or best-before date"},409);
       if (batch.bestBefore && batch.bestBefore.getTime() < Date.now())
         return json({ error: "This batch is past its best-before date and cannot be reactivated" }, 400);
       const changed = await db.productBatch.updateMany({where:{id:batch.id,status:batch.status},data:{status:"active",note:input.note??null}});

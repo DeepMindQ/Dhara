@@ -206,7 +206,7 @@ export function Overview({onNavigate}:{onNavigate:(id:string,status?:string,quer
           </CardHeader>
           <CardContent className="space-y-1.5 text-sm">
             {stats.lowStockList.length === 0 ? (
-              <p className="text-muted-foreground">No active pack at or below five units.</p>
+              <p className="text-muted-foreground">No active pack at or below its reorder threshold.</p>
             ) : (
               stats.lowStockList.map((s, i) => (
                 <div key={i} className="flex items-center justify-between">
