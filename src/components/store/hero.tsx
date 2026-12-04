@@ -100,7 +100,7 @@ export function Hero() {
               of Guntur.
             </motion.p>
 
-            <motion.p
+            {process.env.NEXT_PUBLIC_BACKEND!=="1"&&(            <motion.p
               variants={fadeUp}
               transition={{ duration: 0.5 }}
               className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8rem] font-semibold text-leaf-dark"
@@ -122,7 +122,8 @@ export function Hero() {
                 {STORE_RATING.avg.toFixed(1)} average · {STORE_RATING.count}{" "}
                 verified kitchen reviews
               </span>
-            </motion.p>
+            </motion.p>)}
+
 
             <motion.div
               variants={fadeUp}

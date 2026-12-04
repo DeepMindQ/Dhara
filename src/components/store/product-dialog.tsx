@@ -506,7 +506,7 @@ export function ProductDialog() {
                 {seeded.avg.toFixed(1)}
               </span>
               <span className="text-[0.74rem] font-medium text-muted-foreground">
-                · {seeded.count} verified reviews
+                · {seeded.count} reviews
               </span>
             </div>
 

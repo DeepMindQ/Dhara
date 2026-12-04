@@ -67,6 +67,8 @@ try {
   await db.setting.upsert({where:{key:"store"},create:{key:"store",value:JSON.stringify(config)},update:{value:JSON.stringify(config)}});
   const product=await db.product.create({data:{name:"CI stock only",slug:randomUUID(),category:"oils",image:"",packs:JSON.stringify([{id:"p1",label:"1L",price:100.17}])}});
   productIds.push(product.id);
+  const productPage=await fetch(base+"/products/"+product.slug);assert.equal(productPage.status,200);const productHtml=await productPage.text();assert.ok(productHtml.includes("CI stock only"));assert.ok(productHtml.includes("application/ld+json"));assert.ok(productHtml.includes("/products/"+product.slug));
+  assert.equal((await fetch(base+"/products/"+randomUUID())).status,404);
   const batch=await db.productBatch.create({data:{productId:product.id,packId:"p1",packLabel:"1L",sku:randomUUID(),batchCode:randomUUID(),qty:10,bestBefore:new Date(Date.now()+90*86400000)}});
   const payload={customerName:"CI test",phone:"9999999999",address:"Test address only",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items:[{productId:product.slug,packId:"p1",qty:1}]};
   const key=randomUUID();
@@ -230,6 +232,18 @@ try {
   await db.reorderRule.deleteMany({where:{productId:product.id}});
   const close=await request("/api/admin/closing?date="+today,finance);assert.equal(close.status,200);assert.ok((await close.json()).collectionsPaise>=40000);
   assert.equal((await request("/api/admin/closing?date="+today,ops)).status,403);
+  const employeeInput={name:"CI employee",email:randomUUID()+"@example.invalid",password:"CI-Strong-Pass-2026!",role:"OPERATIONS"};
+  assert.equal((await request("/api/admin/users",ops,"POST",employeeInput)).status,403);
+  const staffCreated=await request("/api/admin/users",superUser,"POST",employeeInput);
+  assert.equal(staffCreated.status,201);const staffRow=(await staffCreated.json()).staff;ids.push(staffRow.id);
+  const directory=await request("/api/admin/users",superUser);assert.equal(directory.status,200);assert.ok((await directory.json()).staff.some(u=>u.id===staffRow.id&&!u.totpEnabled));
+  assert.equal((await request("/api/admin/users",superUser,"POST",employeeInput)).status,409);
+  assert.equal((await request("/api/admin/users",superUser,"PATCH",{id:staffRow.id,isActive:false})).status,200);
+  assert.equal((await db.user.findUniqueOrThrow({where:{id:staffRow.id}})).isActive,false);
+  const liveAnalytics=await request("/api/admin/stats",ops);assert.equal(liveAnalytics.status,200);const analytics=await liveAnalytics.json();assert.ok(Array.isArray(analytics.channelSeries)&&Array.isArray(analytics.collectionSeries));
+  const reportResponse=await request("/api/admin/reports?type=categories",finance);assert.equal(reportResponse.status,200);assert.ok((await reportResponse.json()).rows.some(r=>r.category==="oils"));
+  assert.equal((await request("/api/admin/reports?from=2026-02-30",finance)).status,400);
+  console.log("M7 smoke passed: live product page, 404, employee creation and deactivation, permission boundaries, chart and category report data");
   console.log("D5/D6 smoke passed: supplier receipt, stock movement, reorder threshold, finance isolation, exact expense and reversal");
   console.log("D2/D3 smoke passed: scoped period, filter validation and channel filters");
   console.log("D3/D4 smoke passed: packing, handover and delivery evidence, safe customer timeline");

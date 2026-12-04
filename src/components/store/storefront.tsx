@@ -44,7 +44,7 @@ export function Storefront({ products }: { products: Product[] }) {
       <Header />
       <main className="flex-1">
         <Hero />
-        <Bundles />
+        {PREVIEW&&<Bundles />}
         <TrustStrip />
         {!products.length&&<p className="mx-auto max-w-4xl px-6 py-8 text-center">Our catalogue is currently unavailable. Please check again later.</p>}
         <Shop products={products} />
