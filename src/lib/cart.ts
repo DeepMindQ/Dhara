@@ -9,7 +9,7 @@ type CartState = {
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
   add: (product: Product, pack: Pack, qty?: number) => void;
-  addBundle:(bundle:{id:string;name:string;image:string;price:number})=>void;
+  addBundle:(bundle:{id:string;name:string;image:string;price:number;available?:number})=>void;
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
   clear: () => void;
@@ -28,7 +28,7 @@ export const useCart = create<CartState>()(
           if (existing) {
             return {
               items: state.items.map((i) =>
-                i.key === key ? { ...i, qty: i.qty + qty } : i
+                i.key === key ? { ...i, qty: Math.min(20,i.qty + qty) } : i
               ),
             };
           }
@@ -50,14 +50,14 @@ export const useCart = create<CartState>()(
             ],
           };
         }),
-      addBundle:b=>set({items:[{key:"bundle:"+b.id,productId:"bundle:"+b.id,slug:"",name:b.name,image:b.image,packId:"bundle",packLabel:"Bundle pack",packSub:"Component products",unitPrice:b.price,qty:1}],cartOpen:true}),
+      addBundle:b=>set({items:[{key:"bundle:"+b.id,productId:"bundle:"+b.id,slug:"",name:b.name,image:b.image,packId:"bundle",packLabel:"Bundle pack",packSub:"Component products",unitPrice:b.price,qty:1,maxQty:Math.min(20,Math.max(1,b.available??1))}],cartOpen:true}),
       setQty: (key, qty) =>
         set((state) => ({
           items:
             qty <= 0
               ? state.items.filter((i) => i.key !== key)
               : state.items.map((i) =>
-                  i.key === key ? { ...i, qty: Math.min(qty, 20) } : i
+                  i.key === key ? { ...i, qty: Math.min(qty, i.maxQty??20) } : i
                 ),
         })),
       remove: (key) =>

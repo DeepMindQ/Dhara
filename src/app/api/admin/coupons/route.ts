@@ -131,15 +131,17 @@ export async function DELETE(req: Request) {
     const url = new URL(req.url);
     const id = url.searchParams.get("id");
     if (!id) return json({ error: "Coupon id required" }, 400);
-    const coupon = await db.coupon.findUnique({ where: { id } });
-    if (!coupon) return json({ error: "Coupon not found" }, 404);
-    if (coupon.usedCount > 0 || await db.marketingCampaign.findUnique({where:{couponCode:coupon.code}})) {
-      await db.coupon.update({ where: { id }, data: { active: false } });
-      await audit(actor, "coupon.deactivate", "coupon", id);
-      return json({ ok: true, deactivated: true });
-    }
-    await db.coupon.delete({ where: { id } });
-    await audit(actor, "coupon.delete", "coupon", id, { before: { code: coupon.code } });
-    return json({ ok: true, deleted: true });
+    return db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${id} FOR UPDATE`;
+      const coupon=await tx.coupon.findUnique({where:{id}});
+      if(!coupon)throw json({error:"Coupon not found"},404);
+      const historical=await tx.order.count({where:{couponCode:coupon.code}});
+      const campaign=await tx.marketingCampaign.findUnique({where:{couponCode:coupon.code}});
+      const deactivated=coupon.usedCount>0||historical>0||Boolean(campaign);
+      if(deactivated)await tx.coupon.update({where:{id},data:{active:false}});
+      else await tx.coupon.delete({where:{id}});
+      await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:deactivated?"coupon.deactivate":"coupon.delete",entity:"coupon",entityId:id,before:JSON.stringify({code:coupon.code,active:coupon.active,usedCount:coupon.usedCount}),after:JSON.stringify({active:false,deleted:!deactivated})}});
+      return json(deactivated?{ok:true,deactivated:true}:{ok:true,deleted:true});
+    });
   });
 }
