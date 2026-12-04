@@ -108,7 +108,9 @@ export async function planAndReserveBatches(
       remaining -= take;
     }
     if (remaining > 0) throw new StockConflictError();
-    allocations.push({ productId: line.productId, packId: line.packId, slices, totalQty: line.qty });
+    // Return the RESOLVED database id (input may be an id or a slug) so
+    // callers can join allocations back to their pricing lines.
+    allocations.push({ productId: pid, packId: line.packId, slices, totalQty: line.qty });
   }
   return allocations;
 }

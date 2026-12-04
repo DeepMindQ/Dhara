@@ -5,6 +5,8 @@ export type Pack = {
   price: number;
   perUnit: string;
   save?: number;
+  /** Live FEFO-eligible batch stock (injected in server mode). */
+  stock?: number;
 };
 
 export type Specs = {
@@ -62,7 +64,7 @@ export type CheckoutPayload = {
   city: string;
   pincode: string;
   notes?: string;
-  paymentMethod: "cod" | "upi";
+  paymentMethod: "cod" | "upi" | "razorpay";
   items: {
     productId: string;
     name: string;

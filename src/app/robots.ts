@@ -1,7 +1,9 @@
 import type { MetadataRoute } from "next";
 import { env } from "@/lib/env";
 
-export const dynamic = "force-dynamic";
+// Static content — safe for both the Vercel server deployment and the
+// GitHub-Pages static export (output: export forbids force-dynamic here).
+export const revalidate = 3600;
 
 export default function robots(): MetadataRoute.Robots {
   const isPagesExport = process.env.PAGES_EXPORT === "1";

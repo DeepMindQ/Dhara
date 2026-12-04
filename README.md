@@ -17,10 +17,25 @@ The official e-commerce storefront for **Dhara Naturals** — sun-dried, slow-pr
 
 | Mode | Where | What runs |
 |---|---|---|
-| **Server mode** | `bun run dev` (or any Node host) | Full backend: OTP-verified accounts, orders with stock reservation, payments ledger, returns/refunds, RBAC-protected admin (14 modules), audit log, reports. **Logins below** |
-| **Pages export** | `bun run build:pages` → GitHub Pages | The storefront + complete SEO. No server → accounts stay in the visitor's browser and `/admin`, `/account` show explanatory notices |
+| **Server mode — PRODUCTION** | **Vercel** (`bun run build`) → https://dharanatural.com | Full backend: Neon PostgreSQL, OTP accounts with real email, Razorpay Standard Checkout + webhooks, FEFO batch inventory, returns/refunds, 2FA admin, audit log, reports. No basePath. |
+| **Server mode — dev** | `bun run dev` | Same code against a local/embedded Postgres; OTP shown in the dialog only while no mail provider is configured; simulated payment gateway drives the real state machine. |
+| **Pages export** | `bun run build:pages` → GitHub Pages | The storefront + SEO as a static demo. Accounts stay in the visitor's browser; `/admin`, `/account` show explanatory notices. |
 
-**Staff sign-ins (seeded dev defaults):**
+### Production sign-in bootstrapping (no seeded credentials)
+
+Production **never** seeds staff accounts. The first Super Admin is created
+with a one-time link:
+
+```bash
+DATABASE_URL=… bun run provision:admin     # prints /admin/setup?token=…
+# open the link, set name + strong password → SUPER_ADMIN created
+# recovery: rerun with --force, or --disable-2fa <email>
+```
+
+Staff can then enable TOTP two-factor from Settings. Buyer accounts verify
+by OTP email (Resend) — the on-screen code is a development-only affordance.
+
+### Dev-only seeded logins (ALLOW_DEMO_SEED=true, never in production)
 
 | Role | Email | Password | Scope |
 |---|---|---|---|
@@ -30,17 +45,17 @@ The official e-commerce storefront for **Dhara Naturals** — sun-dried, slow-pr
 | Support | `support@dharanaturals.in` | `Sup@2026` | orders, tickets, customer care |
 
 **Buyer demo:** any seeded customer (e.g. `lakshmi@example.com` / `Customer@2026`).
-New signups verify by OTP — with no email provider configured the code is shown in the dialog (dev mode).
-
-Set `ADMIN_EMAIL` / `ADMIN_PASSWORD` before seeding for production, and always set `SESSION_SECRET`.
 
 ## Tech stack
 
 - **Next.js 16** (App Router) + **TypeScript**
 - **Tailwind CSS 4** + **shadcn/ui** component library
-- **Prisma ORM** with SQLite (`db/custom.db`)
+- **Prisma ORM** with **PostgreSQL** (Neon serverless Postgres in production; embedded Postgres for local dev)
 - **Zustand** for the shopping basket (persisted to localStorage)
 - **zod** validated order API (`POST /api/orders`)
+- **Resend** transactional email (OTP, order/payment/refund mail — template-configurable)
+- **Razorpay** Standard Checkout + REST API (orders, webhooks, refunds, settlement sync)
+- **Vercel Blob** for return/review photo uploads
 - **Sonner** toast notifications, **next-themes** light/dark mode
 - Brand fonts: Fraunces (display) + Inter (body)
 
@@ -50,15 +65,23 @@ Set `ADMIN_EMAIL` / `ADMIN_PASSWORD` before seeding for production, and always s
 # 1. Install dependencies
 bun install        # or npm install
 
-# 2. Create the environment file
-echo 'DATABASE_URL=file:./db/custom.db' > .env
+# 2. Start the embedded Postgres (no root needed; persistent db/pgdata)
+#    — or point DATABASE_URL at any Postgres you already run
+setsid nohup bun scripts/pg-dev-server.ts > pg.log 2>&1 &
 
-# 3. Push the Prisma schema and seed the catalog
-bun run db:push
-bun scripts/seed.ts
+# 3. Create the environment file (see .env.example for every variable)
+cp .env.example .env   # then edit DATABASE_URL to the local Postgres
 
-# 4. Run the dev server
+# 4. Migrate + seed (catalog, batches, templates, coupons — demo data
+#    only with ALLOW_DEMO_SEED=true)
+bun run db:deploy
+ALLOW_DEMO_SEED=true bun scripts/seed.ts
+
+# 5. Run the dev server
 bun run dev         # http://localhost:3000
+
+# 6. (optional) full API QA suite — 102 checks, writes download/qa-results.json
+DATABASE_URL=… QA_WEBHOOK_SECRET=… bun scripts/qa-suite.ts
 ```
 
 ## Project structure
@@ -105,27 +128,49 @@ scripts/deploy-gh-pages.sh  # one-command deploy to gh-pages branch
 
 ## Environment
 
+Every variable is documented with setup instructions in **[.env.example](.env.example)**.
+Key production variables (all via Vercel → Settings → Environment Variables):
+
 ```
-DATABASE_URL=file:./db/custom.db
-SESSION_SECRET=<random 32+ chars — required in production>
-ADMIN_EMAIL=… ADMIN_PASSWORD=…      # seeded super admin
-RAZORPAY_KEY_ID=… RAZORPAY_KEY_SECRET=…  # enables online payments
-RAZORPAY_WEBHOOK_SECRET=…
-NEXT_PUBLIC_RAZORPAY_KEY_ID=…        # bakes the online option into checkout
-SMTP_PROVIDER=…                      # any value hides dev OTP display
+DATABASE_URL          Neon POOLED connection string (app)
+DIRECT_DATABASE_URL   Neon direct connection (migrations)
+SESSION_SECRET        32+ random chars — required, no fallback in production
+CRON_SECRET           protects /api/cron/maintenance (scheduled in vercel.json)
+RESEND_API_KEY        real email OTP / order mail
+EMAIL_FROM             verified sender
+RAZORPAY_KEY_ID/SECRET  start with TEST keys (rzp_test_…)
+RAZORPAY_WEBHOOK_SECRET webhook signature (POST /api/webhooks/razorpay)
+BLOB_READ_WRITE_TOKEN  photo uploads (connect a Vercel Blob store)
+SITE_URL              https://dharanatural.com
 ```
 
+Fail-fast validation runs at boot — a production deployment without the
+required variables refuses to start with a precise error message.
+
 ## Deploying
+
+### Production — Vercel + Neon + custom domain (primary)
+
+1. Push this repo to GitHub; import it in Vercel (framework: Next.js —
+   `bun run build` is picked up automatically; `postinstall` runs `prisma generate`).
+2. Create a Neon project; run migrations once:
+   `DATABASE_URL=<direct-url> bunx prisma migrate deploy`
+3. Set the environment variables above (Production scope).
+4. Seed the catalog (safe, no demo data): `DATABASE_URL=<pooled-url> APP_ENV=production bun scripts/seed.ts`
+5. Bootstrap the Super Admin: `DATABASE_URL=<pooled-url> bun run provision:admin`
+   → open `/admin/setup?token=…`, create your account, enable 2FA.
+6. Add the custom domain `dharanatural.com` in Vercel → Domains and point DNS.
+7. In the Razorpay dashboard add webhook `https://dharanatural.com/api/webhooks/razorpay`
+   with the same secret; switch to live keys only after test-mode sign-off.
+
+Full walkthrough: **download/Dhara-Naturals-Deployment-Readiness-Report.docx**.
+
+### Static demo — GitHub Pages (secondary)
 
 ```bash
 bun run deploy     # build:pages + push to gh-pages
 # Live: https://deepmindq.github.io/Dhara/
 ```
-
-To run the **backend version** (real logins + admin panel) on a public host,
-deploy the server mode to any Node host (Render / Railway / Fly / VPS):
-`bun install && bun run db:push && bun scripts/seed.ts && bun run build && bun run start` —
-point the host's start command at `next start -p $PORT`.
 
 ## Product data
 

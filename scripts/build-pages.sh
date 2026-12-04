@@ -12,8 +12,10 @@
 set -euo pipefail
 
 # Static export does not touch the database, but env validation requires
-# the variable name to exist; provide a placeholder when .env is absent.
+# the variable names to exist; provide placeholders when .env is absent.
+# (The export contains no server runtime — these values never ship.)
 export DATABASE_URL="${DATABASE_URL:-postgresql://placeholder:placeholder@localhost:5432/placeholder}"
+export SESSION_SECRET="${SESSION_SECRET:-static-export-placeholder-not-used-0123456789}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 

@@ -1,0 +1,133 @@
+{
+  "passed": 102,
+  "failed": 0,
+  "total": 102,
+  "failures": [],
+  "results": {
+    "A. Buyer authentication": {
+      "register returns 201 + dev OTP in dev mode": "PASS",
+      "register sets session + needsVerification": "PASS",
+      "wrong OTP rejected (400)": "PASS",
+      "correct OTP verifies + logs in (200)": "PASS",
+      "me returns verified customer": "PASS",
+      "immediate OTP resend throttled (429)": "PASS",
+      "wrong password login → 401": "PASS",
+      "password login works after verification": "PASS",
+      "forgot-password issues reset OTP (dev code)": "PASS",
+      "reset with OTP sets new password (200)": "PASS",
+      "login with new password works": "PASS",
+      "old password rejected after reset": "PASS",
+      "brute-force lockout after 5 failures (423)": "PASS"
+    },
+    "B. Orders, pricing & stock": {
+      "guest COD order created (201)": "PASS",
+      "server-side pricing math exact": "PASS",
+      "invoice number assigned for COD": "PASS",
+      "order items carry FEFO batch allocation": "PASS",
+      "allocated quantity matches order": "PASS",
+      "coupon WELCOME50 applied with exact math": "PASS",
+      "invalid coupon rejected (400)": "PASS",
+      "insufficient stock rejected (409 + retry)": "PASS",
+      "expired batch blocked from sale (409)": "PASS"
+    },
+    "C. Payments — simulation, webhooks, idempotency": {
+      "webhook with bad signature → 400": "PASS",
+      "webhook without signature header → 400": "PASS",
+      "razorpay order starts as payment_pending": "PASS",
+      "checkout creates gateway order (simulation mode)": "PASS",
+      "simulated payment success": "PASS",
+      "order → placed with invoice after payment": "PASS",
+      "no invoice duplicate": "PASS",
+      "signed payment.captured webhook → 200": "PASS",
+      "webhook captures payment + moves order to placed": "PASS",
+      "duplicate webhook → duplicate:true (idempotent)": "PASS",
+      "duplicate delivery changed nothing": "PASS",
+      "webhook event stored once": "PASS",
+      "payment.failed webhook → 200": "PASS",
+      "order → payment_failed (retryable)": "PASS",
+      "payment retry after failure succeeds": "PASS",
+      "payment simulation rejects non-owner (403)": "PASS"
+    },
+    "D. Returns → refunds": {
+      "super admin login": "PASS",
+      "admin can walk order to delivered": "PASS",
+      "buyer files return request": "PASS",
+      "admin approves return → refund row created": "PASS",
+      "refund linked to gateway payment": "PASS",
+      "refund approved": "PASS",
+      "refund processing (manual path for sim payment)": "PASS",
+      "refund completed": "PASS",
+      "payment ledger reflects refund": "PASS",
+      "double-completion rejected (409)": "PASS",
+      "buyer sees own return with refund status": "PASS"
+    },
+    "E. RBAC — 4 roles + customer": {
+      "super admin sees stats": "PASS",
+      "customer hitting admin API → 401": "PASS",
+      "FINANCE cannot change order status (403)": "PASS",
+      "OPERATIONS cannot process refunds (403)": "PASS",
+      "SUPPORT cannot create batches (403)": "PASS",
+      "OPERATIONS cannot list users (403)": "PASS",
+      "SUPPORT cannot edit settings (403)": "PASS",
+      "SUPPORT can view/manage orders (200)": "PASS",
+      "FINANCE can view payments (200)": "PASS",
+      "OPERATIONS sees dashboard": "PASS",
+      "OPERATIONS advances order status": "PASS",
+      "invalid backward transition rejected (409)": "PASS",
+      "audit log records status change": "PASS"
+    },
+    "F. Inventory, recalls, reports, templates, settings": {
+      "batch inventory list (200)": "PASS",
+      "batch creation (201)": "PASS",
+      "batch quantity adjust": "PASS",
+      "negative stock adjust rejected (400)": "PASS",
+      "expired best-before batch rejected at creation (400)": "PASS",
+      "batch recall works": "PASS",
+      "recalled batch unsellable": "PASS",
+      "recalled stock not sellable (409)": "PASS",
+      "sales report (json)": "PASS",
+      "sales report (csv) non-empty": "PASS",
+      "email templates list": "PASS",
+      "email template editable": "PASS",
+      "email template restored": "PASS",
+      "settings readable": "PASS",
+      "settings editable": "PASS",
+      "settings restored": "PASS"
+    },
+    "G. Admin 2FA (TOTP)": {
+      "2FA setup returns secret + otpauth URI": "PASS",
+      "2FA enabled with valid code": "PASS",
+      "login without code → requires2fa": "PASS",
+      "wrong TOTP code rejected (401)": "PASS",
+      "login with TOTP code works": "PASS",
+      "2FA session can call APIs": "PASS",
+      "pre-2FA session invalidated (401)": "PASS",
+      "2FA disabled (cleanup)": "PASS"
+    },
+    "H. Concurrency — stock safety": {
+      "exactly 5 of 10 concurrent orders succeed": "PASS",
+      "batch qty exactly 0 — never negative": "PASS",
+      "exactly 5 units sold": "PASS",
+      "5 distinct orders (no merged duplicates)": "PASS"
+    },
+    "I. Customer data isolation": {
+      "buyer2 cannot read buyer1's order": "PASS",
+      "buyer1 sees own orders incl. payment state": "PASS",
+      "buyer2 cannot modify buyer1's order": "PASS"
+    },
+    "J. Uploads (returns photos)": {
+      "valid PNG upload accepted (201, local dev storage)": "PASS",
+      "GIF rejected (400)": "PASS",
+      "fake PNG (magic-byte check) rejected (400)": "PASS",
+      "anonymous upload rejected (401)": "PASS"
+    },
+    "K. SEO, policies & cron": {
+      "sitemap lists storefront + policies + products": "PASS",
+      "robots.txt disallows admin": "PASS",
+      "privacy policy page renders": "PASS",
+      "cron with wrong secret → 401 (when configured) or runs in dev": "PASS",
+      "storefront homepage renders": "PASS"
+    }
+  },
+  "ranAt": "2026-12-04T15:48:48.589Z"
+}

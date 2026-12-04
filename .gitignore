@@ -69,3 +69,19 @@ scripts/.git-creds
 prisma/dev.db
 *.db
 public/uploads/
+
+# local postgres cluster (embedded-postgres dev data)
+db/pgdata/
+
+# runtime logs
+*.log
+pg.log
+
+# local uploads (dev fallback storage)
+public/uploads/
+
+# QA tool artifacts
+tool-results/
+
+# allow the template through
+!.env.example

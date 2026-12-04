@@ -3,9 +3,9 @@ import { env } from "@/lib/env";
 
 // Sitemap includes the storefront plus every active product and policy page.
 // Server mode reads live products from the database so new products appear
-// automatically; the pages export falls back to the bundled catalog.
+// automatically (hourly ISR — also works under the pages export, which
+// forbids force-dynamic); the pages export falls back to the bundled catalog.
 export const revalidate = 3600;
-export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const isPagesExport = process.env.PAGES_EXPORT === "1";
