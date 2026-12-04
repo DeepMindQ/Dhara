@@ -8,19 +8,22 @@
     "build:pages": "bash scripts/build-pages.sh",
     "start": "next start",
     "lint": "eslint .",
-    "db:push": "prisma db push",
+    "db:push": "node scripts/local-db.mjs push",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:reset": "prisma migrate reset",
-    "deploy": "bash scripts/build-pages.sh && bash scripts/deploy-gh-pages.sh",
-    "postinstall": "prisma generate",
-    "typecheck": "tsc --noEmit",
+    "db:migrate": "node scripts/local-db.mjs migrate",
+    "db:reset": "node scripts/local-db.mjs reset",
+    "db:validate": "prisma validate",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
+    "db:dev": "prisma migrate deploy && bun scripts/seed.ts",
+    "deploy": "bash scripts/build-pages.sh && bash scripts/deploy-gh-pages.sh",
+    "deploy:demo": "bash scripts/build-pages.sh && bash scripts/deploy-gh-pages.sh",
+    "postinstall": "prisma generate",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "bun test tests",
+    "smoke": "node scripts/smoke.mjs",
     "provision:admin": "bun scripts/provision-super-admin.ts",
-    "seed:demo": "ALLOW_DEMO_SEED=true bun scripts/seed.ts",
-    "test": "bun test",
-    "db:dev": "prisma migrate deploy && bun scripts/seed.ts"
+    "seed:demo": "ALLOW_DEMO_SEED=true bun scripts/seed.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -108,5 +111,9 @@
     "@embedded-postgres/linux-x64",
     "@parcel/watcher",
     "@swc/core"
-  ]
+  ],
+  "packageManager": "bun@1.3.4",
+  "engines": {
+    "node": ">=22 <23"
+  }
 }

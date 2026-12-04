@@ -49,9 +49,9 @@ export function Testimonials() {
     author: string;
     city?: string;
     rating: number;
+    verified: boolean;
     title: string;
     body: string;
-    verified: boolean;
     product?: ReturnType<typeof itemFor>;
   })[];
 

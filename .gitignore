@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -57,7 +58,6 @@ server.log
 /.zscripts/
 /examples/
 /mini-services/
-/tests/
 /db/*.db-journal
 
 # local secrets — never commit
@@ -85,3 +85,9 @@ tool-results/
 
 # allow the template through
 !.env.example
+
+# Disposable test database sidecars and build worktree
+*.db-shm
+*.db-wal
+*.db-journal
+/.build-excluded/

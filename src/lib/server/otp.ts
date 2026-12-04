@@ -31,6 +31,15 @@ export async function issueOtp(
 ): Promise<IssueResult> {
   const emailLc = email.toLowerCase();
 
+  // Fail fast in production without a mail provider — never leave a user
+  // stranded with a code that was never delivered.
+  if (env.isProduction && !env.emailEnabled) {
+    return {
+      ok: false,
+      error: "Email delivery is not configured on this store yet — please contact support.",
+    };
+  }
+
   // Rate limits — DB-backed so they hold across serverless instances.
   const windowStart = new Date(Date.now() - 15 * 60 * 1000);
   const issued = await db.otpCode.count({ where: { email: emailLc, createdAt: { gt: windowStart } } });

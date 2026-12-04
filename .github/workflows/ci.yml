@@ -1,0 +1,57 @@
+name: Application CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dhara-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dhara_ci
+          POSTGRES_PASSWORD: dhara_ci
+          POSTGRES_DB: dhara_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dhara_ci -d dhara_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: "postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_ci"
+      SESSION_SECRET: "ci-only-not-a-production-secret-000000000000"
+      ALLOW_DEMO_SEED: "0"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.4"
+      - run: bun install --frozen-lockfile
+      - run: bun run db:generate
+      - run: bun run db:validate
+      - name: Apply checked-in PostgreSQL migrations
+        run: bun run db:deploy
+      - name: Verify migration matches Prisma schema
+        run: bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+      - run: bun run typecheck
+      - run: bun run test
+        env:
+          NODE_ENV: test
+      - name: Advisory lint baseline (must be resolved before release)
+        run: bun run lint
+        continue-on-error: true
+      - run: bun run build
+      - run: bun run smoke
