@@ -1,0 +1,4 @@
+"use client";
+import {useState} from "react";
+import {asset} from "@/lib/asset";
+export function ProductGallery({name,image,gallery=[]}:{name:string;image:string;gallery?:string[]}){const photos=[...new Set([image,...gallery])], [index,setIndex]=useState(0),current=photos[index]??photos[0];return <div className="space-y-2 bg-card p-2"><img src={asset(current)} alt={name+" — image "+(index+1)} className="aspect-square w-full rounded-lg object-contain" width={720} height={720} loading="eager" decoding="async"/>{photos.length>1&&<div role="group" aria-label="Product images" className="flex flex-wrap gap-2">{photos.map((url,i)=><button type="button" key={url} aria-label={"View product image "+(i+1)} aria-pressed={index===i} onClick={()=>setIndex(i)} className={"rounded border p-1 "+(index===i?"ring-2 ring-primary":"")}><img src={asset(url)} alt="" className="h-14 w-14 object-cover" loading="lazy"/></button>)}</div>}</div>;}

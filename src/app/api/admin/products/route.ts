@@ -2,11 +2,11 @@
 import { db } from "@/lib/db";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
-import { audit } from "@/lib/server/audit";
 import { z } from "zod";
 import {validPacks} from "@/lib/catalogue-admin";
 import {validMoney} from "@/lib/money";
 import type { Prisma } from "@prisma/client";
+import {catalogueLock,ensureCategory,validateCatalogueMedia,gallerySchema,imagePath} from "@/lib/server/catalogue-management";
 
 export async function GET(req: Request) {
   return guarded(async () => {
@@ -64,7 +64,8 @@ const createSchema = z.object({
   category: z.string().trim().min(2).max(40),
   material: z.string().trim().max(80).optional().or(z.literal("")),
   source: z.string().trim().max(80).optional().or(z.literal("")),
-  image: z.string().trim().max(200).default("/products/groundnut-oil.png"),
+  image: imagePath.default("/products/groundnut-oil.png"),
+  gallery:gallerySchema.default([]),
   unit: z.string().trim().max(10).default("L"),
   featured: z.boolean().default(false),
   isActive: z.boolean().default(true),
@@ -87,9 +88,10 @@ export async function POST(req: Request) {
     if (!parsed.success) return json({ error: "Please check the product fields" }, 400);
     const input = parsed.data;
     const slug = input.slug ?? input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const exists = await db.product.findUnique({ where: { slug } });
+    return db.$transaction(async tx=>{await catalogueLock(tx);if(!slug)throw json({error:"A valid slug is required"},400);await ensureCategory(tx,input.category,input.isActive);await validateCatalogueMedia(tx,input.image,input.gallery);
+    const exists = await tx.product.findUnique({ where: { slug } });
     if (exists) return json({ error: `Slug already used: ${slug}` }, 409);
-    const product = await db.product.create({
+    const product = await tx.product.create({
       data: {
         slug,
         name: input.name,
@@ -99,6 +101,7 @@ export async function POST(req: Request) {
         material: input.material || null,
         source: input.source || null,
         image: input.image,
+        gallery:input.gallery,
         unit: input.unit,
         featured: input.featured,
         isActive: input.isActive,
@@ -113,7 +116,8 @@ export async function POST(req: Request) {
         fssaiLicence: input.fssaiLicence || null,
       },
     });
-    await audit(actor, "product.create", "product", product.id, { after: { name: input.name, slug } });
+    await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"product.create",entity:"product",entityId:product.id,after:JSON.stringify({name:input.name,slug})}});
     return json({ product: { ...product, packs: input.packs } }, 201);
+    });
   });
 }

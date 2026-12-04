@@ -26,6 +26,7 @@ import {
   Info,
 } from "lucide-react";
 import { asset } from "@/lib/asset";
+import {ProductGallery} from "./product-gallery";
 import { useCart } from "@/lib/cart";
 import { useUI } from "@/lib/ui";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
@@ -445,14 +446,7 @@ export function ProductDialog() {
         <div className="grid gap-0 md:grid-cols-[0.9fr_1.1fr]">
           {/* Left: image */}
           <div className="relative min-h-0 bg-sand/60 md:border-r md:border-border/60">
-            <div className="relative aspect-square md:aspect-auto overflow-hidden md:absolute md:inset-0">
-              <img
-                src={asset(item.image)}
-                alt={`${item.name} — ${item.material ?? "natural"} from ${item.source}`}
-                className="h-full w-full object-cover"
-                loading="eager"
-              />
-            </div>
+            <ProductGallery key={item.slug} name={item.name} image={item.image} gallery={"gallery" in item?item.gallery:undefined}/>
             <div className="absolute left-3 top-3 flex flex-col gap-2">
               {item.featured && (
                 <Badge className="gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-espresso-deep shadow-md">

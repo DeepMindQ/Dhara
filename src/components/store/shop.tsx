@@ -16,6 +16,8 @@ const FILTERS = [
 
 export function Shop({ products }: { products: Product[] }) {
   const [active, setActive] = React.useState("all");
+  const present=[...new Map(products.map(p=>[p.category,p])).values()].sort((a,b)=>(a.categoryOrder??50)-(b.categoryOrder??50)||a.category.localeCompare(b.category));
+  const filters=[FILTERS[0],...present.map(p=>({id:p.category,label:p.categoryLabel??CATEGORY_LABELS[p.category]??p.category,activeClasses:FILTERS.find(f=>f.id===p.category)?.activeClasses??FILTERS[0].activeClasses}))];
   const visible =
     active === "all" ? products : products.filter((p) => p.category === active);
   const countFor = (id: string) =>
@@ -43,7 +45,7 @@ export function Shop({ products }: { products: Product[] }) {
             aria-label="Filter products by category"
             className="flex flex-wrap gap-2"
           >
-            {FILTERS.map((f) => (
+            {filters.map((f) => (
               <button
                 key={f.id}
                 type="button"

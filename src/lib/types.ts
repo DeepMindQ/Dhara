@@ -29,6 +29,9 @@ export type Product = {
   material: string | null;
   source: string | null;
   image: string;
+  gallery?:string[];
+  categoryLabel?:string;
+  categoryOrder?:number;
   unit: string;
   featured: boolean;
   sortOrder: number;
