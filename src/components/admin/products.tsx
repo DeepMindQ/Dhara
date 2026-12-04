@@ -52,6 +52,9 @@ type AdminProduct = {
 export function ProductsTab() {
   const [rows, setRows] = React.useState<AdminProduct[]>([]);
   const [total, setTotal] = React.useState(0);
+  const [category,setCategory]=React.useState("");
+  const [active,setActive]=React.useState("");
+  const [categories,setCategories]=React.useState<{name:string;count:number}[]>([]);
   const [q, setQ] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
@@ -61,13 +64,13 @@ export function ProductsTab() {
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const { data } = await api<{ products: AdminProduct[]; total: number }>(
-      `/api/admin/products?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`
+    const { data } = await api<{ products: AdminProduct[]; total: number;categories:{name:string;count:number}[] }>(
+      `/api/admin/products?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}&category=${encodeURIComponent(category)}&active=${active}`
     );
-    setRows(data.products ?? []);
+    setRows(data.products ?? []);setCategories(data.categories??[]);
     setTotal(data.total ?? 0);
     setLoading(false);
-  }, [q, page]);
+  }, [q, page,category,active]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
@@ -77,6 +80,7 @@ export function ProductsTab() {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Catalogue records",total],["Visible on this page",rows.filter(p=>p.isActive).length],["Hidden on this page",rows.filter(p=>!p.isActive).length],["Variants on this page",rows.reduce((n,p)=>n+p.packs.length,0)]].map(([label,value])=><div key={label} className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-semibold tabular-nums">{value}</p></div>)}</div>
+      <div className="flex flex-wrap gap-2"><select aria-label="Filter category" className="rounded border bg-card p-2 text-sm" value={category} onChange={e=>{setCategory(e.target.value);setPage(1);}}><option value="">All categories</option>{categories.map(c=><option key={c.name}>{c.name}</option>)}</select><select aria-label="Filter visibility" className="rounded border bg-card p-2 text-sm" value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="">All visibility</option><option value="active">Visible</option><option value="inactive">Hidden</option></select></div>
       <Toolbar
         q={q}
         setQ={setQ}
@@ -226,6 +230,7 @@ function ProductEditor({
     image: product?.image ?? "/products/groundnut-oil.png",
     unit: product?.unit ?? "L",
     featured: product?.featured ?? false,
+    isActive:product?.isActive??false,
     taxRate: product?.taxRate ?? 5,
     sortOrder: product?.sortOrder ?? 50,
     ingredients: product?.ingredients ?? "",
@@ -335,6 +340,7 @@ function ProductEditor({
             <Input type="number" className="mt-1 bg-card" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} />
           </div>
 
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isActive} onChange={e=>setForm({...form,isActive:e.target.checked})}/> Publish product</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.featured} onChange={e=>setForm({...form,featured:e.target.checked})}/> Featured product</label>
           {/* variants / packs */}
           <div className="sm:col-span-2">
             <div className="mb-1.5 flex items-center justify-between">

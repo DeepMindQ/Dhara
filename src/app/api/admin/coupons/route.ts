@@ -68,6 +68,9 @@ const patchSchema = z.object({
   value: z.number().int().min(1).max(100000).optional(),
   minSubtotal: z.number().int().min(0).max(1000000).optional(),
   validTo: z.string().optional(),
+  validFrom:z.string().optional(),
+  maxDiscount:z.number().int().min(1).max(100000).nullable().optional(),
+  maxUses:z.number().int().min(1).max(100000).nullable().optional(),
 });
 
 export async function PATCH(req: Request) {
@@ -81,19 +84,23 @@ export async function PATCH(req: Request) {
     const parsed = patchSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: "Invalid coupon update" }, 400);
     const input = parsed.data;
-    if((coupon.kind==="pct"&&input.value!==undefined&&input.value>100)||(input.validTo&&(!validDate(input.validTo)||(coupon.validFrom&&endDate(input.validTo)<coupon.validFrom))))return json({error:"Invalid discount or date range"},400);
+    const from=input.validFrom===undefined?coupon.validFrom:input.validFrom?startDate(input.validFrom):null;const to=input.validTo===undefined?coupon.validTo:input.validTo?endDate(input.validTo):null;
+    if((coupon.kind==="pct"&&input.value!==undefined&&input.value>100)||(input.validFrom&&!validDate(input.validFrom))||(input.validTo&&!validDate(input.validTo))||(from&&to&&from>to)||(input.maxUses!=null&&input.maxUses<coupon.usedCount))return json({error:"Invalid discount or date range"},400);
     const updated = await db.coupon.update({
       where: { id },
       data: {
         ...(input.active !== undefined ? { active: input.active } : {}),
         ...(input.value !== undefined ? { value: input.value } : {}),
         ...(input.minSubtotal !== undefined ? { minSubtotal: input.minSubtotal } : {}),
-        ...(input.validTo !== undefined ? { validTo: input.validTo ? endDate(input.validTo) : null } : {}),
+        ...(input.validTo !== undefined ? { validTo: to } : {}),
+        ...(input.validFrom!==undefined?{validFrom:from}:{}),
+        ...(input.maxDiscount!==undefined?{maxDiscount:input.maxDiscount}:{}),
+        ...(input.maxUses!==undefined?{maxUses:input.maxUses}:{}),
       },
     });
     await audit(actor, "coupon.update", "coupon", id, {
-      before: { active: coupon.active, value: coupon.value },
-      after: { active: updated.active, value: updated.value },
+      before: coupon,
+      after: updated,
     });
     return json({ coupon: updated });
   });

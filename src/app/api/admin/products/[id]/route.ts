@@ -4,6 +4,7 @@ import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { audit, snap } from "@/lib/server/audit";
 import { z } from "zod";
+import {validPacks} from "@/lib/catalogue-admin";
 import {validMoney} from "@/lib/money";
 
 const packSchema = z.object({
@@ -30,7 +31,7 @@ const patchSchema = z.object({
   isActive: z.boolean().optional(),
   taxRate: z.number().int().min(0).max(28).optional(),
   sortOrder: z.number().int().min(0).max(999).optional(),
-  packs: z.array(packSchema).min(1).max(8).optional(),
+  packs: z.array(packSchema).min(1).max(8).refine(validPacks,"Duplicate pack IDs or MRP below selling price").optional(),
   // Food-label compliance (FSSAI 2011 labelling rules) — optional.
   ingredients: z.string().trim().max(500).optional(),
   allergens: z.string().trim().max(500).optional(),
@@ -60,6 +61,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!parsed.success) return json({ error: "Invalid product update" }, 400);
     const input = parsed.data;
 
+    if(input.packs){const old=JSON.parse(product.packs) as {id:string}[];const removed=old.filter(pk=>!input.packs!.some(n=>n.id===pk.id)).map(pk=>pk.id);if(removed.length&&await db.productBatch.count({where:{productId:product.id,packId:{in:removed}}}))return json({error:"Cannot remove a variant with batch history"},409);}
     const updated = await db.product.update({
       where: { id: product.id },
       data: {

@@ -31,6 +31,7 @@ export function CouponsTab() {
   const [rows, setRows] = React.useState<Coupon[]>([]);
   const [q, setQ] = React.useState("");
   const [loading, setLoading] = React.useState(true);
+  const [editing,setEditing]=React.useState<string|null>(null);
   const [open, setOpen] = React.useState(false);
   const [form, setForm] = React.useState({
     code: "",
@@ -39,6 +40,7 @@ export function CouponsTab() {
     minSubtotal: 499,
     maxDiscount: "",
     maxUses: "",
+    validFrom:"",
     validTo: "",
   });
   const [busy, setBusy] = React.useState(false);
@@ -57,17 +59,18 @@ export function CouponsTab() {
 
   const create = async () => {
     setBusy(true);
-    const { ok, data } = await api<{ error?: string }>("/api/admin/coupons", {
-      method: "POST",
+    const { ok, data } = await api<{ error?: string }>(editing?"/api/admin/coupons?id="+editing:"/api/admin/coupons", {
+      method: editing?"PATCH":"POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         code: form.code.toUpperCase(),
         kind: form.kind,
         value: Number(form.value),
         minSubtotal: Number(form.minSubtotal || 0),
-        maxDiscount: form.maxDiscount ? Number(form.maxDiscount) : undefined,
-        maxUses: form.maxUses ? Number(form.maxUses) : undefined,
-        validTo: form.validTo || undefined,
+        maxDiscount: form.maxDiscount ? Number(form.maxDiscount) : editing?null:undefined,
+        maxUses: form.maxUses ? Number(form.maxUses) : editing?null:undefined,
+        validFrom:form.validFrom||(editing?"":undefined),
+        validTo: form.validTo || (editing?"":undefined),
         active: true,
       }),
     });
@@ -86,7 +89,7 @@ export function CouponsTab() {
         setQ={setQ}
         placeholder="Search coupon code…"
         extra={
-          <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setOpen(true)}>
+          <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => {setEditing(null);setForm({code:"",kind:"flat",value:50,minSubtotal:499,maxDiscount:"",maxUses:"",validFrom:"",validTo:""});setOpen(true);}}>
             <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
             New coupon
           </Button>
@@ -144,7 +147,7 @@ export function CouponsTab() {
                       </span>
                     </td>
                     <td className="px-4 py-2.5">
-                      <div className="flex justify-end gap-1">
+                      <div className="flex justify-end gap-1"><Button size="sm" variant="outline" onClick={()=>{setEditing(c.id);setForm({code:c.code,kind:c.kind,value:c.value,minSubtotal:c.minSubtotal,maxDiscount:c.maxDiscount===null?"":String(c.maxDiscount),maxUses:c.maxUses===null?"":String(c.maxUses),validFrom:c.validFrom?new Date(+new Date(c.validFrom)+19800000).toISOString().slice(0,10):"",validTo:c.validTo?new Date(+new Date(c.validTo)+19800000).toISOString().slice(0,10):""});setOpen(true);}}>Edit</Button>
                         <Button
                           size="sm"
                           variant="outline"
@@ -196,7 +199,7 @@ export function CouponsTab() {
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
           <DialogContent className="max-w-md rounded-2xl bg-background">
             <DialogHeader>
-              <DialogTitle className="font-display text-lg text-forest">New coupon</DialogTitle>
+              <DialogTitle className="font-display text-lg text-forest">{editing?"Edit coupon":"New coupon"}</DialogTitle>
             </DialogHeader>
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
@@ -204,14 +207,14 @@ export function CouponsTab() {
                   <Label className="text-xs text-muted-foreground">Code (A–Z, 0–9)</Label>
                   <Input
                     className="mt-1 bg-card font-mono uppercase"
-                    value={form.code}
+                    disabled={Boolean(editing)} value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })}
                     placeholder="FESTIVE10"
                   />
                 </div>
                 <div>
                   <Label className="text-xs text-muted-foreground">Kind</Label>
-                  <Select value={form.kind} onValueChange={(v) => setForm({ ...form, kind: v as "flat" | "pct" })}>
+                  <Select disabled={Boolean(editing)} value={form.kind} onValueChange={(v) => setForm({ ...form, kind: v as "flat" | "pct" })}>
                     <SelectTrigger className="mt-1 bg-card">
                       <SelectValue />
                     </SelectTrigger>
@@ -241,11 +244,11 @@ export function CouponsTab() {
                 </div>
               </div>
               <div>
-                <Label className="text-xs text-muted-foreground">Valid till (optional)</Label>
+                <Label className="text-xs text-muted-foreground">Valid from (optional)</Label><Input className="mt-1 bg-card" type="date" value={form.validFrom} onChange={e=>setForm({...form,validFrom:e.target.value})}/><Label className="text-xs text-muted-foreground">Valid till (optional)</Label>
                 <Input className="mt-1 bg-card" type="date" value={form.validTo} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
               </div>
               <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || form.code.length < 3} onClick={create}>
-                {busy ? "Creating…" : "Create coupon"}
+                {busy?"Saving…":editing?"Save coupon":"Create coupon"}
               </Button>
             </div>
           </DialogContent>
