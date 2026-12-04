@@ -176,11 +176,11 @@ export async function validateCoupon(
       error: `Add items worth ₹${row.minSubtotal - subtotal} more to use this code`,
     };
   let contextWithHistory:PromotionContext|undefined=context;
-  if((row.audience!=="all"||row.perCustomerLimit!==null)&&context?.customerId&&client.order){
+  if((row.audience!=="all"||row.perCustomerLimit!==null||row.minDeliveredOrders>0||row.eligibleCustomerIds.length>0)&&context?.customerId&&client.order){
     const userId=context.customerId;
     const [previousOrders,deliveredOrders,previousRedemptions]=await Promise.all([
       row.audience==="first"?client.order.count({where:{userId,status:{not:"cancelled"}}}):Promise.resolve(0),
-      row.audience==="repeat"?client.order.count({where:{userId,deliveredAt:{not:null}}}):Promise.resolve(0),
+      (row.audience==="repeat"||row.minDeliveredOrders>0)?client.order.count({where:{userId,deliveredAt:{not:null}}}):Promise.resolve(0),
       row.perCustomerLimit!==null?client.order.count({where:{userId,couponCode:row.code,status:{not:"cancelled"}}}):Promise.resolve(0)
     ]);
     contextWithHistory={...context,previousOrders,deliveredOrders,previousRedemptions};

@@ -199,6 +199,8 @@ model Order {
   @@index([userId, createdAt])
   @@index([status])
   @@index([createdAt])
+  @@index([couponCode, createdAt])
+  @@index([userId, couponCode, status])
 }
 
 model OrderItem {
@@ -351,6 +353,8 @@ model Coupon {
   usedCount    Int      @default(0)
   audience     String   @default("all")
   perCustomerLimit Int?
+  minDeliveredOrders Int @default(0)
+  eligibleCustomerIds String[] @default([])
   eligibleCategory String?
   eligibleProductId String?
   validFrom    DateTime?
