@@ -16,7 +16,7 @@ export function ConsoleWorkspace({entries,active,version,name,role,onNavigate,on
  const canSearch=entries.some(e=>e.id==="orders");
  if(!current)return <p>No workspace access. Contact the administrator.</p>;
  const go=(id:string)=>{onNavigate(id);setMobile(false);setModuleQuery("");window.scrollTo({top:0,behavior:"instant"});};
- const searchOrders=(e:React.FormEvent)=>{e.preventDefault();if(search.trim()){onNavigate("orders","all",search.trim());setMobile(false);}};
+ const searchOrders=(e:React.FormEvent)=>{e.preventDefault();if(search.trim()){onNavigate("orders","all",search.trim());setMobile(false);setModuleQuery("");window.scrollTo({top:0,behavior:"instant"});}};
  return <div className="flex min-w-0 items-start gap-3 lg:gap-5">
   {mobile&&<button type="button" aria-label="Close navigation overlay" className="fixed inset-0 z-40 bg-slate-950/40 lg:hidden" onClick={()=>{setMobile(false);menuButton.current?.focus();}}/>}
   <aside aria-label="Business navigation" className={`lg:sticky lg:top-[76px] max-h-[calc(100dvh-92px)] shrink-0 overflow-y-auto rounded-xl border bg-card p-2 text-foreground ${expanded?"lg:w-60":"lg:w-16"} ${mobile?"fixed left-3 top-3 z-50 block w-[min(18rem,calc(100vw-24px))] max-h-[calc(100dvh-24px)] shadow-xl lg:sticky lg:left-auto lg:shadow-none":"hidden lg:block"}`}>
