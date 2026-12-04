@@ -165,10 +165,11 @@ function StatusTrack({ status }: { status: string }) {
     return (
       <p className="rounded-lg bg-red-900/10 px-3 py-2 text-sm font-semibold text-red-800">
         {STATUS_LABEL[status]}
-        {status === "cancelled" ? " — refund (if paid) lands in 2–5 working days" : " — retry payment or choose COD"}
+        {status === "cancelled" ? " — see payment and refund records for details" : " — contact support or retry payment if available"}
       </p>
     );
   }
+  if(["delivery_failed","returned_to_origin","partially_delivered"].includes(status))return <p className="rounded-lg border border-gold/40 p-3 text-sm font-semibold">{STATUS_LABEL[status]} — check shipment tracking or contact support.</p>;
   const idx = PIPELINE.indexOf(status);
   const terminal = status === "returned" ? 6 : idx;
   return (
@@ -267,9 +268,10 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   const [notifications, setNotifications] = React.useState<NotificationRow[]>([]);
   const [unread, setUnread] = React.useState(0);
   const [loaded, setLoaded] = React.useState(false);
+  const [loadError,setLoadError]=React.useState(false);
 
   const loadAll = React.useCallback(async () => {
-    const [o, a, w, r, t, n] = await Promise.all([
+    try{const [o, a, w, r, t, n] = await Promise.all([
       api<{ orders: Order[] }>("/api/orders"),
       api<{ addresses: AddressRow[] }>("/api/account/addresses"),
       api<{ items: WishlistRow[] }>("/api/account/wishlist"),
@@ -277,6 +279,8 @@ function AccountInner({ onShop }: { onShop: () => void }) {
       api<{ tickets: TicketRow[] }>("/api/support/tickets"),
       api<{ notifications: NotificationRow[]; unread: number }>("/api/account/notifications"),
     ]);
+    if(![o,a,w,r,t,n].every(r=>r.ok)){setLoadError(true);return;}
+    setLoadError(false);
     setOrders(o.data.orders ?? []);
     setAddresses(a.data.addresses ?? []);
     setWishlist(w.data.items ?? []);
@@ -284,12 +288,11 @@ function AccountInner({ onShop }: { onShop: () => void }) {
     setTickets(t.data.tickets ?? []);
     setNotifications(n.data.notifications ?? []);
     setUnread(n.data.unread ?? 0);
-    setLoaded(true);
+    }catch{setLoadError(true);}finally{setLoaded(true);}
   }, []);
 
   React.useEffect(() => {
-    void refresh();
-    void loadAll();
+    void (async()=>{await refresh();await loadAll();})();
   }, [loadAll, refresh]);
 
   React.useEffect(() => {
@@ -313,13 +316,14 @@ function AccountInner({ onShop }: { onShop: () => void }) {
     );
   }
 
+  if(!loaded)return <main className="p-8" role="status">Loading your account…</main>;
+  if(loadError)return <main className="mx-auto max-w-xl p-8"><h1 className="text-xl font-semibold">Account information unavailable</h1><p className="my-3">We could not retrieve your complete account information. Please retry.</p><Button onClick={()=>void loadAll()}>Retry</Button></main>;
   /* derived KPIs */
   const live = orders.filter((o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status));
   const inTransit = orders.filter((o) => ["shipped", "out_for_delivery", "ready", "processing", "confirmed", "placed"].includes(o.status));
   const delivered = orders.filter((o) => ["delivered", "returned"].includes(o.status));
   const activeReturns = returns.filter((r) => ["requested", "approved", "picked_up","replacement_shipped"].includes(r.status));
-  const pendingRefund = returns
-    .flatMap((r) => r.refunds)
+  const pendingRefund = [...new Map(orders.flatMap(o=>o.refunds??[]).map(r=>[r.id,r])).values()]
     .filter((f) => ["pending", "approved", "processing"].includes(f.status))
     .reduce((s, f) => s + f.amount, 0);
 
@@ -1650,7 +1654,7 @@ function ProfileTab({ onChanged }: { onChanged: () => void }) {
           <div className="mt-3 border-t border-cream pt-3">
             <p className="text-sm font-semibold text-red-800">Delete account</p>
             <p className="mt-1 text-xs text-forest/70">
-              Requests a permanent deletion after pending orders and refunds close.
+              Requests account deletion for review, subject to required records and unresolved transactions.
             </p>
             <Textarea
               className="mt-2 bg-linen"
@@ -1671,7 +1675,7 @@ function ProfileTab({ onChanged }: { onChanged: () => void }) {
                   headers: { "content-type": "application/json" },
                   body: JSON.stringify({ reason: deleteReason }),
                 });
-                if (ok) toast.info("Deletion requested — support will confirm within 48 hours");
+                if (ok) toast.info("Deletion request recorded for review");
               }}
             >
               Request deletion

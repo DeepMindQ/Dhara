@@ -195,21 +195,21 @@ export function StaffTab({ meId }: { meId: string }) {
             </DialogHeader>
             <div className="space-y-2.5">
               <div>
-                <Label className="text-xs text-muted-foreground">Name</Label>
-                <Input className="mt-1 bg-card" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                <Label htmlFor="employee-name" className="text-xs text-muted-foreground">Name</Label>
+                <Input id="employee-name" className="mt-1 bg-card" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </div>
               <div>
-                <Label className="text-xs text-muted-foreground">Email (login)</Label>
-                <Input className="mt-1 bg-card" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <Label htmlFor="employee-email" className="text-xs text-muted-foreground">Email (login)</Label>
+                <Input id="employee-email" className="mt-1 bg-card" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </div>
               <div>
-                <Label className="text-xs text-muted-foreground">Password (min 8)</Label>
-                <Input className="mt-1 bg-card" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                <Label htmlFor="employee-password" className="text-xs text-muted-foreground">Password (min 8)</Label>
+                <Input id="employee-password" className="mt-1 bg-card" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">Role</Label>
                 <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
-                  <SelectTrigger className="mt-1 bg-card">
+                  <SelectTrigger aria-label="Employee role" className="mt-1 bg-card">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

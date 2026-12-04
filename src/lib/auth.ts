@@ -17,7 +17,7 @@ export type User = {
 };
 
 export const BACKEND_ON =
-  process.env.NEXT_PUBLIC_BACKEND === "1" && typeof window !== "undefined";
+  process.env.NEXT_PUBLIC_BACKEND === "1";
 
 type AuthResult = { ok: boolean; error?: string; needsVerification?: boolean; devCode?: string };
 

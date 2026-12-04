@@ -132,7 +132,7 @@ function AdminShell() {
 
   if (me.requiresMfaEnrollment) return <StaffEnrollment onDone={loadMe} />;
 
-  return <BusinessWorkspace me={me} onLogout={async()=>{await fetch("/api/auth/logout",{method:"POST"});setMe(null);}} />;
+  return <BusinessWorkspace me={me} onLogout={async()=>{const res=await fetch("/api/auth/logout",{method:"POST"});if(!res.ok)throw Error("Logout failed");setMe(null);}} />;
 }
 
 function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promise<void>}) {
