@@ -100,7 +100,7 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
     { label: "Refund Amount", value: rupees(stats.kpis.refundAmount), icon: Undo2, target:"refunds" },
     { label: "Active Products", value: String(stats.kpis.activeProducts), icon: Package, target:"products" },
     { label: "Low Stock SKUs", value: String(stats.kpis.lowStockSkus), icon: AlertTriangle, target:"inventory-intelligence" },
-    { label: "Captured, unreconciled", value: rupees(stats.kpis.pendingSettlements), icon: Landmark },
+    { label: "Captured, unreconciled", value: rupees(stats.kpis.pendingSettlements), icon: Landmark,target:"payments" },
     { label: "Coupon Uses", value: String(stats.kpis.couponUsage), icon: Percent, target:"coupons" },
   ];
 
@@ -119,21 +119,37 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
 
   return (
     <div className="space-y-3">
-      <div className="rounded-lg bg-[#163c36] px-5 py-4 text-white"><p className="text-xs uppercase tracking-widest text-[#c6d9c9]">Business overview · {stats.period.days?`last ${stats.period.days} calendar days (IST)`:"all time"}</p><div className="flex items-center justify-between gap-2"><h2 className="mt-1 text-xl font-semibold">Your operations at a glance</h2><button type="button" onClick={()=>void load()} className="inline-flex items-center gap-2 rounded border border-white/40 px-3 py-2 text-xs"><RefreshCw className="h-3.5 w-3.5"/>Refresh</button></div><p className="mt-1 text-xs text-[#d8e7db]">{demo?"Fictional demonstration figures":"Database-backed figures"} · operational queues and stock are current, not period-filtered.</p><div className="mt-3 flex flex-wrap items-center gap-2">{[["7","7 days"],["30","30 days"],["90","90 days"],["all","All time"]].map(([id,label])=><button key={id} type="button" onClick={()=>setPeriod(id)} className={`rounded-md border px-3 py-1.5 text-xs ${period===id?"bg-white text-[#214334]":"border-white/30 text-white"}`}>{label}</button>)}</div>{stats.period.days>0&&<p className="mt-2 text-xs text-[#d8e7db]">Previous equivalent period: confirmed order value {rupees(stats.period.previousGross)} · {stats.period.previousOrders} confirmed orders</p>}</div>
-      {/* KPI grid */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        {kpis.map((k) => (
-          <Card key={k.label} className="rounded-xl border-border/70 bg-card shadow-sm">
-            <CardContent className="p-3"><button type="button" className="block w-full text-left" onClick={()=>onNavigate(k.target??"overview")}>
-              <k.icon className="h-4 w-4 text-leaf-dark" aria-hidden />
-              <p className="mt-2 text-xl font-semibold leading-none tabular-nums text-forest">{k.value}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{k.label} <ArrowUpRight className="inline h-3 w-3"/></p>{"detail" in k&&<p className="mt-1 text-[10px] text-muted-foreground">{k.detail}</p>}</button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <section className="rounded-xl border bg-card px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold text-forest">Reporting period</p><p className="mt-1 text-xs text-muted-foreground">{demo?"Fictional demonstration figures":"Database-backed figures"} · IST · operational queues and stock are current</p></div><div className="flex flex-wrap items-center gap-1.5"><div className="flex flex-wrap gap-1 rounded-lg border bg-secondary/50 p-1">{[["7","7 days"],["30","30 days"],["90","90 days"],["all","All time"]].map(([id,label])=><button key={id} type="button" aria-pressed={period===id} onClick={()=>setPeriod(id)} className={"rounded-md px-3 py-1.5 text-xs font-medium "+(period===id?"bg-[#176b62] text-white":"text-foreground hover:bg-card")}>{label}</button>)}</div><button type="button" onClick={()=>void load()} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs font-medium"><RefreshCw className="h-3.5 w-3.5"/>Refresh</button></div></div>{stats.period.days>0&&<p className="mt-2 text-xs text-muted-foreground">Previous equivalent period: confirmed order value {rupees(stats.period.previousGross)} · {stats.period.previousOrders} confirmed orders</p>}</section>
+      {/* All twelve measures remain visible; lead with financial and operating priorities. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-6">{[0,1,4,2,6,9,3,5,7,8,10,11].map(index=>{const k=kpis[index];return <button key={k.label} type="button" className="min-w-0 rounded-lg border bg-card p-3 text-left transition-colors hover:border-[#78a99d] focus-visible:outline-2 focus-visible:outline-offset-2" onClick={()=>onNavigate(k.target??"overview")}><div className="flex items-start justify-between gap-1"><p className="text-xs font-medium leading-snug text-muted-foreground">{k.label}</p><k.icon className="h-4 w-4 shrink-0 text-[#176b62]" aria-hidden/></div><p className="mt-2 break-words text-lg font-semibold leading-tight tracking-tight tabular-nums text-forest sm:text-xl">{k.value}</p>{"detail" in k&&<p className="mt-1 text-[10px] leading-tight text-muted-foreground">{k.detail}</p>}</button>;})}</div>
 
-      {intelligence&&<div className="grid gap-3 xl:grid-cols-3"><Card className="rounded-lg xl:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base">Daily confirmed order value · {stats.period.days||90} days</CardTitle></CardHeader><CardContent className="h-56"><ResponsiveContainer width="100%" height="100%"><AreaChart data={intelligence.daily}><CartesianGrid vertical={false} strokeDasharray="3 3"/><XAxis dataKey="date" tick={{fontSize:10}} tickFormatter={v=>String(v).slice(5)}/><YAxis tick={{fontSize:10}}/><Tooltip formatter={v=>rupees(Number(v))}/><Area dataKey="value" name="Order value" stroke="#176b62" fill="#b7dcd4" isAnimationActive={false}/></AreaChart></ResponsiveContainer></CardContent></Card><Card className="rounded-lg"><CardHeader className="pb-2"><CardTitle className="text-base">Period snapshot</CardTitle></CardHeader><CardContent className="space-y-3 text-sm">{[["Confirmed orders",intelligence.confirmedOrders],["Cancelled orders",stats.kpis.cancelledOrders],["Recorded collections",rupees(intelligence.recordedCollections)],["Refunds processed",rupees(stats.kpis.refundAmount)]].map(([label,value])=><div key={label} className="flex justify-between border-b pb-2"><span>{label}</span><strong className="tabular-nums">{value}</strong></div>)}<p className="text-xs text-muted-foreground">As of {new Date(intelligence.asOf).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST. Collections use collection date, not order date.</p></CardContent></Card></div>}
+      {intelligence&&<div className="grid gap-3 xl:grid-cols-3"><Card className="rounded-lg xl:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base">Daily confirmed order value · {stats.period.days||90} days</CardTitle></CardHeader><CardContent className="h-72"><ResponsiveContainer width="100%" height="100%"><AreaChart data={intelligence.daily}><CartesianGrid vertical={false} strokeDasharray="3 3"/><XAxis dataKey="date" tick={{fontSize:10}} tickFormatter={v=>String(v).slice(5)}/><YAxis tick={{fontSize:10}}/><Tooltip formatter={v=>rupees(Number(v))}/><Area dataKey="value" name="Order value" stroke="#176b62" fill="#b7dcd4" isAnimationActive={false}/></AreaChart></ResponsiveContainer></CardContent></Card>{/* action required */}
+        <Card className="rounded-xl border-border/70 bg-card shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-forest">Action required</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1">
+            {actions.map((a) => (
+              <button type="button" onClick={()=>onNavigate(a.target,a.status??"all")}
+                key={a.label}
+                className="flex w-full items-center justify-between rounded-md border border-transparent bg-secondary/40 px-2 py-1.5 text-left text-xs hover:border-leaf"
+              >
+                <span className="text-forest/80">{a.label}</span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-sm font-bold tabular-nums ${
+                    a.value > 0
+                      ? a.tone === "red"
+                        ? "bg-destructive/10 text-destructive"
+                        : "bg-gold/20 text-gold-dark"
+                      : "bg-leaf/10 text-leaf-dark"
+                  }`}
+                >
+                  {a.value}
+                </span>
+              </button>
+            ))}
+          </CardContent>
+        </Card></div>}
       {intelligence&&<div className="grid gap-3 lg:grid-cols-2">{[{title:"Top products · booked merchandise before refunds",data:intelligence.products,target:"reports"},{title:"Top cities · confirmed order value",data:intelligence.cities,target:"orders"}].map(c=><Card key={c.title} className="rounded-lg"><CardHeader className="pb-2"><CardTitle className="flex items-center justify-between text-base">{c.title}<button type="button" aria-label={"Open "+c.title} onClick={()=>onNavigate(c.target)}><ArrowUpRight className="h-4 w-4"/></button></CardTitle></CardHeader><CardContent>{c.data.length?<div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={c.data.slice(0,6)} layout="vertical" margin={{left:8,right:12}}><CartesianGrid horizontal={false} strokeDasharray="3 3"/><XAxis type="number" tick={{fontSize:10}}/><YAxis type="category" dataKey="name" width={110} tick={{fontSize:10}}/><Tooltip formatter={v=>rupees(Number(v))}/><Bar dataKey="value" name="Value" fill="#32796e" radius={[0,3,3,0]} isAnimationActive={false}/></BarChart></ResponsiveContainer></div>:<p className="py-8 text-sm text-muted-foreground">No recorded activity.</p>}</CardContent></Card>)}</div>}
       <div className="grid gap-4 lg:grid-cols-3">
         {/* sales performance */}
@@ -157,39 +173,13 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
                   formatter={(value) => [rupees(Number(value)), "Confirmed order value"]}
                   contentStyle={{ borderRadius: 12, border: "1px solid #eee7da", fontSize: 12 }}
                 />
-                <Bar dataKey="sales" fill="#2f5233" radius={[6, 6, 0, 0]} maxBarSize={38} />
+                <Bar dataKey="sales" fill="#2f5233" radius={[6, 6, 0, 0]} maxBarSize={38} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
         </Card>
 
-        {/* action required */}
-        <Card className="rounded-xl border-border/70 bg-card shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold text-forest">Action required</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {actions.map((a) => (
-              <button type="button" onClick={()=>onNavigate(a.target,a.status??"all")}
-                key={a.label}
-                className="flex w-full items-center justify-between rounded-lg border border-border/60 bg-secondary/30 px-3 py-2 text-left text-sm hover:border-leaf"
-              >
-                <span className="text-forest/80">{a.label}</span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-sm font-bold tabular-nums ${
-                    a.value > 0
-                      ? a.tone === "red"
-                        ? "bg-destructive/10 text-destructive"
-                        : "bg-gold/20 text-gold-dark"
-                      : "bg-leaf/10 text-leaf-dark"
-                  }`}
-                >
-                  {a.value}
-                </span>
-              </button>
-            ))}
-          </CardContent>
-        </Card>
+        <Card className="rounded-lg"><CardHeader><CardTitle className="text-base">Period snapshot</CardTitle></CardHeader><CardContent className="space-y-2 text-sm">{[["Confirmed orders",intelligence?.confirmedOrders??stats.kpis.totalOrders],["Cancelled orders",stats.kpis.cancelledOrders],["Recorded collections",intelligence?rupees(intelligence.recordedCollections):"—"],["Refunds processed",rupees(stats.kpis.refundAmount)]].map(([label,value])=><div key={label} className="flex justify-between gap-2 border-b pb-2"><span>{label}</span><strong className="tabular-nums">{value}</strong></div>)}{intelligence&&<p className="text-xs text-muted-foreground">As of {new Date(intelligence.asOf).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST. Collections use collection date, not order date.</p>}</CardContent></Card>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">{[{title:"Order lifecycle · current",data:Object.entries(stats.statusBreakdown).map(([name,value])=>({name:name.replaceAll("_"," "),value})),currency:false},{title:"Sales channels · selected period",data:stats.channelSeries??[],currency:true},{title:"Recorded collections · selected period",data:stats.collectionSeries??[],currency:true}].map(chart=><Card key={chart.title} className="rounded-xl"><CardHeader><CardTitle className="text-base">{chart.title}</CardTitle></CardHeader><CardContent>{chart.data.some(d=>d.value>0)?<div className="h-64"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chart.data} dataKey="value" nameKey="name" innerRadius={45} outerRadius={78} isAnimationActive={false}>{chart.data.map((d,i)=><Cell key={d.name} aria-label={d.name+": "+(chart.currency?rupees(d.value):d.value)} fill={["#214334","#476b3d","#805b20","#285e70","#864831","#55635a"][i%6]}/>)}</Pie><Tooltip formatter={v=>chart.currency?rupees(Number(v)):Number(v)}/><Legend wrapperStyle={{fontSize:12}} formatter={value=><span className="text-forest">{value}</span>}/></PieChart></ResponsiveContainer></div>:<p className="py-12 text-center text-sm text-muted-foreground">No recorded activity in this view.</p>}</CardContent></Card>)}</div>

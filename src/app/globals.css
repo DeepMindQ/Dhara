@@ -502,3 +502,26 @@
 
 /* Browser-loaded fonts; build never depends on Google font responses. */
 body { --font-inter: "Inter", Arial, sans-serif; --font-fraunces: "Fraunces", Georgia, serif; --font-cinzel: "Cinzel", Georgia, serif; --font-telugu: "Noto Sans Telugu", "Nirmala UI", sans-serif; }
+
+/* Enterprise administration theme. Scoped to admin routes, including portal dialogs. Storefront remains unchanged. */
+:root:has(.dhara-admin) {
+ --radius: .55rem; --background: #f4f6f8; --foreground: #172c36;
+ --card: #ffffff; --card-foreground: #172c36; --popover: #ffffff; --popover-foreground: #172c36;
+ --primary: #176b54; --primary-foreground: #ffffff; --secondary: #eef2f4; --secondary-foreground: #344653;
+ --muted: #eef2f4; --muted-foreground: #536575; --accent: #e5f2ed; --accent-foreground: #14523f;
+ --border: #dce3e8; --input: #ccd6de; --ring: #176b54; --destructive: #b42318;
+ --leaf: #2f806a; --leaf-dark: #176b54; --forest: #173a35; --forest-deep: #123c31;
+ --cream: #ffffff; --sand: #eef2f4; --mint: #e5f2ed; --gold: #a87b36; --gold-dark: #805b20; --gold-light: #f3dfb5;
+ --espresso: #344653; --sky-teal: #427f8c; --body-grain: none;
+ --chart-1:#176b62; --chart-2:#416b99; --chart-3:#b7863e; --chart-4:#79a89a; --chart-5:#8796a3;
+ color-scheme: light;
+}
+.dhara-admin {font-family:var(--font-inter),Arial,sans-serif;background:var(--background);color:var(--foreground)}
+.dhara-admin [data-slot="card"] {gap: .75rem;padding-block: .875rem;border-radius: .625rem;box-shadow: none;min-width:0}
+.dhara-admin [data-slot="card-header"],.dhara-admin [data-slot="card-content"] {padding-inline:1rem}
+.dhara-admin [data-slot="card-title"] {line-height:1.4}
+.dhara-admin [data-slot="card"] .recharts-wrapper {font-size:11px}
+.dhara-admin .font-display,.dhara-admin .font-cinzel {font-family:var(--font-inter),Arial,sans-serif}
+.dhara-admin th {font-weight:600;color:#435866}
+.dhara-admin ::-webkit-scrollbar-thumb {background:#b9c6cc}
+@media (prefers-reduced-motion:reduce){.dhara-admin * {scroll-behavior:auto}}

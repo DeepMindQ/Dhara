@@ -53,7 +53,7 @@ const BACKEND = process.env.NEXT_PUBLIC_BACKEND === "1";
 
 export default function AdminPage() {
   return (
-    <div className="min-h-screen bg-[#f1f4f4] text-foreground dark:bg-background">
+    <div className="dhara-admin min-h-screen">
       <TopBar />
       <main className="mx-auto max-w-[1800px] px-3 pb-12 pt-4 sm:px-5">
         {!BACKEND ? <NeedsServer /> : <AdminShell />}
@@ -64,15 +64,15 @@ export default function AdminPage() {
 
 function TopBar() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-[#193d30]">
-      <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+    <header className="lg:sticky top-0 z-40 border-b border-[#255247] bg-[#163c36]">
+      <div className="mx-auto flex max-w-[1800px] min-h-16 items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-gold/40 bg-gold/15 text-gold-light">
             <Leaf className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
             <p className="font-display text-[1rem] font-semibold text-cream">Dhara Business Command Centre</p>
-            <p className="font-cinzel text-[0.58rem] font-bold uppercase tracking-[0.3em] text-[#f4e5c3]">
+            <p className="text-[11px] text-[#c6d9d2]">
               Commerce intelligence & operations
             </p>
           </div>
@@ -80,7 +80,7 @@ function TopBar() {
         <Button
           asChild
           variant="outline"
-          className="rounded-full border-gold/40 bg-transparent text-gold-light hover:bg-gold/10 hover:text-gold-light"
+          className="rounded-md border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
         >
           <Link href="/">
             <Store className="mr-1.5 h-4 w-4" aria-hidden="true" />
