@@ -36,7 +36,7 @@ const NAV = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export function Header({announcement="Explore our farm staples",hasBundles=false}:{announcement?:string;hasBundles?:boolean}) {
+export function Header({announcement="Explore our farm staples",hasBundles=false,navigation}:{announcement?:string;hasBundles?:boolean;navigation?:{href:string;label:string}[]}) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -83,12 +83,12 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
             <SearchBox />
           </div>
 
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-            {NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles)).map((n) => (
+          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 2xl:flex" aria-label="Main">
+            {(navigation??NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles))).map((n) => (
               <a
                 key={n.href}
                 href={n.href}
-                className="group relative rounded-full px-3.5 py-2 text-sm font-semibold text-forest/75 transition-colors hover:text-leaf-dark"
+                className="group relative max-w-[115px] truncate rounded-full px-2 py-2 text-sm font-semibold text-forest/75 transition-colors hover:text-leaf-dark"
               >
                 {n.label}
                 <span
@@ -162,7 +162,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
               )}
             </Button>
 
-            <div className="md:hidden">
+            <div className="2xl:hidden">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -175,7 +175,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44">
-                  {NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles)).map((n) => (
+                  {(navigation??NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles))).map((n) => (
                     <DropdownMenuItem key={n.href} asChild>
                       <a href={n.href} className="w-full text-sm">
                         {n.label}

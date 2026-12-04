@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { sweepAbandonedPayments } from "@/lib/server/payments";
 import { env } from "@/lib/env";
 import { json } from "@/lib/server/auth";
+import {processDueWebsitePublication} from "@/lib/server/website-cms";
 import {processDuePriceRevisions} from "@/lib/server/price-revisions";
 import { processEmailOutbox } from "@/lib/server/outbox";
 
@@ -36,11 +37,13 @@ export async function GET(req: Request) {
   });
 
   const priceRevisions=await processDuePriceRevisions();
+  const websitePublication=await processDueWebsitePublication();
   const email=await processEmailOutbox();
   return json({
     ok: true,
     email,
     priceRevisions,
+    websitePublication,
     abandonedOrders: abandoned,
     batchesMarkedDepleted: expiredBatches.count,
     staleOtpsDeleted: expiredOtps.count,

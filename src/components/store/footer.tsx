@@ -32,7 +32,7 @@ const NAV = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export function Footer({info=PREVIEW_STORE}:{info?:PublicStore}) {
+export function Footer({info=PREVIEW_STORE,navigation}:{info?:PublicStore;navigation?:{href:string;label:string}[]}) {
   return (
     <footer className="relative mt-auto bg-espresso-deep text-cream/80 wood-grain">
       <div
@@ -72,7 +72,7 @@ export function Footer({info=PREVIEW_STORE}:{info?:PublicStore}) {
               Explore
             </h3>
             <ul className="mt-4 flex flex-col gap-2.5">
-              {NAV.filter(n=>process.env.NEXT_PUBLIC_BACKEND!=="1"||n.href!=="#reviews").map((n) => (
+              {(navigation??NAV.filter(n=>process.env.NEXT_PUBLIC_BACKEND!=="1"||n.href!=="#reviews")).map((n) => (
                 <li key={n.href}>
                   <a
                     href={n.href}
