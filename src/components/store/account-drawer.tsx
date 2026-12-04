@@ -65,8 +65,39 @@ export function AccountDrawer() {
   const [orders, setOrders] = React.useState<StoredOrder[]>([]);
 
   React.useEffect(() => {
-    if (open) setOrders(readOrders());
-  }, [open]);
+    if (!open) return;
+
+    // Server mode: real orders tied to the logged-in account.
+    if (process.env.NEXT_PUBLIC_BACKEND === "1" && user) {
+      fetch("/api/orders")
+        .then((r) => (r.ok ? r.json() : { orders: [] }))
+        .then((data) => {
+          const orders = (data.orders ?? []) as Array<{
+            orderNo: string;
+            total: number;
+            customerName: string;
+            createdAt: string;
+            status?: string;
+            items: { name: string; packLabel: string; unitPrice: number; qty: number }[];
+          }>;
+          setOrders(
+            orders.map((o) => ({
+              orderNo: o.orderNo,
+              total: o.total,
+              itemCount: o.items.reduce((n, i) => n + i.qty, 0),
+              placedAt: o.createdAt,
+              customerName: o.customerName,
+              phone: "",
+              items: o.items,
+            }))
+          );
+        })
+        .catch(() => setOrders([]));
+      return;
+    }
+
+    setOrders(readOrders());
+  }, [open, user]);
 
   return (
     <Sheet open={open} onOpenChange={setAccountOpen}>

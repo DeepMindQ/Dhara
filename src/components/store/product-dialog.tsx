@@ -35,11 +35,14 @@ import { formatINR } from "@/lib/format";
 import {
   itemFor,
   ratingFor,
+  summarize,
   similarFor,
   alsoBoughtFor,
+  ALSO_BOUGHT,
   REVIEW_SEEDS,
   type Review,
 } from "@/lib/social";
+import { useProductStore } from "@/lib/product-store";
 import { Stars } from "./stars";
 import type { CatalogItem, Pack } from "@/lib/catalog";
 
@@ -101,11 +104,60 @@ function ReviewForm({
   const [rating, setRating] = React.useState(5);
   const [title, setTitle] = React.useState("");
   const [body, setBody] = React.useState("");
+  const [posting, setPosting] = React.useState(false);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!author.trim() || !title.trim() || !body.trim()) {
-      toast.error("Please fill your name, a title and the review");
+    if (!title.trim() || !body.trim()) {
+      toast.error("Please fill a title and the review");
+      return;
+    }
+
+    // Server mode: reviews are written to the database under the logged-in
+    // account and land in the admin moderation queue.
+    if (process.env.NEXT_PUBLIC_BACKEND === "1") {
+      if (!user) {
+        toast.error("Please log in to write a review");
+        return;
+      }
+      setPosting(true);
+      try {
+        const res = await fetch("/api/reviews", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            productId: slug,
+            rating,
+            title: title.trim(),
+            body: body.trim(),
+            city: city.trim(),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        setPosting(false);
+        if (!res.ok) {
+          toast.error(data.error ?? "Could not post the review");
+          return;
+        }
+        add(slug, {
+          author: data.review?.author ?? user.name,
+          city: city.trim() || undefined,
+          rating,
+          date: new Date().toISOString().slice(0, 10),
+          title: title.trim(),
+          body: body.trim(),
+        });
+        toast.success("Thank you! Your review is live.");
+        onDone();
+      } catch {
+        setPosting(false);
+        toast.error("Server unreachable — please try again");
+      }
+      return;
+    }
+
+    if (!author.trim()) {
+      toast.error("Please fill your name");
       return;
     }
     add(slug, {
@@ -122,19 +174,33 @@ function ReviewForm({
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Input
-          required
-          placeholder="Your name *"
-          value={author}
-          onChange={(e) => setAuthor(e.target.value)}
-        />
+      {process.env.NEXT_PUBLIC_BACKEND === "1" ? (
+        <p className="text-[0.72rem] font-semibold text-leaf-dark">
+          Posting as {user?.name ?? user?.email ?? "guest"} — reviews are linked to your account.
+        </p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            required
+            placeholder="Your name *"
+            value={author}
+            onChange={(e) => setAuthor(e.target.value)}
+          />
+          <Input
+            placeholder="City (optional)"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+          />
+        </div>
+      )}
+      {process.env.NEXT_PUBLIC_BACKEND === "1" && (
         <Input
           placeholder="City (optional)"
           value={city}
           onChange={(e) => setCity(e.target.value)}
+          className="sm:max-w-[50%]"
         />
-      </div>
+      )}
       <div className="flex items-center gap-2">
         <span className="text-[0.75rem] font-semibold text-foreground/80">
           Your rating
@@ -176,9 +242,10 @@ function ReviewForm({
       />
       <Button
         type="submit"
+        disabled={posting}
         className="h-10 w-full rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_22px_-10px_rgba(46,91,60,0.55)]"
       >
-        Post review
+        {posting ? "Posting…" : "Post review"}
       </Button>
     </form>
   );
@@ -257,11 +324,15 @@ export function ProductDialog() {
   const addToCart = useCart((s) => s.add);
   const subscribe = useSubs((s) => s.subscribe);
   const myReviews = useReviews((s) => s.bySlug);
+  const products = useProductStore((s) => s.items);
+  const [serverReviews, setServerReviews] = React.useState<Review[]>([]);
   const [packIdx, setPackIdx] = React.useState(0);
   const [mode, setMode] = React.useState<Mode>("once");
   const [writing, setWriting] = React.useState(false);
 
-  const item = slug ? itemFor(slug) : undefined;
+  const item = slug
+    ? (products.find((p) => p.slug === slug) ?? itemFor(slug))
+    : undefined;
 
   React.useEffect(() => {
     setPackIdx(0);
@@ -269,15 +340,66 @@ export function ProductDialog() {
     setWriting(false);
   }, [slug]);
 
+  // Server mode: live review list from the database (re-fetched after a
+  // review is posted). Static mode keeps using the bundled seeds.
+  const backend = process.env.NEXT_PUBLIC_BACKEND === "1";
+  React.useEffect(() => {
+    if (!backend || !slug) {
+      setServerReviews([]);
+      return;
+    }
+    let live = true;
+    fetch(`/api/reviews?slug=${encodeURIComponent(slug)}`)
+      .then((r) => (r.ok ? r.json() : { reviews: [] }))
+      .then((d) => {
+        if (!live) return;
+        setServerReviews(
+          ((d.reviews ?? []) as Array<{
+            id: string;
+            author: string;
+            city?: string | null;
+            rating: number;
+            title: string;
+            body: string;
+            verified: boolean;
+            createdAt: string;
+          }>).map((r) => ({
+            id: r.id,
+            author: r.author,
+            city: r.city ?? undefined,
+            rating: r.rating,
+            date: String(r.createdAt ?? "").slice(0, 10),
+            title: r.title,
+            body: r.body,
+            verified: r.verified,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [slug, writing, backend]);
+
   if (!item) return null;
   const pack: Pack | undefined = item.packs[packIdx] ?? item.packs[0];
-  const reviews: Review[] = [
-    ...(myReviews[item.slug] ?? []),
-    ...(REVIEW_SEEDS[item.slug] ?? []),
-  ];
-  const seeded = ratingFor(item.slug, myReviews[item.slug] ?? []);
-  const similar = similarFor(item.slug);
-  const alsoBought = alsoBoughtFor(item.slug);
+  const mine = myReviews[item.slug] ?? [];
+  const reviews: Review[] = backend
+    ? [...mine, ...serverReviews]
+    : [...mine, ...(REVIEW_SEEDS[item.slug] ?? [])];
+  const seeded = backend
+    ? summarize([...mine, ...serverReviews])
+    : ratingFor(item.slug, mine);
+  const similar: CatalogItem[] = products.length
+    ? products
+        .filter((p) => p.slug !== item.slug && p.category === item.category)
+        .slice(0, 4)
+    : similarFor(item.slug);
+  const alsoBought: CatalogItem[] = products.length
+    ? ((ALSO_BOUGHT[item.slug] ?? [])
+        .map((s) => products.find((p) => p.slug === s))
+        .filter(Boolean) as CatalogItem[])
+    : alsoBoughtFor(item.slug);
   const subPrice = pack ? Math.round(pack.price * (1 - SUB_DISCOUNT_PCT / 100)) : 0;
 
   const handleAdd = () => {

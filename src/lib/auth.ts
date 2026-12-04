@@ -1,7 +1,9 @@
 "use client";
-// Demo-grade local account: the storefront is a static site on GitHub Pages
-// (no backend), so accounts live in this browser's localStorage. A real
-// backend can take over later without changing the UI.
+// Accounts: two operating modes.
+// - Server mode (NEXT_PUBLIC_BACKEND=1): real accounts — scrypt hashes,
+//   httpOnly cookie sessions, orders and reviews tied to the account.
+// - Static export (GitHub Pages): the storefront has no backend, so
+//   accounts stay in this browser's localStorage (demo-grade).
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -9,52 +11,154 @@ export type User = {
   name: string;
   email: string;
   phone?: string;
-  secret: string; // simple obfuscation — not real security
+  secret?: string; // only stored in local (static) mode
+  role?: "CUSTOMER" | "ADMIN";
   joinedAt: string;
 };
 
+export const BACKEND_ON =
+  process.env.NEXT_PUBLIC_BACKEND === "1" && typeof window !== "undefined";
+
+type AuthResult = { ok: boolean; error?: string };
+
 type AuthState = {
   user: User | null;
-  signup: (name: string, email: string, secret: string, phone?: string) => boolean;
-  login: (email: string, secret: string) => boolean;
+  /** Create an account (and log in). */
+  signup: (name: string, email: string, secret: string, phone?: string) => Promise<AuthResult>;
+  login: (email: string, secret: string) => Promise<AuthResult>;
   logout: () => void;
+  /** Re-sync with the server session (server mode only). */
+  refresh: () => Promise<void>;
 };
 
 const key = (email: string) => `dhara-account:${email.toLowerCase().trim()}`;
+
+const localUser = (email: string): User | null => {
+  try {
+    return JSON.parse(localStorage.getItem(key(email)) ?? "null") as User | null;
+  } catch {
+    return null;
+  }
+};
 
 export const useAuth = create<AuthState>()(
   persist(
     (set, get) => ({
       user: null,
-      signup: (name, email, secret, phone) => {
-        const id = key(email);
-        if (localStorage.getItem(id)) return false; // account exists
-        const user: User = {
+
+      signup: async (name, email, secret, phone) => {
+        const clean = {
           name: name.trim(),
           email: email.trim().toLowerCase(),
           phone: phone?.trim(),
+        };
+
+        if (BACKEND_ON) {
+          try {
+            const res = await fetch("/api/auth/register", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ ...clean, password: secret }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) return { ok: false, error: data.error ?? "Could not create the account" };
+            set({
+              user: {
+                name: data.user.name,
+                email: data.user.email,
+                phone: data.user.phone ?? undefined,
+                role: data.user.role ?? "CUSTOMER",
+                joinedAt: new Date().toISOString(),
+              },
+            });
+            return { ok: true };
+          } catch {
+            return { ok: false, error: "Server unreachable — please try again" };
+          }
+        }
+
+        // local mode
+        if (localStorage.getItem(key(clean.email))) return { ok: false, error: "An account with this email already exists" };
+        const user: User = {
+          ...clean,
           secret: btoa(secret),
           joinedAt: new Date().toISOString(),
         };
-        localStorage.setItem(id, JSON.stringify(user));
+        localStorage.setItem(key(clean.email), JSON.stringify(user));
         set({ user });
-        return true;
+        return { ok: true };
       },
-      login: (email, secret) => {
-        const raw = localStorage.getItem(key(email));
-        if (!raw) return false;
+
+      login: async (email, secret) => {
+        const cleanEmail = email.trim().toLowerCase();
+
+        if (BACKEND_ON) {
+          try {
+            const res = await fetch("/api/auth/login", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ email: cleanEmail, password: secret }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) return { ok: false, error: data.error ?? "Wrong email or password" };
+            set({
+              user: {
+                name: data.user.name,
+                email: data.user.email,
+                phone: data.user.phone ?? undefined,
+                role: data.user.role ?? "CUSTOMER",
+                joinedAt: data.user.joinedAt ?? new Date().toISOString(),
+              },
+            });
+            return { ok: true };
+          } catch {
+            return { ok: false, error: "Server unreachable — please try again" };
+          }
+        }
+
+        const user = localUser(cleanEmail);
+        if (!user || user.secret !== btoa(secret))
+          return { ok: false, error: "No account found — please sign up first" };
+        set({ user });
+        return { ok: true };
+      },
+
+      logout: () => {
+        if (BACKEND_ON) {
+          fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+        }
+        set({ user: null });
+      },
+
+      refresh: async () => {
+        if (!BACKEND_ON) return;
         try {
-          const user = JSON.parse(raw) as User;
-          if (user.secret !== btoa(secret)) return false;
-          set({ user });
-          return true;
+          const res = await fetch("/api/auth/me");
+          if (!res.ok) {
+            // session expired/gone — drop the cached profile unless a local
+            // account holds it (static fallback never runs here)
+            if (get().user) set({ user: null });
+            return;
+          }
+          const data = await res.json();
+          set({
+            user: {
+              name: data.user.name,
+              email: data.user.email,
+              phone: data.user.phone ?? undefined,
+              role: data.user.role ?? "CUSTOMER",
+              joinedAt: data.user.joinedAt ?? new Date().toISOString(),
+            },
+          });
         } catch {
-          return false;
+          /* offline — keep cached profile */
         }
       },
-      logout: () => set({ user: null }),
     }),
-    { name: "dhara-user" }
+    {
+      name: "dhara-user",
+      partialize: (s) => ({ user: s.user }) as AuthState,
+    }
   )
 );
 

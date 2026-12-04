@@ -37,9 +37,14 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://deepmindq.github.io"),
-  title: "Dhara Naturals — గానుగ నూనె · Ganuga Nune · Wood-Pressed Oils & Farm Staples",
+  title: {
+    default: "Dhara Naturals — గానుగ నూనె · Ganuga Nune · Wood-Pressed Oils & Farm Staples",
+    template: "%s · Dhara Naturals",
+  },
   description:
     "Not just oil — a legacy of purity. Ganuga-pressed (wooden ghani) groundnut, coconut, sesame and mustard oils, bilona ghee, raw multi-floral honey and sugar-free jaggery — extracted slowly, crafted naturally, delivered pure from the farms of Andhra Pradesh.",
+  applicationName: "Dhara Naturals",
+  category: "food",
   keywords: [
     "Dhara Naturals",
     "ganuga nune",
@@ -47,13 +52,29 @@ export const metadata: Metadata = {
     "wood pressed oils",
     "cold pressed oils",
     "ganuga oil",
+    "wooden ghani oil",
     "groundnut oil",
     "coconut oil",
+    "sesame oil",
     "bilona ghee",
     "raw honey",
     "jaggery powder",
+    "unrefined oils India",
     "organic India",
   ],
+  alternates: {
+    canonical: `${BASE_PATH}/`,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   icons: {
     icon: `${BASE_PATH}/logo.png`,
     apple: `${BASE_PATH}/apple-touch-icon.png`,
@@ -63,7 +84,9 @@ export const metadata: Metadata = {
     description:
       "Ganuga-pressed oils, bilona ghee, raw honey and farm staples — delivered pure.",
     siteName: "Dhara Naturals",
+    locale: "en_IN",
     type: "website",
+    url: `${BASE_PATH}/`,
     images: [
       {
         url: `${BASE_PATH}/og-image.png`,

@@ -215,28 +215,36 @@ export const LOW_STOCK: Record<string, number> = {
 
 // ---- Helpers ----
 
-export const itemFor = (slug: string): CatalogItem | undefined =>
-  CATALOG.find((c) => c.slug === slug);
+export const itemFor = (slug: string): (CatalogItem & { id: string }) | undefined => {
+  const c = CATALOG.find((x) => x.slug === slug);
+  // carry id=slug so cart items always have a productId the backend can
+  // resolve (the order API matches by id OR slug)
+  return c ? { ...c, id: c.slug } : undefined;
+};
 
 export const packOf = (slug: string, packId: string) =>
   itemFor(slug)?.packs.find((p) => p.id === packId);
 
 export type RatingSummary = { avg: number; count: number; dist: number[] };
 
-export function ratingFor(
-  slug: string,
-  extra: Review[] = []
-): RatingSummary {
-  const all = [...(REVIEW_SEEDS[slug] ?? []), ...extra];
-  const count = all.length;
+/** Compute avg/count/distribution from any review list. */
+export function summarize(reviews: Review[]): RatingSummary {
+  const count = reviews.length;
   if (count === 0) return { avg: 0, count: 0, dist: [0, 0, 0, 0, 0] };
   const dist = [0, 0, 0, 0, 0];
   let sum = 0;
-  for (const r of all) {
+  for (const r of reviews) {
     sum += r.rating;
     dist[r.rating - 1] += 1;
   }
   return { avg: Math.round((sum / count) * 10) / 10, count, dist };
+}
+
+export function ratingFor(
+  slug: string,
+  extra: Review[] = []
+): RatingSummary {
+  return summarize([...(REVIEW_SEEDS[slug] ?? []), ...extra]);
 }
 
 export const similarFor = (slug: string): CatalogItem[] => {

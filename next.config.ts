@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   images: { unoptimized: true },
   env: {
     NEXT_PUBLIC_BASE_PATH: isPagesExport ? "/Dhara" : "",
+    // Server mode (dev / node deploys): real backend — API routes, Prisma,
+    // cookie sessions, admin panel. Static export: the storefront keeps
+    // working client-side with local accounts, as before.
+    NEXT_PUBLIC_BACKEND: isPagesExport ? "" : "1",
   },
   typescript: {
     ignoreBuildErrors: true,

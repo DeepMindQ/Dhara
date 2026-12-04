@@ -21,10 +21,16 @@ import { CheckoutDialog } from "./checkout";
 import { ProductDialog } from "./product-dialog";
 import { AuthDialog } from "./auth-dialog";
 import { AccountDrawer } from "./account-drawer";
+import { useProductStore } from "@/lib/product-store";
 import type { Product } from "@/lib/types";
 
 export function Storefront({ products }: { products: Product[] }) {
   const [checkoutOpen, setCheckoutOpen] = React.useState(false);
+  const hydrate = useProductStore((s) => s.hydrate);
+
+  React.useEffect(() => {
+    hydrate(products);
+  }, [products, hydrate]);
 
   return (
     <div className="flex min-h-screen flex-col">

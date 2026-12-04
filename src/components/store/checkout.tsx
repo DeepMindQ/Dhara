@@ -150,14 +150,69 @@ export function CheckoutDialog({
     form.reset();
   };
 
-  const onSubmit = (values: FormValues) => {
+  const onSubmit = async (values: FormValues) => {
     if (items.length === 0) {
       toast.error("Your basket is empty");
       return;
     }
     setSubmitting(true);
-    // The storefront is a static site (GitHub Pages) — orders are confirmed
-    // over phone and kept on this device. No server needed.
+
+    const finish = (orderNo: string, total: number) => {
+      setPlaced({
+        orderNo,
+        total,
+        itemCount: items.reduce((s, i) => s + i.qty, 0),
+        phone: values.phone,
+      });
+      clear();
+      setCoupon(null);
+      setCouponInput("");
+      setCouponMsg("");
+      toast.success("Order placed!");
+      setSubmitting(false);
+    };
+
+    // Server mode: the order is written to the database (prices recomputed
+    // server-side) and lands in the admin dashboard instantly.
+    if (process.env.NEXT_PUBLIC_BACKEND === "1") {
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            customerName: values.customerName,
+            phone: values.phone,
+            email: values.email || "",
+            address: values.address,
+            city: values.city,
+            pincode: values.pincode,
+            notes: values.notes || "",
+            paymentMethod: values.paymentMethod,
+            couponCode: coupon?.code ?? "",
+            items: items.map((i) => ({
+              productId: i.productId,
+              packId: i.packId,
+              qty: i.qty,
+            })),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setSubmitting(false);
+          toast.error(data.error ?? "Could not place the order — please try again");
+          return;
+        }
+        finish(data.orderNo, data.total);
+        return;
+      } catch {
+        setSubmitting(false);
+        toast.error("Server unreachable — please try again");
+        return;
+      }
+    }
+
+    // Static mode (GitHub Pages): orders are confirmed over phone and kept
+    // on this device. No server needed.
     window.setTimeout(() => {
       const orderNo = `DHN-${Date.now().toString(36).toUpperCase().slice(-5)}`;
       const stored: StoredOrder = {
@@ -184,18 +239,7 @@ export function CheckoutDialog({
       } catch {
         // storage unavailable — order confirmation still shown
       }
-      setPlaced({
-        orderNo,
-        total,
-        itemCount: items.reduce((s, i) => s + i.qty, 0),
-        phone: values.phone,
-      });
-      clear();
-      setCoupon(null);
-      setCouponInput("");
-      setCouponMsg("");
-      toast.success("Order placed!");
-      setSubmitting(false);
+      finish(orderNo, total);
     }, 700);
   };
 

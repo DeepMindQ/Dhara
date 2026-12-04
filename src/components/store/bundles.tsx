@@ -9,6 +9,7 @@ import { asset } from "@/lib/asset";
 import { useCart } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
 import { BUNDLES, type Bundle, bundlePrice } from "@/lib/social";
+import { useProductStore } from "@/lib/product-store";
 import { useUI } from "@/lib/ui";
 import {
   Gift,
@@ -117,6 +118,7 @@ function PackMedia({ data }: { data: CardData }) {
 
 function PackCard({ data }: { data: CardData }) {
   const addToCart = useCart((s) => s.add);
+  const products = useProductStore((s) => s.items);
   const { b, lines, total, price, save } = data;
 
   return (
@@ -153,7 +155,12 @@ function PackCard({ data }: { data: CardData }) {
           <Button
             onClick={() => {
               for (const { item, pack } of lines) {
-                if (item && pack) addToCart(item, pack, 1);
+                if (!item || !pack) continue;
+                // prefer the live (DB-backed) product + pack so basket
+                // prices match what the admin last saved
+                const live = products.find((p) => p.slug === item.slug);
+                const livePack = live?.packs.find((p) => p.id === pack.id) ?? pack;
+                addToCart(live ?? { ...item, id: item.slug }, livePack, 1);
               }
               toast.success(`${b.name} added to basket`, {
                 description: `${lines.length} items · you saved ${formatINR(save)}`,

@@ -33,20 +33,24 @@ export function AuthDialog() {
   const [suPhone, setSuPhone] = React.useState("");
   const [suPass, setSuPass] = React.useState("");
   const [error, setError] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
 
   // if already logged in, close the dialog
   React.useEffect(() => {
     if (user && open) setAuthOpen(false);
   }, [user, open, setAuthOpen]);
 
-  const doLogin = (e: React.FormEvent) => {
+  const doLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!loginEmail.trim() || !loginPass) {
       setError("Enter your email and password");
       return;
     }
-    if (!login(loginEmail, loginPass)) {
-      setError("No account found with that email and password");
+    setBusy(true);
+    const res = await login(loginEmail, loginPass);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error ?? "No account found with that email and password");
       return;
     }
     setError("");
@@ -55,15 +59,17 @@ export function AuthDialog() {
     setLoginPass("");
   };
 
-  const doSignup = (e: React.FormEvent) => {
+  const doSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!suName.trim() || !suEmail.trim() || suPass.length < 6) {
       setError("Fill your name, email and a password of at least 6 characters");
       return;
     }
-    const ok = signup(suName, suEmail, suPass, suPhone || undefined);
-    if (!ok) {
-      setError("An account with this email already exists — try logging in");
+    setBusy(true);
+    const res = await signup(suName, suEmail, suPass, suPhone || undefined);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error ?? "An account with this email already exists — try logging in");
       return;
     }
     setError("");
@@ -125,9 +131,10 @@ export function AuthDialog() {
               )}
               <Button
                 type="submit"
+                disabled={busy}
                 className="h-11 w-full rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_22px_-10px_rgba(46,91,60,0.55)]"
               >
-                Log in
+                {busy ? "Logging in…" : "Log in"}
               </Button>
             </form>
           </TabsContent>
@@ -178,17 +185,19 @@ export function AuthDialog() {
               )}
               <Button
                 type="submit"
+                disabled={busy}
                 className="btn-sheen h-11 w-full rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 font-bold"
               >
-                Create my account
+                {busy ? "Creating…" : "Create my account"}
               </Button>
             </form>
           </TabsContent>
         </Tabs>
 
         <p className="text-center text-[0.66rem] leading-relaxed text-muted-foreground">
-          Your account lives on this device — enough for a demo storefront with
-          no server. Connect it to a real backend anytime.
+          {process.env.NEXT_PUBLIC_BACKEND === "1"
+            ? "Secure account — password protected, orders and reviews stay linked to your email."
+            : "Your account lives on this device — enough for a demo storefront with no server. Connect it to a real backend anytime."}
         </p>
       </DialogContent>
     </Dialog>

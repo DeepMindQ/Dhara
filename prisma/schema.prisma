@@ -7,6 +7,18 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         String   @default("CUSTOMER") // CUSTOMER | ADMIN
+  createdAt    DateTime @default(now())
+  orders       Order[]
+  reviews      Review[]
+}
+
 model Product {
   id          String       @id @default(cuid())
   slug        String       @unique
@@ -21,13 +33,17 @@ model Product {
   featured    Boolean      @default(false)
   sortOrder   Int          @default(0)
   packs       String // JSON array: [{id,label,sub,price,perUnit}]
+  specs       String? // JSON object: kitchen-intelligence specs
   createdAt   DateTime     @default(now())
   orderItems  OrderItem[]
+  reviews     Review[]
 }
 
 model Order {
   id            String      @id @default(cuid())
   orderNo       String      @unique
+  userId        String?
+  user          User?       @relation(fields: [userId], references: [id])
   customerName  String
   phone         String
   email         String?
@@ -36,10 +52,12 @@ model Order {
   pincode       String
   notes         String?
   paymentMethod String
+  couponCode    String?
   subtotal      Int
   shipping      Int
+  discount      Int         @default(0)
   total         Int
-  status        String      @default("placed")
+  status        String      @default("placed") // placed | packed | shipped | delivered | cancelled
   createdAt     DateTime    @default(now())
   items         OrderItem[]
 }
@@ -55,4 +73,20 @@ model OrderItem {
   unitPrice Int
   qty       Int
   lineTotal Int
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  author    String
+  city      String?
+  rating    Int // 1..5
+  title     String
+  body      String
+  verified  Boolean  @default(false)
+  approved  Boolean  @default(true)
+  createdAt DateTime @default(now())
 }
