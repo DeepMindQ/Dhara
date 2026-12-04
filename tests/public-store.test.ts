@@ -1,0 +1,4 @@
+import {test,expect} from "bun:test";
+import {publicStore,whatsappLink} from "../src/lib/public-store";
+test("placeholder contacts never published",()=>{const p=publicStore({companyPhone:"+91 90000 00000",supportEmail:"care@dharanatural.com",whatsappNumber:"919000000000",codEnabled:true,freeShippingThreshold:999,deliveryPinPrefixes:""});expect(p.phone).toBe("");expect(p.email).toBe("");expect(p.whatsapp).toBe("");expect(whatsappLink(p.whatsapp)).toBe("");});
+test("configured contacts and delivery options are projected",()=>{const p=publicStore({companyPhone:"+91 9876543210",supportEmail:"owner@example.com",whatsappNumber:"919876543210",codEnabled:false,freeShippingThreshold:999,deliveryPinPrefixes:"500"});expect(p.email).toBe("owner@example.com");expect(whatsappLink(p.whatsapp)).toContain("919876543210");expect(p.deliveryNote).not.toContain("COD");});

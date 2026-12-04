@@ -25,12 +25,12 @@ const ASSURANCES = [
   {
     icon: Truck,
     tint: "bg-coral/10 text-coral",
-    title: "Free delivery over ₹999",
-    body: "Straight from the farm to your kitchen, with cash on delivery.",
+    title: "Delivery options",
+    body: "Delivery options confirmed at checkout.",
   },
 ];
 
-export function TrustStrip() {
+export function TrustStrip({deliveryNote="Delivery options confirmed at checkout"}:{deliveryNote?:string}) {
   return (
     <section aria-label="Our promises" className="border-b border-border bg-accent/70">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
@@ -58,7 +58,7 @@ export function TrustStrip() {
                   {a.title}
                 </span>
                 <span className="mt-1 block text-[0.8rem] leading-relaxed text-muted-foreground">
-                  {a.body}
+                  {a.icon===Truck?deliveryNote:a.body}
                 </span>
               </span>
             </motion.li>

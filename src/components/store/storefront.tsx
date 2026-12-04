@@ -4,6 +4,7 @@ import * as React from "react";
 import {AnalyticsConsent} from "./analytics-consent";
 import {trackCommerce} from "@/lib/analytics-client";
 import {useCart} from "@/lib/cart";
+import {PREVIEW_STORE,type PublicStore} from "@/lib/public-store";
 import { Header } from "./header";
 import { Hero } from "./hero";
 import { TrustStrip } from "./trust-strip";
@@ -30,7 +31,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { useUI } from "@/lib/ui";
 const PREVIEW = process.env.NEXT_PUBLIC_BACKEND !== "1";
 
-export function Storefront({ products,analyticsId="" }: { products: Product[];analyticsId?:string }) {
+export function Storefront({ products,analyticsId="",info=PREVIEW_STORE }: { products: Product[];analyticsId?:string;info?:PublicStore }) {
   const [checkoutOpen, setCheckoutOpen] = React.useState(false);
   const hydrate = useProductStore((s) => s.hydrate);
   const authOpen = useUI(s => s.authOpen);
@@ -46,9 +47,9 @@ export function Storefront({ products,analyticsId="" }: { products: Product[];an
     <div className="flex min-h-screen flex-col">
       <Header />
       <main className="flex-1">
-        <Hero />
+        <Hero info={info}/>
         {PREVIEW&&<Bundles />}
-        <TrustStrip />
+        <TrustStrip deliveryNote={info.deliveryNote}/>
         {!products.length&&<p className="mx-auto max-w-4xl px-6 py-8 text-center">Our catalogue is currently unavailable. Please check again later.</p>}
         <Shop products={products} />
         <Method />
@@ -61,8 +62,8 @@ export function Storefront({ products,analyticsId="" }: { products: Product[];an
         <Ticker />
       </main>
       <AnalyticsConsent id={analyticsId}/>
-      <Footer />
-      <WhatsAppFab />
+      <Footer info={info}/>
+      <WhatsAppFab number={info.whatsapp}/>
       <CartDrawer onCheckout={() => {trackCommerce("begin_checkout",useCart.getState().items.map(i=>({item_id:i.productId+":"+i.packId,price:i.unitPrice,quantity:i.qty})));setCheckoutOpen(true);}} />
       <ProductDialog />
       {PREVIEW ? (

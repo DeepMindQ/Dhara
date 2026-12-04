@@ -4,6 +4,7 @@ import {getProducts} from "@/lib/server/catalogue";
 import type {Metadata} from "next";
 import {searchMetadata} from "@/lib/search-settings";
 import {getAnalyticsId} from "@/lib/server/analytics-config";
+import {PREVIEW_STORE,publicStore} from "@/lib/public-store";
 import {connection} from "next/server";
 export const revalidate=60;
 export async function generateMetadata():Promise<Metadata>{
@@ -12,4 +13,4 @@ export async function generateMetadata():Promise<Metadata>{
  const {getSettings}=await import("@/lib/server/settings");
  return searchMetadata(await getSettings());
 }
-export default async function Home(){const [products,analyticsId]=await Promise.all([getProducts(),getAnalyticsId()]);return <><StructuredData products={products}/><Storefront products={products} analyticsId={analyticsId}/></>;}
+export default async function Home(){const [products,analyticsId]=await Promise.all([getProducts(),getAnalyticsId()]);const info=process.env.PAGES_EXPORT==="1"?PREVIEW_STORE:publicStore(await (await import("@/lib/server/settings")).getSettings());return <><StructuredData products={products}/><Storefront products={products} analyticsId={analyticsId} info={info}/></>;}

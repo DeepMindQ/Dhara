@@ -1,5 +1,6 @@
 "use client";
 
+import {PREVIEW_STORE,whatsappLink,type PublicStore} from "@/lib/public-store";
 import * as React from "react";
 import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +23,7 @@ const fadeUp = {
 /* hexagon clip (pointy top/bottom — the poster emblem shape) */
 const HEX = "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)";
 
-export function Hero() {
+export function Hero({info=PREVIEW_STORE}:{info?:PublicStore}) {
   return (
     <section id="top" className="relative overflow-hidden bg-background">
       {/* morning light: soft green & amber halos on linen */}
@@ -161,11 +162,11 @@ export function Hero() {
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <Truck className="h-4 w-4 text-leaf-dark" aria-hidden="true" />
-                COD · free delivery over ₹999
+                {info.deliveryNote}
               </li>
-              <li>
+              {info.whatsapp&&<li>
                 <a
-                  href="https://wa.me/919000000000?text=Hi%20Dhara%20Naturals!%20I%27d%20like%20to%20order%20your%20wood-pressed%20oils."
+                  href={whatsappLink(info.whatsapp)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 underline decoration-leaf/40 underline-offset-4 transition-colors hover:text-leaf-dark"
@@ -173,7 +174,7 @@ export function Hero() {
                   <MessageCircle className="h-4 w-4 text-leaf-dark" aria-hidden="true" />
                   Order on WhatsApp
                 </a>
-              </li>
+              </li>}
             </motion.ul>
 
             <motion.dl
