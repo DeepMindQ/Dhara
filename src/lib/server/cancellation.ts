@@ -8,6 +8,7 @@ export async function cancelUnpaidOrder(orderId:string,reason:string,allowed:str
     if (!locked.length) return false;
     const order=await tx.order.findUnique({where:{id:orderId},include:{items:true,payments:true}});
     if (!order || !allowed.includes(order.status) || order.payments.some(p=>["success","refunded","partially_refunded"].includes(p.status))) return false;
+    if(order.couponCode)await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "code" = ${order.couponCode} FOR UPDATE`;
     await tx.order.update({where:{id:order.id},data:{status:"cancelled",cancelledAt:new Date(),cancelReason:reason}});
     await tx.orderEvent.create({data:{orderId:order.id,kind:"status",status:"cancelled",actorName:"System",detail:reason}});
     await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${order.orderNo},true)`;

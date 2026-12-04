@@ -35,6 +35,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const money=order.financialSnapshot?JSON.parse(order.financialSnapshot):null;
     const bundleEvidence=Array.isArray(money?.bundles)?money.bundles:money?.bundle?[money.bundle]:[];
     const bundleSummary=bundleEvidence.map((b:{plan:{name:string};quantity:number;netPaise:number})=>`<div>${esc(b.plan.name)} × ${b.quantity} — ${rupees(b.netPaise/100)}</div>`).join("");
+    const promotionSummary=(Array.isArray(money?.promotions)?money.promotions:[]).map((p:{name:string;discountPaise:number})=>`<div>${esc(p.name)} — ${rupees(p.discountPaise/100)}</div>`).join("");
     const title = refund ? "REFUND RECEIPT" : "ORDER INVOICE";
     const docNo = refund ? refund.refundNo : order.invoiceNo ?? order.orderNo;
 
@@ -104,6 +105,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 </div>
 
 ${!refund&&bundleSummary?`<div class="box"><strong>Bundle purchase summary</strong>${bundleSummary}<div class="muted">Component goods are itemised below; bundle discount is included in totals.</div></div>`:""}
+${!refund&&promotionSummary?`<div class="box"><strong>Applied promotions</strong>${promotionSummary}</div>`:""}
 <table>
   <thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
   <tbody>${refund ? "" : rows}</tbody>

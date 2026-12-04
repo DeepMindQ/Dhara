@@ -26,6 +26,7 @@ import { z } from "zod";
 import { createHash,randomUUID } from "node:crypto";
 import {mixedBundleMoney,quantityShare,type ItemValue} from "@/lib/server/bundle-accounting";
 import { isServiceablePin } from "@/lib/server/serviceability";
+import {promotionPrice,allocatedMoney,PROMOTION_PREFIX} from "@/lib/server/promotions";
 import { orderMoney } from "@/lib/server/order-money";
 import {bundleEnabled,bundleQuote,type BundlePlan} from "@/lib/bundle-commerce";
 import {paise,validMoney,sumPaise} from "@/lib/money";
@@ -48,6 +49,7 @@ const orderSchema = z.object({
   paymentMethod: z.enum(["cod", "upi", "razorpay"]),
   couponCode: z.string().trim().uppercase().optional().or(z.literal("")),
   expectedCouponDiscount:z.number().optional(),
+  expectedPromotionQuote:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   items: z.array(itemSchema).min(1).max(30),
 });
 
@@ -154,7 +156,12 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
     let couponCode: string | null = null;
     let couponId: string | undefined;
     const couponContext={lines,customerId:!offline&&user?.role==="CUSTOMER"?user.id:null};
-    if (input.couponCode) {
+    const quoted=!offline&&!bundles.length?await promotionPrice(lines,input.couponCode??"",couponContext.customerId):null;
+    if(quoted){
+      if((quoted.applied.length||input.expectedPromotionQuote)&&input.expectedPromotionQuote!==quoted.fingerprint)return json({error:"Offers or catalogue prices changed; review your basket"},409);
+      if(input.expectedCouponDiscount!==undefined&&(!validMoney(input.expectedCouponDiscount)||paise(input.expectedCouponDiscount)!==quoted.couponPaise))return json({error:"Coupon value changed; apply again"},409);
+      discount=quoted.totalDiscountPaise/100;couponId=quoted.couponId;couponCode=couponId?input.couponCode??null:null;
+    }else if (input.couponCode) {
       const c = await validateCoupon(input.couponCode, subtotal,db,couponContext);
       if (c.ok) {
         couponCode = input.couponCode;
@@ -166,7 +173,8 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       }
     }
 
-    const money = mixed?mixedBundleMoney(resolvedGroups,shipping).money:orderMoney(lines,discount,shipping);
+    const hasPromotion=Boolean(quoted?.applied.length);
+    const money = mixed?mixedBundleMoney(resolvedGroups,shipping).money:hasPromotion?allocatedMoney(lines,quoted!.net,shipping):orderMoney(lines,discount,shipping);
     const taxTotal = money.merchandiseTaxPaise/100;
     const total = money.totalPaise/100;
     if(total<=0 || money.totalPaise>2147483647) return json({error:"Order amount outside supported range"},400);
@@ -196,6 +204,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
             }
           }
           if(user?.id)await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"customer-commerce:"+user.id}))`;
+          if(quoted)await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock_shared(hashtext(${PROMOTION_PREFIX}))`;
           if(bundleRows.length){
             await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"bundle-plan:"}))`;
             for(const row of bundleRows){const fresh=await tx.setting.findUnique({where:{key:row.key}});if(!fresh||fresh.value!==row.value||!bundleEnabled())throw json({error:"Bundle changed; review your basket"},409);}
@@ -204,6 +213,11 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
             await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${pid} FOR SHARE`;
             const fresh=await tx.product.findUnique({where:{id:pid}});
             if(!fresh||!fresh.isActive||lines.filter(l=>l.productId===pid).some(l=>fresh.taxRate!==l.taxRate||fresh.category!==l.category||!packsOf(fresh).some(pk=>pk.id===l.packId&&paise(pk.price)===paise(l.unitPrice))))throw json({error:"Catalogue changed; review your basket"},409);
+          }
+          if(couponId)await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${couponId} FOR UPDATE`;
+          if(quoted){
+            let fresh;try{fresh=await promotionPrice(lines,input.couponCode??"",couponContext.customerId,tx);}catch(e){if(e instanceof Response)throw json({error:"Offers or coupon changed; review basket"},409);throw e;}
+            if(fresh.fingerprint!==quoted.fingerprint)throw json({error:"Offers changed; review basket"},409);
           }
           await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${checkoutKey??"checkout"},true)`;
           const allocations = await planAndReserveBatches(
@@ -215,9 +229,9 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
           const invoiceNo = status === "placed" ? await nextInvoiceNo(tx) : null;
 
           if (couponId) {
-            await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${couponId} FOR UPDATE`;
+            if(!quoted){
             const fresh = await validateCoupon(couponCode!, subtotal, tx,couponContext);
-            if (!fresh.ok || fresh.discount !== discount || fresh.couponId !== couponId) throw json({error:fresh.error??"Coupon changed; review your basket"},409);
+            if (!fresh.ok || fresh.discount !== discount || fresh.couponId !== couponId) throw json({error:fresh.error??"Coupon changed; review your basket"},409);}
             const used = await tx.coupon.updateMany({
               where: {
                 id: couponId,
@@ -234,7 +248,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
           const itemRows = allocations.flatMap((alloc) => {
             const line = lines.find((l) => l.productId === alloc.productId && l.packId === alloc.packId)!;
             let offset=0;const lineIndex=lines.indexOf(line);
-            return alloc.slices.map((slice) => {const id=randomUUID();if(mixed){itemValues.push({id,qty:slice.qty,netPaise:quantityShare(money.items[lineIndex].netPaise,line.qty,offset,slice.qty)});offset+=slice.qty;}return ({id,
+            return alloc.slices.map((slice) => {const id=randomUUID();if(mixed||hasPromotion){itemValues.push({id,qty:slice.qty,netPaise:quantityShare(money.items[lineIndex].netPaise,line.qty,offset,slice.qty)});offset+=slice.qty;}return ({id,
               productId: line.productId,
               name: line.name,
               packLabel: line.packLabel,
@@ -271,7 +285,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
               shipping,
               discount,
               taxTotal,
-              financialSnapshot: JSON.stringify({...money,...(bundles.length?{bundles,itemValues,...(bundles.length===1?{bundle:bundles[0]}:{})}:{})}),
+              financialSnapshot: JSON.stringify({...money,...(bundles.length?{bundles,itemValues,...(bundles.length===1?{bundle:bundles[0]}:{})}:{}),...(hasPromotion?{promotions:quoted!.applied,couponPaise:quoted!.couponPaise,itemValues}:{})}),
               total,
               status,
               expectedDelivery: eta,

@@ -68,6 +68,7 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
+type PromotionQuote={fingerprint:string;subtotal:number;shipping:number;total:number;promotionDiscount:number;couponDiscount:number;allowCoupon:boolean;offers:{name:string;discount:number}[];lines:{unitPrice:number;qty:number}[]};
 type PlacedOrder = {
   orderNo: string;
   total: number;
@@ -143,14 +144,24 @@ export function CheckoutDialog({
   const [simBusy, setSimBusy] = React.useState(false);
 
   const {config,error:configError}=useCheckoutConfig(open);
-  const subtotal = cartSubtotal(items);
-  const shipping = config?configuredShipping(subtotal,config):0;
-  const discount = coupon
+  const [quote,setQuote]=React.useState<{scope:string;code:string;data:PromotionQuote}|null>(null);
+  const [quoteError,setQuoteError]=React.useState("");const [refreshQuote,setRefreshQuote]=React.useState(0);
+  const requiresQuote=BACKEND_ON&&!hasBundle&&items.length>0;
+  const activeQuote=requiresQuote&&quote?.scope===basketScope&&quote.code===(coupon?.code??"")?quote.data:null;
+  React.useEffect(()=>{if(!open||!requiresQuote||placed||sim)return;const controller=new AbortController();const code=coupon?.code??"";setQuoteError("");
+    fetch("/api/store/promotion-quote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code,items:items.map(i=>({productId:i.productId,packId:i.packId,qty:i.qty}))}),signal:controller.signal}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error??"Price quotation unavailable");if(!controller.signal.aborted)setQuote({scope:basketScope,code,data});}).catch(e=>{if(!controller.signal.aborted){setQuote(null);setQuoteError((e as Error).message);}});return()=>controller.abort();
+  },[open,requiresQuote,basketScope,coupon?.code,items,placed,sim,refreshQuote]);
+  const subtotal = activeQuote?.subtotal??cartSubtotal(items);
+  const shipping = activeQuote?.shipping??(config?configuredShipping(subtotal,config):0);
+  const localCouponDiscount = coupon
     ? coupon.kind === "flat"
       ? Math.min(coupon.value, subtotal)
       : Math.round(Math.round(subtotal*100)*coupon.value/100)/100
     : 0;
-  const total = (Math.round(subtotal*100)+Math.round(shipping*100)-Math.round(discount*100))/100;
+  const couponDiscount=activeQuote?.couponDiscount??localCouponDiscount;
+  const promotionDiscount=activeQuote?.promotionDiscount??0;
+  const discount=couponDiscount+promotionDiscount;
+  const total = activeQuote?.total??(Math.round(subtotal*100)+Math.round(shipping*100)-Math.round(discount*100))/100;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -212,13 +223,13 @@ export function CheckoutDialog({
     if (BACKEND_ON) {
       // server mode: validate against the live coupon table
       try {
-        const res = await fetch("/api/coupons",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code,items:items.map(i=>({productId:i.productId,packId:i.packId,qty:i.qty}))})});
+        const res = await fetch("/api/store/promotion-quote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code,items:items.map(i=>({productId:i.productId,packId:i.packId,qty:i.qty}))})});
         const data = await res.json();
         if(seq!==quoteSequence.current)return;
-        if (res.ok&&data.valid) {
-          setQuotedScope(scope);
-          setCoupon({ code, kind: "flat", value: data.discount, minSubtotal: 0, label: code });
-          setCouponMsg(`${code} applied — you save ${formatINR(data.discount)}.`);
+        if (res.ok&&data.fingerprint) {
+          setQuote({scope,code,data});setQuoteError("");setQuotedScope(scope);
+          setCoupon({ code, kind: "flat", value: data.couponDiscount, minSubtotal: 0, label: code });
+          setCouponMsg(`${code} applied — you save ${formatINR(data.couponDiscount)}.`);
           toast.success(`Coupon ${code} applied!`);
         } else {
           setCoupon(null);
@@ -331,6 +342,7 @@ export function CheckoutDialog({
   const onSubmit = async (values: FormValues) => {
     if (BACKEND_ON && !user) { toast.error("Please sign in and verify your email before checkout"); return; }
     if(checkingCoupon){toast.info("Finish checking the coupon first");return;}
+    if(requiresQuote&&!activeQuote){toast.info("Review the current price quotation first");return;}
     if(quotedCoupon&&!coupon&&!hasBundle){setCoupon(null);setCouponMsg("Basket changed — apply the coupon again.");toast.info("Basket changed. Review your discount before placing the order.");return;}
     if (items.length === 0) {
       toast.error("Your basket is empty");
@@ -368,7 +380,8 @@ export function CheckoutDialog({
             notes: values.notes || "",
             paymentMethod: values.paymentMethod,
             couponCode: coupon?.code ?? "",
-            ...(coupon?{expectedCouponDiscount:discount}:{}),
+            ...(coupon?{expectedCouponDiscount:couponDiscount}:{}),
+            ...(activeQuote?{expectedPromotionQuote:activeQuote.fingerprint}:{}),
             items: items.map((i) => ({
               productId: i.productId,
               packId: i.packId,
@@ -382,6 +395,7 @@ export function CheckoutDialog({
         if (!res.ok) {
           setSubmitting(false);
           if(coupon){setCoupon(null);setCouponMsg("Review and apply your coupon again before retrying.");}
+          setQuote(null);setRefreshQuote(v=>v+1);
           toast.error(data.error ?? "Could not place the order — please try again");
           return;
         }
@@ -669,14 +683,14 @@ export function CheckoutDialog({
 
             {!sim && items.length > 0 && (
               <ul className="max-h-32 space-y-1.5 overflow-y-auto rounded-xl border border-border/70 bg-secondary/30 p-3 text-xs">
-                {items.map((i) => (
+                {items.map((i,index) => (
                   <li key={i.key} className="flex justify-between gap-2 text-muted-foreground">
                     <span className="truncate">
                       <span className="font-semibold text-forest">{i.name}</span>{" "}
                       · {i.packLabel} × {i.qty}
                     </span>
                     <span className="shrink-0 tabular-nums">
-                      {formatINR(i.unitPrice * i.qty)}
+                      {formatINR((activeQuote?.lines[index]?.unitPrice??i.unitPrice) * i.qty)}
                     </span>
                   </li>
                 ))}
@@ -687,11 +701,12 @@ export function CheckoutDialog({
                     {shipping === 0 ? "Free" : formatINR(shipping)}
                   </span>
                 </li>
-                {discount > 0 && (
+                {activeQuote?.offers.map((offer,index)=><li key={index} className="flex justify-between gap-2 font-semibold text-leaf-dark"><span>{offer.name}</span><span className="tabular-nums">−{formatINR(offer.discount)}</span></li>)}
+                {couponDiscount > 0 && (
                   <li className="flex justify-between font-semibold text-coral">
                     <span>Coupon {coupon?.code}</span>
                     <span className="tabular-nums">
-                      −{formatINR(discount)}
+                      −{formatINR(couponDiscount)}
                     </span>
                   </li>
                 )}
@@ -700,11 +715,13 @@ export function CheckoutDialog({
                   <span className="tabular-nums">{formatINR(total)}</span>
                 </li>
                 <li className="text-[0.6rem] text-muted-foreground">
-                  All prices include GST. Delivery ₹59 below ₹999 — free above.
+                  Prices include GST. {config?`Delivery ${formatINR(config.shippingFee)} below ${formatINR(config.freeShippingThreshold)} — free above.`:"Delivery calculated at checkout."}
                 </li>
               </ul>
             )}
 
+            {!sim&&requiresQuote&&(!activeQuote||quoteError)&&<div role="status" className="rounded border p-2 text-xs">{quoteError||"Checking current prices and offers…"}{quoteError&&<Button type="button" size="sm" variant="outline" onClick={()=>{setQuote(null);setRefreshQuote(v=>v+1);}}>Refresh quotation</Button>}</div>}
+            {!sim&&activeQuote&&!activeQuote.allowCoupon&&<p className="text-xs text-muted-foreground">The active offer cannot be combined with a coupon.</p>}
             {!sim&&hasBundle&&<p className="rounded border bg-secondary/30 p-3 text-xs text-muted-foreground">Bundle pricing includes its own discount. Additional coupon codes do not apply.</p>}
             {!sim && items.length > 0 && !hasBundle && (
               <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
@@ -727,7 +744,7 @@ export function CheckoutDialog({
                     variant="outline"
                     size="sm"
                     onClick={applyCoupon}
-                    disabled={checkingCoupon||!couponInput.trim()}
+                    disabled={checkingCoupon||!couponInput.trim()||activeQuote?.allowCoupon===false}
                     className="h-9 rounded-full border-gold/50 font-bold text-gold-dark hover:bg-accent/40"
                   >
                     {checkingCoupon?"Checking…":"Apply"}
@@ -956,7 +973,7 @@ export function CheckoutDialog({
                 {!config&&<p role="status" className="text-sm">{configError?"Checkout configuration unavailable. Close and reopen checkout to retry.":"Loading delivery and payment options…"}</p>}
                 <Button
                   type="submit"
-                  disabled={submitting || checkingCoupon || items.length === 0 || !config || (form.watch("paymentMethod")==="cod"&&!config.codEnabled)||(form.watch("paymentMethod")==="razorpay"&&config.onlineMode==="off")}
+                  disabled={submitting || checkingCoupon || (requiresQuote&&!activeQuote) || items.length === 0 || !config || (form.watch("paymentMethod")==="cod"&&!config.codEnabled)||(form.watch("paymentMethod")==="razorpay"&&config.onlineMode==="off")}
                   className="btn-sheen h-11 w-full rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 text-[0.95rem] font-bold disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
