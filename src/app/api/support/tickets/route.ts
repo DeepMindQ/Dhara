@@ -8,7 +8,7 @@ import {randomUUID} from "node:crypto";
 const createSchema = z.object({
   subject: z.string().trim().min(5).max(120),
   category: z.enum(["order", "payment", "delivery", "return", "product", "other"]),
-  orderNo: z.string().trim().max(20).optional().or(z.literal("")),
+  orderNo: z.string().trim().max(80).optional().or(z.literal("")),
   message: z.string().trim().min(10).max(2000),
 });
 
