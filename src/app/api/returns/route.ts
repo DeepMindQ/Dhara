@@ -6,6 +6,7 @@ import { notify } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
 import { ownedPhotoRefs, readUploadBody, storePhoto } from "@/lib/server/attachments";
+import {itemReturnValue} from "@/lib/server/bundle-accounting";
 import { allocateReturn } from "@/lib/server/return-allocation";
 import { getSettings } from "@/lib/server/settings";
 import { env } from "@/lib/env";
@@ -90,7 +91,12 @@ export async function POST(req: Request) {
         previousGross+=sumPaise((JSON.parse(row.allocationSnapshot) as {gross:number}[]).map(x=>x.gross));
       }
       const previousRefund=sumPaise(prior.map(r=>r.refundable));
-      const refundable=input.type==="return"?proratedReturnPaise(gross,order.subtotal,order.discount,previousGross/100,previousRefund/100)/100:0;
+      let refundable=0;
+      if(input.type==="return"){
+        const snapshot=order.financialSnapshot?JSON.parse(order.financialSnapshot):null;
+        if(snapshot?.version===2){try{refundable=itemReturnValue(snapshot.itemValues,order.items,allocations)/100;}catch{throw json({error:"Return value evidence requires finance review"},409);}}
+        else refundable=proratedReturnPaise(gross,order.subtotal,order.discount,previousGross/100,previousRefund/100)/100;
+      }
       const request=await tx.returnRequest.create({data:{returnNo,orderId:order.id,userId:user.id,type:input.type,reason:REASON_LABEL[input.reason]??input.reason,comment:input.comment||null,photos:photos.length?JSON.stringify(photos):null,items:JSON.stringify(input.items),allocationSnapshot:JSON.stringify(allocations),status:"requested",refundable}});
       for(const item of allocations)await tx.orderItem.update({where:{id:item.id},data:{qtyReturned:{increment:item.qty}}});
       return {order,request};
