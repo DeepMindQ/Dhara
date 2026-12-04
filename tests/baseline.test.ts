@@ -6,6 +6,10 @@ import { canTransition, buyerCancelEligible, taxIncluded } from "../src/lib/serv
 import { can } from "../src/lib/server/roles";
 import { issueOtp, verifyOtp, otpDevMode } from "../src/lib/server/otp";
 import { db } from "../src/lib/db";
+if (!/^file:\.\/(test|ci)\.db$/.test(process.env.DATABASE_URL ?? "")) {
+  throw new Error("Baseline tests require an isolated test.db or ci.db database.");
+}
+const env: Record<string, string | undefined> = process.env;
 const keys = ["SESSION_SECRET", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "NODE_ENV", "RESEND_API_KEY", "OTP_FROM_EMAIL"] as const;
 let original: Record<string, string | undefined>;
 beforeEach(() => {
@@ -17,8 +21,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const key of keys) {
-    if (original[key] === undefined) delete process.env[key];
-    else process.env[key] = original[key];
+    if (original[key] === undefined) delete env[key];
+    else env[key] = original[key];
   }
 });
 describe("baseline authentication", () => {

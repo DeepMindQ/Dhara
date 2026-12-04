@@ -2,6 +2,10 @@
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
+if (!/^file:\.\/(test|ci)\.db$/.test(process.env.DATABASE_URL ?? "") ||
+    process.env.RAZORPAY_KEY_SECRET || process.env.RESEND_API_KEY) {
+  throw new Error("Smoke requires a disposable database and no provider credentials.");
+}
 const port = 3131;
 const base = "http://127.0.0.1:" + port;
 const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "-p", String(port)], {
