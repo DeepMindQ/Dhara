@@ -5,6 +5,7 @@ import {AnalyticsConsent} from "./analytics-consent";
 import {trackCommerce} from "@/lib/analytics-client";
 import {useCart} from "@/lib/cart";
 import {PREVIEW_STORE,type PublicStore} from "@/lib/public-store";
+import type {PublicCampaign} from "@/lib/store-content";
 import { Header } from "./header";
 import { Hero } from "./hero";
 import { TrustStrip } from "./trust-strip";
@@ -31,7 +32,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { useUI } from "@/lib/ui";
 const PREVIEW = process.env.NEXT_PUBLIC_BACKEND !== "1";
 
-export function Storefront({ products,analyticsId="",info=PREVIEW_STORE }: { products: Product[];analyticsId?:string;info?:PublicStore }) {
+export function Storefront({ products,analyticsId="",info=PREVIEW_STORE,content }: { products: Product[];analyticsId?:string;info?:PublicStore;content?:{announcement:string;heroTitle:string;heroDescription:string;campaign:PublicCampaign|null} }) {
   const [checkoutOpen, setCheckoutOpen] = React.useState(false);
   const hydrate = useProductStore((s) => s.hydrate);
   const authOpen = useUI(s => s.authOpen);
@@ -45,9 +46,10 @@ export function Storefront({ products,analyticsId="",info=PREVIEW_STORE }: { pro
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Header />
+      <Header announcement={content?.announcement}/>
       <main className="flex-1">
-        <Hero info={info}/>
+        <Hero info={info} title={content?.heroTitle} description={content?.heroDescription}/>
+        {content?.campaign&&<section aria-label="Current promotion" className="mx-auto my-4 max-w-7xl rounded-xl border border-leaf/30 bg-accent p-5"><h2 className="text-xl font-semibold">{content.campaign.title}</h2><p className="mt-2">{content.campaign.description}</p><p className="mt-2 text-sm">Use coupon <strong className="font-mono">{content.campaign.code}</strong> at checkout. Eligibility and limits apply.</p><a href="#shop" className="mt-2 inline-block underline">Shop now</a></section>}
         {PREVIEW&&<Bundles />}
         <TrustStrip deliveryNote={info.deliveryNote}/>
         {!products.length&&<p className="mx-auto max-w-4xl px-6 py-8 text-center">Our catalogue is currently unavailable. Please check again later.</p>}

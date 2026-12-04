@@ -14,6 +14,7 @@ import { ConsoleWorkspace } from "@/components/admin/console-workspace";
 import { Leaf, Store, Lock, Loader2 } from "lucide-react";
 import { Overview } from "@/components/admin/overview";
 import { OrdersTab } from "@/components/admin/orders";
+import {WebsiteContent} from "@/components/admin/website-content";
 import {BundlePlans} from "@/components/admin/bundle-plans";
 import {BulkPrices} from "@/components/admin/bulk-prices";
 import { ProductsTab } from "@/components/admin/products";
@@ -163,6 +164,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"tax-docs",label:"GST documents",module:"payments",group:"Finance",node:<TaxDocumentsTab/>}]:[]),
     {id:"users",label:"Employees & access",module:"users",group:"Administration",node:<StaffTab meId={me.id}/>},
     {id:"audit",label:"Audit history",module:"audit",group:"Administration",node:<AuditTab/>},
+    ...(me.role==="SUPER_ADMIN"?[{id:"website-content",label:"Website content & banners",module:"settings",group:"Growth",node:<WebsiteContent/>}]:[]),
     {id:"settings",label:"Store settings",module:"settings",group:"Administration",node:<SettingsTab/>},
     ...(me.role==="SUPER_ADMIN"?[{id:"email-outbox",label:"Email delivery",module:"settings",group:"Administration",node:<EmailOutboxTab/>}]:[]),
   ].filter(e=>modules.includes(e.module));

@@ -121,12 +121,9 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
     let discount = 0;
     let couponCode: string | null = null;
     let couponId: string | undefined;
-    let couponMaxUses: number | null = null;
     if (input.couponCode) {
       const c = await validateCoupon(input.couponCode, subtotal);
       if (c.ok) {
-        const row = await db.coupon.findUnique({ where: { id: c.couponId! } });
-        couponMaxUses = row?.maxUses ?? null;
         couponCode = input.couponCode;
         discount = c.discount;
         couponId = c.couponId;
@@ -181,7 +178,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
               where: {
                 id: couponId,
                 active: true,
-                ...(couponMaxUses ? { usedCount: { lt: couponMaxUses } } : {}),
+
               },
               data: { usedCount: { increment: 1 } },
             });
