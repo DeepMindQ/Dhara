@@ -67,7 +67,7 @@ export const useCart = create<CartState>()(
 );
 
 export const cartSubtotal = (items: CartItem[]) =>
-  items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
+  items.reduce((sum, i) => sum + Math.round(i.unitPrice*100)*i.qty, 0)/100;
 
 export const cartCount = (items: CartItem[]) =>
   items.reduce((sum, i) => sum + i.qty, 0);

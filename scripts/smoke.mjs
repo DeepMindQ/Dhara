@@ -65,7 +65,7 @@ try {
   previousSettings = await db.setting.findUnique({where:{key:"store"}});
   const config={...(previousSettings ? JSON.parse(previousSettings.value) : {}),deliveryPinPrefixes:"500",codEnabled:true};
   await db.setting.upsert({where:{key:"store"},create:{key:"store",value:JSON.stringify(config)},update:{value:JSON.stringify(config)}});
-  const product=await db.product.create({data:{name:"CI stock only",slug:randomUUID(),category:"oils",image:"",packs:JSON.stringify([{id:"p1",label:"1L",price:100}])}});
+  const product=await db.product.create({data:{name:"CI stock only",slug:randomUUID(),category:"oils",image:"",packs:JSON.stringify([{id:"p1",label:"1L",price:100.17}])}});
   productIds.push(product.id);
   const batch=await db.productBatch.create({data:{productId:product.id,packId:"p1",packLabel:"1L",sku:randomUUID(),batchCode:randomUUID(),qty:10,bestBefore:new Date(Date.now()+90*86400000)}});
   const payload={customerName:"CI test",phone:"9999999999",address:"Test address only",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items:[{productId:product.slug,packId:"p1",qty:1}]};
@@ -77,6 +77,8 @@ try {
   assert.equal(orders.filter(x=>x.status===200).length,4);
   const rows=await Promise.all(orders.map(x=>x.json()));
   assert.equal(new Set(rows.map(x=>x.orderId)).size,1);
+  assert.equal(rows[0].subtotal,100.17);
+  assert.equal(JSON.parse((await db.order.findUniqueOrThrow({where:{id:rows[0].orderId}})).financialSnapshot).subtotalPaise,10017);
   assert.equal((await db.productBatch.findUnique({where:{id:batch.id}})).qty,9);
   assert.equal((await place({...payload,city:"Other city"})).status,409);
   const cancellations=await Promise.all(Array.from({length:5},()=>request("/api/orders/"+rows[0].orderId,a,"PATCH",{action:"cancel",reason:"CI concurrency check"})));
@@ -154,6 +156,15 @@ try {
   assert.equal((await request("/api/admin/payments?id="+pId,finance,"PATCH",adj)).status,409);
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   assert.equal((await request("/api/admin/payments?id="+pId,finance,"PATCH",{action:"reconcile",charges:"0",chargesGst:"0",netSettlement:"100.00",settlementDate:today,settlementRef:"CI-BANK"})).status,200);
+  const currentSettings=await db.setting.findUniqueOrThrow({where:{key:"store"}});
+  await db.setting.update({where:{key:"store"},data:{value:JSON.stringify({...JSON.parse(currentSettings.value),gstin:"36AAAAA0000A1Z0"})}});
+  const taxDoc={kind:"invoice",orderNo:replaceOrder.orderNo,number:"CI/"+randomUUID().slice(0,8),issuedOn:today,supplierName:"CI fixture seller",supplierAddress:"CI fixture address",supplierGstin:"36AAAAA0000A1Z0",recipientName:"CI customer",recipientAddress:"CI address only",placeOfSupply:"36",reverseCharge:false,reviewReference:"CI fixture review",externalIssueConfirmed:true,externalComplianceConfirmed:true,lines:[{description:"CI product",hsn:"1234",quantity:1,unit:"NOS",taxablePaise:10017,rate:0,cgstPaise:0,sgstPaise:0,igstPaise:0}]};
+  assert.equal((await request("/api/admin/tax-documents",ops,"POST",taxDoc)).status,403);
+  assert.equal((await request("/api/admin/tax-documents",finance,"POST",{...taxDoc,externalIssueConfirmed:false})).status,400);
+  assert.equal((await request("/api/admin/tax-documents",finance,"POST",taxDoc)).status,201);
+  assert.equal((await request("/api/admin/tax-documents",finance,"POST",taxDoc)).status,409);
+  assert.equal((await request("/api/orders/"+replaceOrder.id+"/tax-document",a)).status,200);
+  assert.equal((await request("/api/orders/"+replaceOrder.id+"/tax-document",b)).status,404);
   console.log("M5/M6 additional smoke passed: fractional settlement, replacement allocation, support isolation and expired email retry protection");
   assert.equal((await request("/api/auth/logout",a,"POST")).status,200);
   assert.equal((await request("/api/auth/me",a)).status,401);
@@ -163,6 +174,7 @@ try {
   if(previousSettings) await db.setting.update({where:{key:"store"},data:{value:previousSettings.value}});
   else if(previousSettings===null) await db.setting.deleteMany({where:{key:"store"}});
   await db.emailOutbox.deleteMany({where:{recipient:{in:(await db.user.findMany({where:{id:{in:ids}},select:{email:true}})).map(u=>u.email)}}});
+  await db.taxDocument.deleteMany({where:{orderId:{in:(await db.order.findMany({where:{userId:{in:ids}},select:{id:true}})).map(o=>o.id)}}});
   await db.order.deleteMany({where:{userId:{in:ids}}});
   await db.product.deleteMany({where:{id:{in:productIds}}});
   await db.supportTicket.deleteMany({where:{userId:{in:ids}}});

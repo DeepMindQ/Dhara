@@ -144,9 +144,9 @@ export function CheckoutDialog({
   const discount = coupon
     ? coupon.kind === "flat"
       ? Math.min(coupon.value, subtotal)
-      : Math.round((subtotal * coupon.value) / 100)
+      : Math.round(Math.round(subtotal*100)*coupon.value/100)/100
     : 0;
-  const total = subtotal + shipping - discount;
+  const total = (Math.round(subtotal*100)+Math.round(shipping*100)-Math.round(discount*100))/100;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),

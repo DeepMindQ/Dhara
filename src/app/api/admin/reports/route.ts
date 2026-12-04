@@ -7,6 +7,8 @@ import { requireRole } from "@/lib/server/roles";
 import { packsOf } from "@/lib/server/orders";
 import { packAvailability } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
+import {validateTaxDocument,type TaxDocumentInput} from "@/lib/server/tax-document";
+import {paise} from "@/lib/money";
 
 type Row = Record<string, string | number | undefined>;
 
@@ -49,20 +51,19 @@ export async function GET(req: Request) {
         const k = bucketKey(o.createdAt, granularity);
         const b = bucket.get(k) ?? { orders: 0, gross: 0, refunds: 0, net: 0 };
         b.orders += 1;
-        b.gross += o.total;
-        b.net += o.total;
+        b.gross += paise(o.total);
+        b.net += paise(o.total);
         bucket.set(k, b);
       }
-      for (const o of orders) {
-        for (const r of o.refunds) {
-          if (r.status === "completed") {
+      const completedRefunds=await db.refund.findMany({where:{status:"completed",...(Object.keys(range).length?{processedAt:range}:{})}});
+      for (const r of completedRefunds) {
+          {
             const k = bucketKey(r.processedAt ?? r.createdAt, granularity);
             const b = bucket.get(k) ?? { orders: 0, gross: 0, refunds: 0, net: 0 };
-            b.refunds += r.amount;
-            b.net -= r.amount;
+            b.refunds += paise(r.amount);
+            b.net -= paise(r.amount);
             bucket.set(k, b);
           }
-        }
       }
       columns = ["period", "orders", "gross_sales", "refunds", "net_sales"];
       rows = Array.from(bucket.entries())
@@ -70,15 +71,15 @@ export async function GET(req: Request) {
         .map(([period, v]) => ({
           period,
           orders: v.orders,
-          gross_sales: v.gross,
-          refunds: v.refunds,
-          net_sales: v.net,
+          gross_sales: v.gross/100,
+          refunds: v.refunds/100,
+          net_sales: v.net/100,
         }));
-      summary = `Net ₹${live.reduce((s, o) => s + o.total, 0)} across ${live.length} live orders`;
+      summary = `Net ₹${(Array.from(bucket.values()).reduce((n,x)=>n+x.net,0)/100).toFixed(2)} across ${live.length} live orders`;
     } else if (type === "products" || type === "categories") {
       const byKey = new Map<string, { units: number; revenue: number; orders: number }>();
       for (const o of orders) {
-        if (["cancelled", "payment_failed"].includes(o.status)) continue;
+        if (["cancelled", "payment_failed","payment_pending"].includes(o.status)) continue;
         for (const item of o.items) {
           const key = type === "products" ? item.name : "category";
           const name = type === "products" ? item.name : (item as { category?: string }).category ?? "—";
@@ -147,7 +148,7 @@ export async function GET(req: Request) {
       const users = await db.user.findMany({ where: { role: "CUSTOMER" } });
       const byUser = new Map<string, { orders: number; spent: number }>();
       for (const o of orders) {
-        if (!o.userId || ["cancelled", "payment_failed"].includes(o.status)) continue;
+        if (!o.userId || ["cancelled", "payment_failed","payment_pending"].includes(o.status)) continue;
         const b = byUser.get(o.userId) ?? { orders: 0, spent: 0 };
         b.orders += 1;
         b.spent += o.total;
@@ -243,28 +244,14 @@ export async function GET(req: Request) {
       ].sort((a, b) => b.date.localeCompare(a.date));
       summary = `${returns.length} returns · ${refunds.length} refunds`;
     } else if (type === "gst") {
-      const settings = await getSettings();
-      const byRate = new Map<number, { taxable: number; tax: number }>();
-      for (const o of orders) {
-        if (["cancelled", "payment_failed"].includes(o.status)) continue;
-        for (const item of o.items) {
-          const b = byRate.get(item.taxRate) ?? { taxable: 0, tax: 0 };
-          b.taxable += item.lineTotal;
-          b.tax += Math.round((item.lineTotal * item.taxRate) / (100 + item.taxRate));
-          byRate.set(item.taxRate, b);
-        }
-      }
-      columns = ["rate_pct", "taxable_value", "cgst", "sgst", "total_tax"];
-      rows = Array.from(byRate.entries()).map(([rate, v]) => ({
-        rate_pct: rate,
-        taxable_value: v.taxable,
-        cgst: Math.round(v.tax / 2),
-        sgst: Math.round(v.tax / 2),
-        total_tax: v.tax,
-      }));
-      summary = settings.gstin
-        ? `GSTIN ${settings.gstin}`
-        : "No GSTIN configured — statutory filing needs the GSTIN in Settings";
+      const docs=await db.taxDocument.findMany({where:Object.keys(range).length?{issuedOn:range}:{},orderBy:{issuedOn:"asc"}});
+      columns=["document_type","document_no","issued_on","gstin","place_of_supply","taxable_value","cgst","sgst","igst","total_tax","gross"];
+      rows=docs.map(doc=>{
+        const input=JSON.parse(doc.snapshot) as TaxDocumentInput;
+        const t=validateTaxDocument(input),sign=doc.kind==="credit_note"?-1:1;
+        return {document_type:doc.kind,document_no:doc.number,issued_on:input.issuedOn,gstin:doc.supplierGstin,place_of_supply:input.placeOfSupply,taxable_value:sign*t.taxable/100,cgst:sign*t.cgst/100,sgst:sign*t.sgst/100,igst:sign*t.igst/100,total_tax:sign*(t.cgst+t.sgst+t.igst)/100,gross:sign*t.total/100};
+      });
+      summary=docs.length?docs.length+" externally reviewed GST records; verify against statutory filings":"No reviewed GST documents registered; no estimated statutory tax totals reported";
     } else if (type === "coupons") {
       const coupons = await db.coupon.findMany();
       const usage = new Map<string, { orders: number; discount: number }>();

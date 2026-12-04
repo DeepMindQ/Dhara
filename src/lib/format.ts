@@ -2,7 +2,8 @@ export const formatINR = (n: number) =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
   }).format(n);
 
 export const FREE_SHIPPING_THRESHOLD = 999;

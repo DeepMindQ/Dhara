@@ -127,7 +127,7 @@ export function PaymentsTab() {
     p.gateway === "razorpay" &&
     Boolean(p.gatewayPaymentId) &&
     !p.gatewayPaymentId!.startsWith("sim_") &&
-    p.status === "success";
+    ["success","partially_refunded","refunded"].includes(p.status);
 
   return (
     <div className="space-y-3">
@@ -135,7 +135,7 @@ export function PaymentsTab() {
         q={q}
         setQ={setQ}
         placeholder="Search payment id, order no, customer…"
-        statuses={["created", "pending", "success", "failed", "refunded"]}
+        statuses={["created", "pending", "success", "failed", "partially_refunded","refunded"]}
         status={status}
         setStatus={setStatus}
       />
@@ -175,7 +175,7 @@ export function PaymentsTab() {
                         setRef(p.reconciled?p.settlementRef??"":"");
                         setDate("");
                       }}
-                      className={`border-b border-border/40 last:border-0 hover:bg-secondary/30 ${p.status === "success" ? "cursor-pointer" : ""}`}
+                      className={`border-b border-border/40 last:border-0 hover:bg-secondary/30 ${["success","partially_refunded","refunded"].includes(p.status) ? "cursor-pointer" : ""}`}
                     >
                       <td className="px-4 py-2.5">
                         <p className="font-mono text-xs text-forest/80">
@@ -207,7 +207,7 @@ export function PaymentsTab() {
                         )}
                       </td>
                       <td className="px-4 py-2.5">
-                        {p.status === "success" ? (
+                        {["success","partially_refunded","refunded"].includes(p.status) ? (
                           p.reconciled ? (
                             <span className="rounded-full bg-leaf/15 px-2.5 py-0.5 text-xs font-bold text-leaf-dark">yes</span>
                           ) : (
