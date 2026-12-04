@@ -34,6 +34,7 @@ export async function POST(req: Request) {
       const result = await markPaymentCaptured({
         gatewayPaymentId: simPaymentId,
         gatewayOrderId: parsed.data.gatewayOrderId,
+        evidence:{id:simPaymentId,order_id:parsed.data.gatewayOrderId,amount:payment.amount*100,currency:"INR",status:"captured"},
         method: "razorpay",
         rawPayload: { simulated: true, outcome: "success", at: new Date().toISOString() },
       });

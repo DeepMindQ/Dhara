@@ -8,6 +8,7 @@ import { cancelUnpaidOrder } from "./cancellation";
 import { notify } from "./notify";
 import { sendTemplateEmail } from "./email";
 import { env } from "@/lib/env";
+import { captureMatches, rupeesToPaise } from "./razorpay";
 
 export type CaptureResult =
   | { ok: true; already: boolean; late?: boolean; orderId: string; orderNo: string; total: number }
@@ -20,11 +21,12 @@ export type CaptureResult =
  */
 export async function markPaymentCaptured(opts: {
   gatewayPaymentId: string;
-  gatewayOrderId?: string;
+  gatewayOrderId: string;
+  evidence: unknown;
   method?: string;
   rawPayload?: unknown;
 }): Promise<CaptureResult> {
-  const { gatewayPaymentId, method, rawPayload } = opts;
+  const { gatewayPaymentId, rawPayload } = opts;
 
   const result = await db.$transaction(async (tx) => {
     let payment = await tx.payment.findUnique({ where: { gatewayPaymentId } });
@@ -36,6 +38,7 @@ export async function markPaymentCaptured(opts: {
     await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
     payment = await tx.payment.findUnique({where:{id:payment.id}});
     if (!payment || (opts.gatewayOrderId && payment.gatewayOrderId !== opts.gatewayOrderId)) return {ok:false as const,reason:"unknown_payment"};
+    if (payment.gateway !== "razorpay" || !captureMatches(opts.evidence,{paymentId:gatewayPaymentId,orderId:opts.gatewayOrderId,amountPaise:rupeesToPaise(payment.amount)})) return {ok:false as const,reason:"capture_evidence_mismatch"};
     if (["success","refunded","partially_refunded"].includes(payment.status) && payment.gatewayPaymentId !== gatewayPaymentId)
       return {ok:false as const,reason:"additional_capture_requires_reconciliation"};
 
@@ -54,12 +57,13 @@ export async function markPaymentCaptured(opts: {
 
     const order = await tx.order.findUnique({ where: { id: payment.orderId } });
     if (!order) return { ok: false as const, reason: "unknown_order" };
+    if (order.total !== payment.amount || order.paymentMethod !== "razorpay") return {ok:false as const,reason:"order_amount_mismatch"};
 
     await tx.payment.update({
       where: { id: payment.id },
       data: {
         status: "success",
-        method: method ?? payment.method,
+        method: payment.method,
         gatewayPaymentId,
         rawPayload: rawPayload ? JSON.stringify(rawPayload).slice(0, 8000) : payment.rawPayload,
         failureReason: order.status === "cancelled" ? "Late capture after cancellation — finance reconciliation required" : null,

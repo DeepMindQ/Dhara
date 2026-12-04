@@ -6,10 +6,9 @@ import { createHmac } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
-// Razorpay secrets must exist before the env snapshot is created at import.
-process.env.RAZORPAY_KEY_ID ??= "rzp_test_baseline";
-process.env.RAZORPAY_KEY_SECRET ??= "baseline-signing-key";
-process.env.RAZORPAY_WEBHOOK_SECRET ??= "baseline-webhook-key";
+// Pure fixture keys never enter the process environment.
+const checkoutKey="baseline-signing-key";
+const webhookKey="baseline-webhook-key";
 process.env.DATABASE_URL ??= "postgresql://dhara:dhara@127.0.0.1:5433/dhara";
 
 const LOCAL_DB = /^postgresql:\/\/[^@]+@(?:127\.0\.0\.1|localhost):543\d\/dhara[a-z0-9_]*(?:\?[^\/]*)?$/;
@@ -17,7 +16,7 @@ if (!LOCAL_DB.test(process.env.DATABASE_URL ?? "")) {
   throw new Error("Baseline tests require an isolated local PostgreSQL test database.");
 }
 
-const { verifyPaymentSignature, verifyWebhookSignature } = await import("../src/lib/server/razorpay");
+const { verifyHmac } = await import("../src/lib/server/razorpay");
 const { hashPassword, verifyPassword, signSession, verifySessionToken } = await import("../src/lib/server/auth");
 const { canTransition, buyerCancelEligible, taxIncluded } = await import("../src/lib/server/orders");
 const { can } = await import("../src/lib/server/roles");
@@ -50,18 +49,18 @@ describe("razorpay signature verification", () => {
   test("checkout callback HMAC accepts the genuine signature only", () => {
     const orderId = "order_test_123";
     const paymentId = "pay_test_123";
-    const sig = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!).update(`${orderId}|${paymentId}`).digest("hex");
-    expect(verifyPaymentSignature(orderId, paymentId, sig)).toBe(true);
-    expect(verifyPaymentSignature(orderId, paymentId, "deadbeef")).toBe(false);
-    expect(verifyPaymentSignature(orderId, "pay_other_1", sig)).toBe(false);
+    const sig = createHmac("sha256", checkoutKey).update(`${orderId}|${paymentId}`).digest("hex");
+    expect(verifyHmac(orderId+'|'+paymentId,sig,checkoutKey)).toBe(true);
+    expect(verifyHmac(orderId+"|"+paymentId,"deadbeef",checkoutKey)).toBe(false);
+    expect(verifyHmac(orderId+"|pay_other_1",sig,checkoutKey)).toBe(false);
   });
 
   test("webhook HMAC accepts the genuine raw-body signature only", () => {
     const raw = JSON.stringify({ event: "payment.captured", id: "evt_x" });
-    const sig = createHmac("sha256", process.env.RAZORPAY_WEBHOOK_SECRET!).update(raw).digest("hex");
-    expect(verifyWebhookSignature(raw, sig)).toBe(true);
-    expect(verifyWebhookSignature(raw + " ", sig)).toBe(false);
-    expect(verifyWebhookSignature(raw, "0".repeat(64))).toBe(false);
+    const sig = createHmac("sha256", webhookKey).update(raw).digest("hex");
+    expect(verifyHmac(raw,sig,webhookKey)).toBe(true);
+    expect(verifyHmac(raw+" ",sig,webhookKey)).toBe(false);
+    expect(verifyHmac(raw,"0".repeat(64),webhookKey)).toBe(false);
   });
 });
 

@@ -11,6 +11,9 @@ import {
   razorpayEnabled,
   createRzpOrder,
   verifyPaymentSignature,
+  fetchRzpPayment,
+  captureMatches,
+  rupeesToPaise,
 } from "@/lib/server/razorpay";
 import { markPaymentCaptured } from "@/lib/server/payments";
 import { env } from "@/lib/env";
@@ -45,42 +48,37 @@ export async function POST(req: Request) {
     if (payment.status === "success")
       return json({ error: "This order is already paid" }, 409);
 
-    // SIMULATION MODE (dev only, no Razorpay keys configured).
-    if (!razorpayEnabled()) {
-      if (!env.paymentSimulation)
-        return json({ error: "Online payments are not configured on this store" }, 503);
-      const simOrderId = `sim_${randomBytes(8).toString("hex")}`;
-      await db.payment.update({
-        where: { id: payment.id },
-        data: { gatewayOrderId: simOrderId, status: "pending" },
-      });
-      return json({
-        mode: "simulation",
-        gatewayOrderId: simOrderId,
-        amountPaise: order.total * 100,
-        currency: "INR",
-        orderNo: order.orderNo,
-        customer: { name: order.customerName, email: order.email, contact: order.phone },
-      });
+    if (!razorpayEnabled() && !env.paymentSimulation) return json({error:"Online payments are not configured"},503);
+    const claimed=await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+      const current=await tx.order.findUnique({where:{id:order.id}});
+      const p=await tx.payment.findUniqueOrThrow({where:{id:payment.id}});
+      if(!current || !["payment_pending","payment_failed"].includes(current.status)) return {kind:"closed" as const};
+      if(p.gatewayOrderId) return {kind:"existing" as const,id:p.gatewayOrderId};
+      if(p.gatewayCreateState!=="not_started") return {kind:"blocked" as const};
+      await tx.payment.update({where:{id:p.id},data:{gatewayCreateState:"creating"}});
+      return {kind:"create" as const};
+    });
+    if(claimed.kind==="closed") return json({error:"Order is no longer payable"},409);
+    if(claimed.kind==="blocked") return json({error:"Gateway creation is pending reconciliation; do not pay again"},409);
+    let gatewayId=claimed.kind==="existing"?claimed.id:"";
+    if(claimed.kind==="create"){
+      try{
+        const created=env.paymentSimulation?{id:"sim_"+randomBytes(8).toString("hex"),amount:rupeesToPaise(order.total),currency:"INR"}:await createRzpOrder(order.total,order.orderNo);
+        if(!created.id || created.amount!==rupeesToPaise(order.total) || created.currency!=="INR") throw Error("Gateway order mismatch");
+        gatewayId=created.id;
+        await db.payment.update({where:{id:payment.id},data:{gatewayOrderId:gatewayId,gatewayCreateState:"linked"}});
+      }catch{
+        await db.payment.updateMany({where:{id:payment.id,gatewayCreateState:"creating"},data:{gatewayCreateState:"unknown"}});
+        return json({error:"Gateway order outcome uncertain. Contact support before retrying."},502);
+      }
     }
+    const fresh=await db.order.findUnique({where:{id:order.id}});
+    if(!fresh || !["payment_pending","payment_failed"].includes(fresh.status)) return json({error:"Order is no longer payable"},409);
+    if(env.paymentSimulation!==gatewayId.startsWith("sim_")) return json({error:"Gateway mode changed; contact support"},409);
+    await audit(user,"payment.gateway.reference","payment",payment.id,{after:{gatewayOrderId:gatewayId}});
+    return json({mode:env.paymentSimulation?"simulation":"razorpay",...(env.paymentSimulation?{}:{keyId:env.RAZORPAY_KEY_ID}),gatewayOrderId:gatewayId,amountPaise:rupeesToPaise(order.total),currency:"INR",orderNo:order.orderNo,customer:{name:order.customerName,email:order.email,contact:order.phone}});
 
-    const rzp = await createRzpOrder(order.total, order.orderNo);
-    await db.payment.update({
-      where: { id: payment.id },
-      data: { gatewayOrderId: rzp.id, status: "pending" },
-    });
-    await audit(user, "payment.gateway.create", "payment", payment.id, {
-      after: { gatewayOrderId: rzp.id, amount: order.total },
-    });
-    return json({
-      mode: "razorpay",
-      keyId: env.RAZORPAY_KEY_ID,
-      gatewayOrderId: rzp.id,
-      amountPaise: rzp.amount,
-      currency: rzp.currency,
-      orderNo: order.orderNo,
-      customer: { name: order.customerName, email: order.email, contact: order.phone },
-    });
   });
 }
 
@@ -108,7 +106,10 @@ export async function PATCH(req: Request) {
     if (!order) return json({ error: "Order missing" }, 404);
     if (order.userId !== user.id) return json({ error: "Not your payment" }, 403);
 
+    const entity = await fetchRzpPayment(body.data.razorpay_payment_id);
+    if (!captureMatches(entity,{paymentId:body.data.razorpay_payment_id,orderId:body.data.razorpay_order_id,amountPaise:rupeesToPaise(order.total)})) return json({error:"Payment capture not confirmed; do not retry until status is checked"},409);
     const result = await markPaymentCaptured({
+      evidence:entity,
       gatewayPaymentId: body.data.razorpay_payment_id,
       gatewayOrderId: body.data.razorpay_order_id,
     });

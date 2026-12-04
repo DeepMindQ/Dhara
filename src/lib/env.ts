@@ -21,6 +21,8 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
   // Payments (Razorpay — use TEST keys first)
+  RAZORPAY_MODE: z.enum(["off","test","live"]).default("off"),
+  RAZORPAY_LIVE_APPROVED: z.string().optional(),
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
@@ -68,7 +70,7 @@ export const env = {
   ),
   emailEnabled: Boolean(e.RESEND_API_KEY),
   emailFrom: e.EMAIL_FROM ?? "Dhara Naturals <onboarding@resend.dev>",
-  razorpayEnabled: Boolean(e.RAZORPAY_KEY_ID && e.RAZORPAY_KEY_SECRET),
+  razorpayEnabled: Boolean(e.RAZORPAY_KEY_SECRET && e.RAZORPAY_WEBHOOK_SECRET && (e.RAZORPAY_MODE === "test" && e.RAZORPAY_KEY_ID?.startsWith("rzp_test_") || e.RAZORPAY_MODE === "live" && e.RAZORPAY_LIVE_APPROVED === "true" && e.RAZORPAY_KEY_ID?.startsWith("rzp_live_"))),
   razorpayWebhookConfigured: Boolean(e.RAZORPAY_WEBHOOK_SECRET),
   blobEnabled: Boolean(e.BLOB_READ_WRITE_TOKEN),
   /** On-screen OTP display: development builds only AND only while no real
@@ -77,7 +79,7 @@ export const env = {
   /** Simulated payment gateway for local E2E when Razorpay keys are absent.
       Never available in a production build. */
   paymentSimulation:
-    !isProduction && !(e.RAZORPAY_KEY_ID && e.RAZORPAY_KEY_SECRET) && e.ALLOW_PAYMENT_SIMULATION !== "false",
+    !isProduction && appEnv !== "production" && e.RAZORPAY_MODE === "off" && !e.RAZORPAY_KEY_ID && !e.RAZORPAY_KEY_SECRET && e.ALLOW_PAYMENT_SIMULATION !== "false",
   /** Demo/staging data seeding — explicit opt-in, never in the production app env. */
   demoSeed: e.ALLOW_DEMO_SEED === "true" && appEnv !== "production",
 } as const;

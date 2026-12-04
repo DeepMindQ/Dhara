@@ -1,147 +1,61 @@
-// Razorpay webhook receiver — POST /api/webhooks/razorpay
-// (configure this exact URL + secret in the Razorpay dashboard).
-// Guarantees:
-//   • signature verification over the RAW body (HMAC-SHA256, webhook secret)
-//   • idempotency: the event id is the WebhookEvent primary key, so a
-//     duplicate delivery can never double-apply a state change
-//   • atomic database transitions via lib/server/payments
-//   • handled events: payment.captured, payment.failed, order.paid,
-//     refund.processed; everything else is recorded for forensics
+// Verify raw HMAC before parsing. Claim events atomically and permit retry
+// after errors or expired claims. State transitions themselves are idempotent.
 import { db } from "@/lib/db";
-import { createHash } from "node:crypto";
-import { verifyWebhookSignature } from "@/lib/server/razorpay";
-import { markPaymentCaptured, markPaymentFailed } from "@/lib/server/payments";
+import { createHash,randomUUID } from "node:crypto";
+import { verifyWebhookSignature,rupeesToPaise } from "@/lib/server/razorpay";
+import { markPaymentCaptured,markPaymentFailed } from "@/lib/server/payments";
 import { env } from "@/lib/env";
-
-type RzpWebhook = {
-  id?: string;
-  event: string;
-  payload?: {
-    payment?: { entity?: { id?: string; order_id?: string; method?: string; error_description?: string } };
-    refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string; notes?: Record<string, string> } };
-  };
-};
-
-export async function POST(req: Request) {
-  const raw = await req.text();
-  const signature = req.headers.get("x-razorpay-signature") ?? "";
-
-  if (!env.razorpayWebhookConfigured)
-    return Response.json({ error: "Webhook secret not configured" }, { status: 503 });
-  if (!verifyWebhookSignature(raw, signature))
-    return Response.json({ error: "Invalid webhook signature" }, { status: 400 });
-
-  let event: RzpWebhook;
-  try {
-    event = JSON.parse(raw) as RzpWebhook;
-  } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  // Stable id: Razorpay's evt id, or a content hash as fallback.
-  const eventId = event.id ?? createHash("sha256").update(raw).digest("hex").slice(0, 40);
-
-  // Idempotency gate — inserting the event id first means a replayed
-  // webhook is rejected by the primary key before any state change.
-  try {
-    await db.webhookEvent.create({
-      data: { id: eventId, type: event.event ?? "unknown", payload: raw.slice(0, 8000) },
-    });
-  } catch {
-    // Duplicate delivery — already processed (or being processed).
-    await db.webhookEvent
-      .update({ where: { id: eventId }, data: { status: "duplicate" } })
-      .catch(() => undefined);
-    return Response.json({ ok: true, duplicate: true });
-  }
-
-  try {
-    const paymentEntity = event.payload?.payment?.entity;
-    const refundEntity = event.payload?.refund?.entity;
-
-    switch (event.event) {
-      case "payment.captured":
-      case "order.paid": {
-        if (paymentEntity?.id && paymentEntity.order_id) {
-          const result = await markPaymentCaptured({
-            gatewayPaymentId: paymentEntity.id,
-            gatewayOrderId: paymentEntity.order_id,
-            method: paymentEntity.method,
-            rawPayload: paymentEntity,
-          });
-          if (!result.ok && result.reason === "unknown_payment") {
-            // Payment row not linked yet (webhook raced the checkout):
-            // link via gateway order id then retry once.
-            const payment = await db.payment.findFirst({
-              where: { gatewayOrderId: paymentEntity.order_id },
-            });
-            if (payment) {
-              await db.payment.update({
-                where: { id: payment.id },
-                data: { gatewayPaymentId: paymentEntity.id },
-              });
-              await markPaymentCaptured({
-                gatewayPaymentId: paymentEntity.id,
-                method: paymentEntity.method,
-                rawPayload: paymentEntity,
-              });
-            }
-          }
-        }
-        break;
-      }
-      case "payment.failed": {
-        if (paymentEntity?.id && paymentEntity.order_id) {
-          await markPaymentFailed({
-            gatewayPaymentId: paymentEntity.id,
-            gatewayOrderId: paymentEntity.order_id,
-            reason: paymentEntity.error_description ?? "Payment failed at the gateway",
-            rawPayload: paymentEntity,
-          });
-        }
-        break;
-      }
-      case "refund.processed": {
-        if (refundEntity?.id && refundEntity.payment_id) {
-          const gatewayPaymentId = refundEntity.payment_id;
-          const payment = await db.payment.findUnique({ where: { gatewayPaymentId } });
-          if (payment) {
-            await db.$transaction(async (tx) => {
-              await tx.refund.updateMany({
-                where: { gatewayRefundId: refundEntity.id },
-                data: { status: "completed", processedAt: new Date(), reference: refundEntity.id },
-              });
-              const refunds = await tx.refund.findMany({
-                where: { paymentId: payment.id, status: "completed" },
-              });
-              const refundedTotal = refunds.reduce((n, r) => n + r.amount, 0);
-              await tx.payment.update({
-                where: { id: payment.id },
-                data: {
-                  status:
-                    refundedTotal >= payment.amount ? "refunded" : "partially_refunded",
-                },
-              });
-            });
-          }
-        }
-        break;
-      }
-      default:
-        // recorded only
-        break;
+import { Prisma } from "@prisma/client";
+type Entity={id?:string;order_id?:string;payment_id?:string;method?:string;error_description?:string;amount?:number;currency?:string;status?:string};
+type Event={id?:string;event:string;payload?:{payment?:{entity?:Entity};refund?:{entity?:Entity}}};
+export async function POST(req:Request){
+  if(!env.razorpayWebhookConfigured || (!env.razorpayEnabled && !env.paymentSimulation)) return Response.json({error:"Webhook not configured"},{status:503});
+  if(Number(req.headers.get("content-length")??0)>256000) return Response.json({error:"Payload too large"},{status:413});
+  const raw=await req.text();
+  if(Buffer.byteLength(raw)>256000) return Response.json({error:"Payload too large"},{status:413});
+  if(!verifyWebhookSignature(raw,req.headers.get("x-razorpay-signature")??"")) return Response.json({error:"Invalid signature"},{status:400});
+  let event:Event;
+  try{event=JSON.parse(raw);if(!event || typeof event.event!=="string") throw Error("bad event");}catch{return Response.json({error:"Invalid event"},{status:400});}
+  const eventId=req.headers.get("x-razorpay-event-id")??event.id??createHash("sha256").update(raw).digest("hex");
+  if(typeof eventId!=="string" || !/^[A-Za-z0-9_-]{1,128}$/.test(eventId)) return Response.json({error:"Invalid event identifier"},{status:400});
+  const payloadHash=createHash("sha256").update(raw).digest("hex");
+  // Store only selected fields and a hash, not full gateway PII.
+  const p=event.payload?.payment?.entity,r=event.payload?.refund?.entity;
+  const safePayload=JSON.stringify({payloadHash,event:event.event,paymentId:p?.id,orderId:p?.order_id,refundId:r?.id,amount:p?.amount??r?.amount});
+  try{await db.webhookEvent.create({data:{id:eventId,type:event.event,payload:safePayload}});}
+  catch(e){if(!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code!=="P2002") return Response.json({error:"Event persistence failed"},{status:500});}
+  const prior=await db.webhookEvent.findUniqueOrThrow({where:{id:eventId}});
+  if(prior.payload!==safePayload) return Response.json({error:"Event identity conflict"},{status:409});
+  if(prior.status==="processed") return Response.json({ok:true,duplicate:true});
+  const token=randomUUID(),now=new Date();
+  const claim=await db.webhookEvent.updateMany({where:{id:eventId,OR:[{status:{in:["received","error"]}},{status:"processing",claimedAt:{lt:new Date(+now-300000)}}]},data:{status:"processing",claimedAt:now,claimToken:token}});
+  if(claim.count!==1) return Response.json({error:"Event processing in progress"},{status:503});
+  try{
+    if(event.event==="payment.captured" || event.event==="order.paid"){
+      if(!p?.id || !p.order_id) throw Error("Missing capture evidence");
+      const result=await markPaymentCaptured({gatewayPaymentId:p.id,gatewayOrderId:p.order_id,evidence:p,method:p.method});
+      if(!result.ok) throw Error(result.reason);
+    }else if(event.event==="payment.failed"){
+      if(!p?.id || !p.order_id) throw Error("Missing failure evidence");
+      const result=await markPaymentFailed({gatewayPaymentId:p.id,gatewayOrderId:p.order_id,reason:p.error_description});
+      if(!result.ok) throw Error(result.reason);
+    }else if(event.event==="refund.processed"){
+      if(!r?.id || !r.payment_id || r.status!=="processed" || r.currency!=="INR") throw Error("Missing refund evidence");
+      const refund=await db.refund.findFirst({where:{gatewayRefundId:r.id},include:{payment:true}});
+      if(!refund?.payment || refund.payment.gatewayPaymentId!==r.payment_id || rupeesToPaise(refund.amount)!==r.amount) throw Error("Unmatched refund evidence");
+      await db.$transaction(async tx=>{
+        await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${refund.orderId} FOR UPDATE`;
+        await tx.refund.update({where:{id:refund.id},data:{status:"completed",processedAt:new Date(),reference:r.id}});
+        const sum=await tx.refund.aggregate({where:{paymentId:refund.paymentId,status:"completed"},_sum:{amount:true}});
+        const total=sum._sum.amount??0;
+        if(total>refund.payment!.amount) throw Error("Refund exceeds capture");
+        await tx.payment.update({where:{id:refund.payment!.id},data:{status:total===refund.payment!.amount?"refunded":"partially_refunded"}});
+      });
     }
-
-    await db.webhookEvent.update({
-      where: { id: eventId },
-      data: { status: "processed", processedAt: new Date() },
-    });
-    return Response.json({ ok: true });
-  } catch (e) {
-    await db.webhookEvent
-      .update({ where: { id: eventId }, data: { status: "error", error: String(e).slice(0, 500) } })
-      .catch(() => undefined);
-    // 500 → Razorpay retries the event later.
-    return Response.json({ error: "Processing failed" }, { status: 500 });
+    await db.webhookEvent.updateMany({where:{id:eventId,claimToken:token},data:{status:"processed",processedAt:new Date(),error:null,claimToken:null}});
+    return Response.json({ok:true});
+  }catch(e){
+    await db.webhookEvent.updateMany({where:{id:eventId,claimToken:token},data:{status:"error",error:e instanceof Error?e.message.slice(0,180):"Processing failed",claimToken:null}});
+    return Response.json({error:"Processing failed; retry or reconcile"},{status:500});
   }
 }

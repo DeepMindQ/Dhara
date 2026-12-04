@@ -223,7 +223,8 @@ model Payment {
   order            Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
   method           String // cod | upi | razorpay
   gateway          String? // razorpay
-  gatewayOrderId   String?
+  gatewayOrderId   String?   @unique
+  gatewayCreateState String @default("not_started")
   gatewayPaymentId String?   @unique
   amount           Int
   status           String // created | pending | success | failed | refunded | partially_refunded
@@ -255,6 +256,8 @@ model WebhookEvent {
   error       String?
   receivedAt  DateTime  @default(now())
   processedAt DateTime?
+  claimedAt DateTime?
+  claimToken String?
 
   @@index([type])
   @@index([receivedAt])
