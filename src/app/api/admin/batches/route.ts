@@ -11,6 +11,7 @@ import { notify } from "@/lib/server/notify";
 import { sendTemplateEmail } from "@/lib/server/email";
 import { getSettings } from "@/lib/server/settings";
 import { z } from "zod";
+import { env } from "@/lib/env";
 
 export async function GET(req: Request) {
   return guarded(async () => {
@@ -83,6 +84,8 @@ export async function POST(req: Request) {
     if (dupe) return json({ error: `Batch code ${input.batchCode} already exists` }, 409);
 
     const bestBefore = input.bestBefore ? new Date(input.bestBefore) : null;
+    const mfgDate = input.mfgDate ? new Date(input.mfgDate) : null;
+    if ((bestBefore && !Number.isFinite(+bestBefore)) || (mfgDate && !Number.isFinite(+mfgDate)) || (mfgDate && +mfgDate>Date.now()) || (bestBefore && mfgDate && bestBefore<=mfgDate) || (env.isProduction && (!bestBefore || !mfgDate))) return json({error:"Enter valid manufacturing and best-before dates in chronological order"},400);
     if (bestBefore && bestBefore.getTime() < Date.now())
       return json({ error: "Best-before date is already in the past — this batch cannot be sold" }, 400);
 
@@ -93,7 +96,7 @@ export async function POST(req: Request) {
         packLabel: pack.label,
         sku: pack.sku ?? `${product.slug}-${pack.id}`,
         batchCode: input.batchCode,
-        mfgDate: input.mfgDate ? new Date(input.mfgDate) : null,
+        mfgDate,
         bestBefore,
         qty: input.qty,
         note: input.note ?? null,
@@ -209,10 +212,9 @@ export async function PATCH(req: Request) {
       if (batch.status === "recalled") return json({error:"Recalled batches cannot be reactivated"},409);
       if (batch.bestBefore && batch.bestBefore.getTime() < Date.now())
         return json({ error: "This batch is past its best-before date and cannot be reactivated" }, 400);
-      const updated = await db.productBatch.update({
-        where: { id: batch.id },
-        data: { status: "active", note: input.note ?? null },
-      });
+      const changed = await db.productBatch.updateMany({where:{id:batch.id,status:batch.status},data:{status:"active",note:input.note??null}});
+      if(changed.count!==1) return json({error:"Batch changed; refresh"},409);
+      const updated=await db.productBatch.findUniqueOrThrow({where:{id:batch.id}});
       await audit(actor, "batch.reactivate", "productBatch", batch.id, {
         before: { status: batch.status },
         after: { status: "active" },

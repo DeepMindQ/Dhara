@@ -14,6 +14,7 @@ const base = "http://127.0.0.1:" + port;
 const db = new PrismaClient();
 const ids = [];
 const productIds = [];
+let previousSettings;
 const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "-p", String(port)], {
   stdio: "inherit", env: { ...process.env, NODE_ENV: "production", SITE_URL: base }
 });
@@ -61,12 +62,16 @@ try {
   const own=await request(url,a); assert.equal(own.status,200); assert.equal(own.headers.get("cache-control"),"private, no-store");
   assert.equal((await request(url,b)).status,404);
   assert.equal((await request(url,null)).status,401);
+  previousSettings = await db.setting.findUnique({where:{key:"store"}});
+  const config={...(previousSettings ? JSON.parse(previousSettings.value) : {}),deliveryPinPrefixes:"500",codEnabled:true};
+  await db.setting.upsert({where:{key:"store"},create:{key:"store",value:JSON.stringify(config)},update:{value:JSON.stringify(config)}});
   const product=await db.product.create({data:{name:"CI stock only",slug:randomUUID(),category:"oils",image:"",packs:JSON.stringify([{id:"p1",label:"1L",price:100}])}});
   productIds.push(product.id);
   const batch=await db.productBatch.create({data:{productId:product.id,packId:"p1",packLabel:"1L",sku:randomUUID(),batchCode:randomUUID(),qty:10,bestBefore:new Date(Date.now()+90*86400000)}});
   const payload={customerName:"CI test",phone:"9999999999",address:"Test address only",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items:[{productId:product.slug,packId:"p1",qty:1}]};
   const key=randomUUID();
   const place=(body=payload)=>fetch(base+"/api/orders",{method:"POST",headers:{cookie:a.cookie,"content-type":"application/json","idempotency-key":key},body:JSON.stringify(body)});
+  assert.equal((await place({...payload,pincode:"110001"})).status,400);
   const orders=await Promise.all(Array.from({length:5},()=>place()));
   assert.equal(orders.filter(x=>x.status===201).length,1);
   assert.equal(orders.filter(x=>x.status===200).length,4);
@@ -83,6 +88,8 @@ try {
   console.log("Smoke passed: storefront, account, admin shell, unverified rejection, MFA enrollment gating, private image isolation, cross-origin rejection and session revocation");
 } finally {
   child.kill("SIGTERM");
+  if(previousSettings) await db.setting.update({where:{key:"store"},data:{value:previousSettings.value}});
+  else if(previousSettings===null) await db.setting.deleteMany({where:{key:"store"}});
   await db.order.deleteMany({where:{userId:{in:ids}}});
   await db.product.deleteMany({where:{id:{in:productIds}}});
   await db.user.deleteMany({where:{id:{in:ids}}});

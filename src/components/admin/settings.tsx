@@ -29,6 +29,7 @@ type Settings = {
   freeShippingThreshold: number;
   shippingFee: number;
   codEnabled: boolean;
+  deliveryPinPrefixes: string;
   deliverySlaDays: number;
   returnWindowDays: number;
   minShelfLifeDays: number;
@@ -71,6 +72,7 @@ function normalize(s: Settings | null | undefined): Settings | null {
   return {
     ...s,
     minShelfLifeDays: s.minShelfLifeDays ?? 14,
+    deliveryPinPrefixes: s.deliveryPinPrefixes ?? "",
     policies: {
       privacy: s.policies?.privacy ?? "",
       terms: s.policies?.terms ?? "",
@@ -255,6 +257,7 @@ export function SettingsTab() {
         {field("Free shipping above (₹)", "freeShippingThreshold", { type: "number" })}
         {field("Shipping fee below threshold (₹)", "shippingFee", { type: "number" })}
         {field("Delivery SLA (days)", "deliverySlaDays", { type: "number" })}
+        {field("Serviceable PIN prefixes", "deliveryPinPrefixes", { hint:"Comma-separated 3–6 digit prefixes. Empty blocks production checkout until delivery areas are approved." })}
         {field("Return window (days)", "returnWindowDays", { type: "number" })}
       </div>
 

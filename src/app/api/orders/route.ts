@@ -25,6 +25,7 @@ import { getSettings } from "@/lib/server/settings";
 import { env } from "@/lib/env";
 import { z } from "zod";
 import { createHash } from "node:crypto";
+import { isServiceablePin } from "@/lib/server/serviceability";
 
 const itemSchema = z.object({
   productId: z.string().min(1),
@@ -140,6 +141,7 @@ export async function POST(req: Request) {
     const status = input.paymentMethod === "razorpay" ? "payment_pending" : "placed";
     const eta = await expectedDelivery();
     const settings = await getSettings();
+    if (!isServiceablePin(input.pincode,settings.deliveryPinPrefixes,env.isProduction)) return json({error:"Delivery is not available for this PIN code"},400);
     if (input.paymentMethod === "cod" && !settings.codEnabled) return json({error:"Cash on delivery is unavailable"},400);
     let replayed = false;
 

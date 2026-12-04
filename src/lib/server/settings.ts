@@ -13,6 +13,7 @@ export type StoreSettings = {
   freeShippingThreshold: number; // paise-free: rupees
   shippingFee: number;
   codEnabled: boolean;
+  deliveryPinPrefixes: string;
   deliverySlaDays: number;
   returnWindowDays: number;
   minShelfLifeDays: number; // only batches with at least this much shelf life are sold
@@ -41,6 +42,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   freeShippingThreshold: 999,
   shippingFee: 59,
   codEnabled: true,
+  deliveryPinPrefixes: "",
   deliverySlaDays: 5,
   returnWindowDays: 7,
   minShelfLifeDays: 14,

@@ -7,6 +7,8 @@ import { requireRole } from "@/lib/server/roles";
 import { audit, snap } from "@/lib/server/audit";
 import { canTransition, TRANSITIONS, nextInvoiceNo } from "@/lib/server/orders";
 import { cancelUnpaidOrder } from "@/lib/server/cancellation";
+import { dispatchBatchesEligible } from "@/lib/server/inventory";
+import { getSettings } from "@/lib/server/settings";
 import { notify } from "@/lib/server/notify";
 import { sendTemplateEmail } from "@/lib/server/email";
 import { z } from "zod";
@@ -92,7 +94,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       const needsInvoice =
         !order.invoiceNo &&
         ["placed", "confirmed", "processing", "ready", "shipped", "out_for_delivery", "delivered"].includes(input.status);
+      const settings = await getSettings();
       await db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+        if (input.status === "shipped" && !await dispatchBatchesEligible(tx,order.id,settings.minShelfLifeDays)) throw json({error:"Allocated stock is expired, recalled, missing or too close to expiry; resolve before dispatch"},409);
         const invoiceNo = needsInvoice ? await nextInvoiceNo(tx) : undefined;
         const updated = await tx.order.updateMany({
           where: { id: order.id, status: order.status },

@@ -118,6 +118,7 @@ export async function PATCH(req: Request) {
       before: { status: payment.status },
       after: { status: "success", paymentId: body.data.razorpay_payment_id },
     });
+    if (result.late) return json({error:"Payment recorded after cancellation; contact support for reconciliation"},409);
     return json({ ok: true, already: result.already });
   });
 }

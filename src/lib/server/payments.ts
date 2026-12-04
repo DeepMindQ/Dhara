@@ -4,12 +4,13 @@
 // and emits notifications + transactional emails only AFTER commit.
 import { db } from "@/lib/db";
 import { nextInvoiceNo } from "./orders";
+import { cancelUnpaidOrder } from "./cancellation";
 import { notify } from "./notify";
 import { sendTemplateEmail } from "./email";
 import { env } from "@/lib/env";
 
 export type CaptureResult =
-  | { ok: true; already: boolean; orderId: string; orderNo: string; total: number }
+  | { ok: true; already: boolean; late?: boolean; orderId: string; orderNo: string; total: number }
   | { ok: false; reason: string };
 
 /**
@@ -31,12 +32,20 @@ export async function markPaymentCaptured(opts: {
       payment = await tx.payment.findFirst({ where: { gatewayOrderId: opts.gatewayOrderId } });
     }
     if (!payment) return { ok: false as const, reason: "unknown_payment" };
+    // Lock the order first, in the same order as cancellation and expiry.
+    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
+    payment = await tx.payment.findUnique({where:{id:payment.id}});
+    if (!payment || (opts.gatewayOrderId && payment.gatewayOrderId !== opts.gatewayOrderId)) return {ok:false as const,reason:"unknown_payment"};
+    if (["success","refunded","partially_refunded"].includes(payment.status) && payment.gatewayPaymentId !== gatewayPaymentId)
+      return {ok:false as const,reason:"additional_capture_requires_reconciliation"};
 
-    if (payment.status === "success") {
+
+    if (["success","refunded","partially_refunded"].includes(payment.status)) {
       const order = await tx.order.findUnique({ where: { id: payment.orderId } });
       return {
         ok: true as const,
         already: true,
+        late: order?.status === "cancelled",
         orderId: payment.orderId,
         orderNo: order?.orderNo ?? "",
         total: payment.amount,
@@ -53,7 +62,7 @@ export async function markPaymentCaptured(opts: {
         method: method ?? payment.method,
         gatewayPaymentId,
         rawPayload: rawPayload ? JSON.stringify(rawPayload).slice(0, 8000) : payment.rawPayload,
-        failureReason: null,
+        failureReason: order.status === "cancelled" ? "Late capture after cancellation — finance reconciliation required" : null,
       },
     });
 
@@ -65,10 +74,14 @@ export async function markPaymentCaptured(opts: {
       });
     }
 
-    return { ok: true as const, already: false, orderId: order.id, orderNo: order.orderNo, total: payment.amount };
+    return { ok: true as const, already: false, late: order.status === "cancelled", orderId: order.id, orderNo: order.orderNo, total: payment.amount };
   });
 
-  if (result.ok && !result.already) {
+  if (result.ok && !result.already && result.late) {
+    const order = await db.order.findUnique({where:{id:result.orderId}});
+    await notify(order?.userId,"system",`Payment received after cancellation: ${result.orderNo}`,"Your order remains cancelled. The store must reconcile the payment; contact support.");
+  }
+  if (result.ok && !result.already && !result.late) {
     const order = await db.order.findUnique({
       where: { id: result.orderId },
       include: { items: true },
@@ -104,7 +117,10 @@ export async function markPaymentFailed(opts: {
       payment = await tx.payment.findFirst({ where: { gatewayOrderId: opts.gatewayOrderId } });
     }
     if (!payment) return { ok: false, reason: "unknown_payment" };
-    if (payment.status === "success") return { ok: true, already: true };
+    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
+    payment = await tx.payment.findUnique({where:{id:payment.id}});
+    if (!payment || (opts.gatewayOrderId && payment.gatewayOrderId !== opts.gatewayOrderId)) return {ok:false,reason:"unknown_payment"};
+    if (["success","refunded","partially_refunded"].includes(payment.status)) return { ok: true, already: true };
     if (payment.status === "failed") return { ok: true, already: true };
 
     const order = await tx.order.findUnique({ where: { id: payment.orderId } });
@@ -154,36 +170,7 @@ export async function sweepAbandonedPayments(maxAgeMinutes = 30): Promise<number
   });
   let count = 0;
   for (const order of stale) {
-    await db.$transaction(async (tx) => {
-      // Re-check inside the transaction — a capture may have raced in.
-      const fresh = await tx.order.findUnique({ where: { id: order.id } });
-      if (!fresh || !["payment_pending", "payment_failed"].includes(fresh.status)) return;
-      await tx.order.update({
-        where: { id: order.id },
-        data: {
-          status: "cancelled",
-          cancelledAt: new Date(),
-          cancelReason: "Payment not completed in time",
-        },
-      });
-      for (const p of order.payments) {
-        if (["created", "pending"].includes(p.status)) {
-          await tx.payment.update({
-            where: { id: p.id },
-            data: { status: "failed", failureReason: "Abandoned — no payment in 30 minutes" },
-          });
-        }
-      }
-      // Release batch reservations (atomic per item).
-      for (const item of order.items) {
-        if (item.batchId && item.qty > 0) {
-          await tx.productBatch
-            .update({ where: { id: item.batchId }, data: { qty: { increment: item.qty } } })
-            .catch(() => undefined);
-        }
-      }
-      count++;
-    });
+    if (await cancelUnpaidOrder(order.id,"Payment not completed in time",["payment_pending","payment_failed"])) count++;
   }
   return count;
 }

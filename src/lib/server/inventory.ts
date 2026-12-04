@@ -198,3 +198,19 @@ export async function recallBatch(batchId: string, note: string) {
   });
   return { batch, affected };
 }
+
+// Lock allocated batches before dispatch, including already depleted batches
+// whose remaining available quantity is zero. Quarantine/recall always blocks.
+export async function dispatchBatchesEligible(tx:Tx,orderId:string,minShelfDays:number) {
+  const items=await tx.orderItem.findMany({where:{orderId},select:{batchId:true,qty:true,qtyCancelled:true}});
+  const live=items.filter(i=>i.qty>i.qtyCancelled);
+  if (!live.length || live.some(i=>!i.batchId)) return false;
+  const ids=[...new Set(live.map(i=>i.batchId!))].sort();
+  const cutoff=new Date(Date.now()+Math.max(0,minShelfDays)*86400000);
+  for(const id of ids) {
+    const rows=await tx.$queryRaw<{status:string;bestBefore:Date|null}[]>`SELECT "status","bestBefore" FROM "ProductBatch" WHERE "id" = ${id} FOR UPDATE`;
+    const row=rows[0];
+    if (!row || !["active","depleted"].includes(row.status) || !row.bestBefore || row.bestBefore<=cutoff) return false;
+  }
+  return true;
+}
