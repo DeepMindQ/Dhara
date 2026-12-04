@@ -11,6 +11,8 @@ try{
  await page.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
  await page.goto(base+"/demo/admin/");await page.getByText("Confirmed order value",{exact:true}).waitFor();const nav=page.locator('aside[aria-label="Business navigation"]');assert.equal(await nav.locator("section button").count(),13);
  const open=async(name,marker,shot)=>{await nav.getByRole("button",{name,exact:true}).click();await page.getByText(marker,{exact:true}).first().waitFor();await page.evaluate(()=>window.scrollTo(0,0));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Desktop overflow "+name);await page.screenshot({path:"qa/preview/"+shot+".png",fullPage:true,animations:"disabled"});};
+ await page.getByLabel("Find workspace",{exact:true}).fill("finance");assert.equal(await nav.locator("section button").count(),2);await page.getByLabel("Find workspace",{exact:true}).clear();assert.equal(await nav.locator("section button").count(),13);
+ await page.getByRole("button",{name:"Toggle sidebar"}).click();await page.getByRole("button",{name:"Toggle sidebar"}).click();await page.screenshot({path:"qa/preview/overview-first-screen.png",animations:"disabled"});
  await page.screenshot({path:"qa/preview/overview.png",fullPage:true,animations:"disabled"});
  await open("Sales & customer intelligence","Underlying orders","sales");await page.getByLabel("Channel",{exact:true}).selectOption("website");await page.getByText("Underlying orders",{exact:true}).waitFor();
  await open("Finance Command Centre","Exception workbench","finance");
