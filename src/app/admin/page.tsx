@@ -21,6 +21,7 @@ import { CustomersTab } from "@/components/admin/customers";
 import { ReturnsTab, RefundsTab } from "@/components/admin/returns";
 import {ProfitabilityTab} from "@/components/admin/profitability";
 import { PaymentsTab } from "@/components/admin/payments";
+import {CampaignsTab} from "@/components/admin/campaigns";
 import { CouponsTab } from "@/components/admin/coupons";
 import { TicketsTab } from "@/components/admin/tickets";
 import { ReportsTab } from "@/components/admin/reports";
@@ -150,6 +151,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"tickets",label:"Support tickets",module:"support",group:"Customer experience",node:<TicketsTab/>},
     {id:"reviews",label:"Reviews",module:"reviews",group:"Customer experience",node:<ReviewsTab/>},
     {id:"coupons",label:"Coupons & offers",module:"coupons",group:"Growth",node:<CouponsTab/>},
+    {id:"campaigns",label:"Campaigns & marketing",module:"coupons",group:"Growth",node:<CampaignsTab canManage={["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)}/>},
     {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab restricted={!["SUPER_ADMIN","FINANCE"].includes(me.role)}/>},
     {id:"payments",label:"Payments & collections",module:"payments",group:"Finance",node:<PaymentsTab/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"profitability",label:"Finance & profitability",module:"payments",group:"Finance",node:<ProfitabilityTab/>}]:[]),

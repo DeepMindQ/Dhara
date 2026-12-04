@@ -36,10 +36,7 @@ export async function POST(req: Request) {
         .object({ reason: z.string().trim().min(5).max(500) })
         .safeParse(await req.json().catch(() => null));
       if (!body.success) return json({ error: "Tell us why you're leaving (5+ characters)" }, 400);
-      await db.user.update({
-        where: { id: user.id },
-        data: { deleteRequestAt: new Date() },
-      });
+      await db.$transaction(async tx=>{await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id"=${user.id} FOR UPDATE`;const row=await tx.user.findUniqueOrThrow({where:{id:user.id}});await tx.user.update({where:{id:user.id},data:{deleteRequestAt:new Date(),marketingOptIn:false,...(row.marketingOptIn?{marketingConsentAt:new Date()}:{})}});if(row.marketingOptIn)await tx.marketingConsentEvent.create({data:{userId:user.id,granted:false,policyVersion:"marketing-email-v1"}});});
       await audit(user, "user.delete.request", "user", user.id, {
         after: { reason: body.data.reason },
       });

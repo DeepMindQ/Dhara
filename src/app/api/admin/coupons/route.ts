@@ -102,7 +102,7 @@ export async function DELETE(req: Request) {
     if (!id) return json({ error: "Coupon id required" }, 400);
     const coupon = await db.coupon.findUnique({ where: { id } });
     if (!coupon) return json({ error: "Coupon not found" }, 404);
-    if (coupon.usedCount > 0) {
+    if (coupon.usedCount > 0 || await db.marketingCampaign.findUnique({where:{couponCode:coupon.code}})) {
       await db.coupon.update({ where: { id }, data: { active: false } });
       await audit(actor, "coupon.deactivate", "coupon", id);
       return json({ ok: true, deactivated: true });

@@ -1525,6 +1525,12 @@ function TicketThread({
 
 /* ——— Profile & security tab ——— */
 
+function MarketingPreferences(){
+ const [consent,setConsent]=React.useState<boolean|null>(null),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(false);
+ React.useEffect(()=>{let alive=true;void api<{marketingOptIn:boolean}>("/api/account/preferences").then(({ok,data})=>{if(alive){if(ok)setConsent(data.marketingOptIn);else setError(true);}}).catch(()=>{if(alive)setError(true);});return()=>{alive=false};},[]);
+ async function change(value:boolean){setBusy(true);try{const {ok,data}=await api<{marketingOptIn:boolean;error?:string}>("/api/account/preferences",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({marketingOptIn:value})});if(!ok)throw Error(data.error??"Preference update failed");setConsent(data.marketingOptIn);toast.success(value?"Marketing preference saved":"Marketing consent withdrawn");}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}
+ return <section className="rounded-xl border border-cream bg-background p-4"><h3 className="font-display text-lg text-forest">Communication preferences</h3><p className="mt-2 text-sm text-muted-foreground">Optional promotional emails about Dhara products and offers. Order, security and support messages are separate. No marketing messages are sent by this preference screen.</p>{error?<p className="mt-2 text-sm">Preferences unavailable.</p>:consent===null?<p className="mt-2 text-sm">Loading preference…</p>:<div className="mt-3 flex flex-wrap items-center gap-3"><span className="text-sm font-semibold">{consent?"Opted in":"Not subscribed"}</span><Button size="sm" variant={consent?"outline":"default"} disabled={busy} onClick={()=>void change(!consent)}>{consent?"Withdraw consent":"Opt in to offers by email"}</Button></div>}</section>;
+}
 function ProfileTab({ onChanged }: { onChanged: () => void }) {
   const { user, changePassword } = useAuth();
   const [name, setName] = React.useState(user?.name ?? "");
@@ -1586,6 +1592,7 @@ function ProfileTab({ onChanged }: { onChanged: () => void }) {
       </div>
 
       <div className="space-y-4">
+        <MarketingPreferences/>
         <div className="rounded-xl border border-cream bg-background p-4 shadow-sm">
           <p className="flex items-center gap-2 font-display text-lg text-forest">
             <KeyRound className="h-5 w-5 text-leaf-dark" aria-hidden /> Change password
