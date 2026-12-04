@@ -7,8 +7,9 @@ import { db } from "@/lib/db";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { audit } from "@/lib/server/audit";
-import { fetchRzpPayment, razorpayEnabled } from "@/lib/server/razorpay";
+import { fetchRzpPayment, razorpayEnabled, captureMatches, rupeesToPaise } from "@/lib/server/razorpay";
 import { z } from "zod";
+import { gatewayFeeBreakdown,parseRupees } from "@/lib/server/payment-money";
 import type { Prisma } from "@prisma/client";
 
 export async function GET(req: Request) {
@@ -53,11 +54,11 @@ export async function GET(req: Request) {
 
 const reconcileSchema = z.object({
   action: z.literal("reconcile"),
-  charges: z.number().int().min(0).max(1000000),
-  chargesGst: z.number().int().min(0).max(100000).optional(),
-  netSettlement: z.number().int().min(0).max(1000000),
-  settlementDate: z.string().optional(),
-  settlementRef: z.string().trim().max(60).optional(),
+  charges: z.string(),
+  chargesGst: z.string(),
+  netSettlement: z.string(),
+  settlementDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  settlementRef: z.string().trim().min(3).max(60),
 });
 
 const syncSchema = z.object({ action: z.literal("sync") });
@@ -90,25 +91,12 @@ export async function PATCH(req: Request) {
       } catch (e) {
         return json({ error: (e as Error).message }, 502);
       }
-      const charges = Math.round((entity.fee ?? 0) / 100); // paise → rupees
-      const chargesGst = Math.round((entity.tax ?? 0) / 100);
-      const netSettlement = payment.amount - charges - chargesGst;
-      const updated = await db.payment.update({
-        where: { id },
-        data: {
-          charges,
-          chargesGst,
-          netSettlement,
-          settlementDate: entity.created_at ? new Date(entity.created_at * 1000) : new Date(),
-          settlementRef: entity.id,
-          reconciled: true,
-          rawPayload: JSON.stringify(entity).slice(0, 8000),
-        },
-      });
-      await audit(actor, "payment.sync", "payment", payment.id, {
-        before: { reconciled: payment.reconciled, charges: payment.charges },
-        after: { charges, chargesGst, netSettlement, source: "razorpay-api" },
-      });
+      if (!payment.gatewayOrderId || !captureMatches(entity,{paymentId:payment.gatewayPaymentId,orderId:payment.gatewayOrderId,amountPaise:rupeesToPaise(payment.amount)})) return json({error:"Provider payment does not match captured record"},409);
+      let fees;
+      try { fees=gatewayFeeBreakdown(rupeesToPaise(payment.amount),entity.fee,entity.tax); } catch { return json({error:"Fee details unavailable or invalid; retry after capture"},409); }
+      const updated = await db.payment.update({where:{id},data:{...fees,feeSyncedAt:new Date()}});
+      await audit(actor,"payment.fee_sync","payment",payment.id,{after:{...fees,source:"razorpay-api"}});
+
       return json({ payment: updated });
     }
 
@@ -116,25 +104,24 @@ export async function PATCH(req: Request) {
     if (!parsed.success) return json({ error: "Check the reconciliation fields" }, 400);
     const input = parsed.data;
 
-    const updated = await db.payment.update({
-      where: { id },
-      data: {
-        charges: input.charges,
-        chargesGst: input.chargesGst ?? Math.round(input.charges * 0.18),
-        netSettlement: input.netSettlement,
-        settlementDate: input.settlementDate ? new Date(input.settlementDate) : new Date(),
-        settlementRef: input.settlementRef || null,
-        reconciled: true,
-      },
+    let fees, bankNetPaise:number;
+    try{
+      const feeExTax=parseRupees(input.charges),tax=parseRupees(input.chargesGst);
+      bankNetPaise=parseRupees(input.netSettlement);
+      fees=gatewayFeeBreakdown(rupeesToPaise(payment.amount),feeExTax+tax,tax);
+    }catch{return json({error:"Invalid reconciliation amounts"},400);}
+    const date=new Date(input.settlementDate+"T00:00:00+05:30");
+    if(!Number.isFinite(+date)||date.getTime()>Date.now()||bankNetPaise!==fees.expectedNetPaise) return json({error:"Bank credit must match gross less fee and GST; reconcile adjustments separately"},409);
+    if(payment.gateway==="razorpay" && (payment.feePaise!==fees.feePaise || payment.feeTaxPaise!==fees.feeTaxPaise)) return json({error:"Sync provider fees before confirming bank credit"},409);
+    const updated=await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
+      const fresh=await tx.payment.findUniqueOrThrow({where:{id}});
+      if(fresh.status!=="success"||fresh.reconciled||fresh.feePaise!==payment.feePaise||fresh.feeTaxPaise!==payment.feeTaxPaise) throw json({error:"Payment changed or already reconciled"},409);
+      if(await tx.refund.count({where:{paymentId:id,status:{in:["processing","completed"]}}})) throw json({error:"Refund adjustments require separate settlement review"},409);
+      return tx.payment.update({where:{id},data:{...fees,bankNetPaise,settlementDate:date,settlementRef:input.settlementRef,reconciled:true}});
     });
-    await audit(actor, "payment.reconcile", "payment", payment.id, {
-      before: { reconciled: payment.reconciled, netSettlement: payment.netSettlement },
-      after: {
-        charges: input.charges,
-        netSettlement: input.netSettlement,
-        settlementRef: input.settlementRef,
-      },
-    });
+    await audit(actor,"payment.bank_reconcile","payment",payment.id,{after:{...fees,bankNetPaise,settlementRef:input.settlementRef}});
+
     return json({ payment: updated });
   });
 }

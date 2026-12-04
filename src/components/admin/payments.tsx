@@ -24,6 +24,10 @@ type PaymentRow = {
   charges: number | null;
   chargesGst: number | null;
   netSettlement: number | null;
+  feePaise: number | null;
+  feeTaxPaise: number | null;
+  expectedNetPaise: number | null;
+  bankNetPaise: number | null;
   settlementDate: string | null;
   settlementRef: string | null;
   reconciled: boolean;
@@ -31,6 +35,7 @@ type PaymentRow = {
   order: { orderNo: string; customerName: string; status: string };
 };
 
+const exactMoney=(paise:number|null)=>paise===null?"—":(paise/100).toLocaleString("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
 export function PaymentsTab() {
   const [rows, setRows] = React.useState<PaymentRow[]>([]);
   const [total, setTotal] = React.useState(0);
@@ -43,6 +48,7 @@ export function PaymentsTab() {
   const [chargesGst, setChargesGst] = React.useState("");
   const [net, setNet] = React.useState("0");
   const [ref, setRef] = React.useState("");
+  const [date,setDate]=React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [syncing, setSyncing] = React.useState<string | null>(null);
   const pageSize = 20;
@@ -70,10 +76,11 @@ export function PaymentsTab() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         action: "reconcile",
-        charges: Number(charges || 0),
-        chargesGst: chargesGst ? Number(chargesGst) : undefined,
-        netSettlement: Number(net || 0),
-        settlementRef: ref || undefined,
+        charges: charges || "0",
+        chargesGst: chargesGst || "0",
+        netSettlement: net,
+        settlementRef: ref,
+        settlementDate: date,
       }),
     });
     setBusy(false);
@@ -94,7 +101,7 @@ export function PaymentsTab() {
     });
     setSyncing(null);
     if (ok) {
-      toast.success("Synced from Razorpay — charges, GST and settlement updated");
+      toast.success("Gateway fees synced — bank settlement remains unverified");
       void load();
     } else toast.error(data.error ?? "Sync failed");
   };
@@ -145,11 +152,11 @@ export function PaymentsTab() {
                       onClick={() => {
                         if (p.status !== "success") return;
                         setOpen(p);
-                        const c = p.charges ?? 0;
-                        setCharges(String(c));
-                        setChargesGst(p.chargesGst ? String(p.chargesGst) : "");
-                        setNet(String(p.netSettlement ?? p.amount));
-                        setRef(p.settlementRef ?? "");
+                        setCharges(p.feePaise===null?"0":((p.feePaise-(p.feeTaxPaise??0))/100).toFixed(2));
+                        setChargesGst(((p.feeTaxPaise??0)/100).toFixed(2));
+                        setNet(p.bankNetPaise===null?"":(p.bankNetPaise/100).toFixed(2));
+                        setRef(p.reconciled?p.settlementRef??"":"");
+                        setDate("");
                       }}
                       className={`border-b border-border/40 last:border-0 hover:bg-secondary/30 ${p.status === "success" ? "cursor-pointer" : ""}`}
                     >
@@ -168,13 +175,13 @@ export function PaymentsTab() {
                         {rupees(p.amount)}
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-forest/85">
-                        {p.charges != null ? rupees(p.charges) : "—"}
+                        {exactMoney(p.feePaise===null?null:p.feePaise-(p.feeTaxPaise??0))}
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-forest/85">
-                        {p.chargesGst != null ? rupees(p.chargesGst) : "—"}
+                        {exactMoney(p.feeTaxPaise)}
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-forest/85">
-                        {p.netSettlement != null ? rupees(p.netSettlement) : "—"}
+                        {exactMoney(p.bankNetPaise)}{p.bankNetPaise===null&&p.expectedNetPaise!==null&&<p className="text-xs text-muted-foreground">Expected {exactMoney(p.expectedNetPaise)}</p>}
                       </td>
                       <td className="px-4 py-2.5">
                         <StatusChip status={p.status} />
@@ -250,22 +257,23 @@ export function PaymentsTab() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <Label className="text-xs text-muted-foreground">Gateway charges (₹)</Label>
-                  <Input className="mt-1 bg-card" type="number" value={charges} onChange={(e) => setCharges(e.target.value)} />
+                  <Input className="mt-1 bg-card" type="number" step="0.01" min="0" value={charges} onChange={(e) => setCharges(e.target.value)} />
                 </div>
                 <div>
                   <Label className="text-xs text-muted-foreground">GST on charges (₹)</Label>
-                  <Input className="mt-1 bg-card" type="number" value={chargesGst} onChange={(e) => setChargesGst(e.target.value)} placeholder="18% auto" />
+                  <Input className="mt-1 bg-card" type="number" step="0.01" min="0" value={chargesGst} onChange={(e) => setChargesGst(e.target.value)} placeholder="Actual GST" />
                 </div>
                 <div>
                   <Label className="text-xs text-muted-foreground">Net settlement (₹)</Label>
-                  <Input className="mt-1 bg-card" type="number" value={net} onChange={(e) => setNet(e.target.value)} />
+                  <Input className="mt-1 bg-card" type="number" step="0.01" min="0" value={net} onChange={(e) => setNet(e.target.value)} />
                 </div>
                 <div>
                   <Label className="text-xs text-muted-foreground">Bank reference (UTR)</Label>
                   <Input className="mt-1 bg-card" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="UTR…" />
                 </div>
               </div>
-              <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={reconcile}>
+              <div><Label className="text-xs text-muted-foreground">Actual bank credit date</Label><Input type="date" value={date} onChange={e=>setDate(e.target.value)}/></div>
+              <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || open.reconciled || !date || !ref.trim() || !net} onClick={reconcile}>
                 Save reconciliation
               </Button>
             </div>

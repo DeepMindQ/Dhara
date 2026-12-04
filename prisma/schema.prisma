@@ -234,6 +234,11 @@ model Payment {
   charges          Int? // gateway processing charges
   chargesGst       Int? // GST on charges
   netSettlement    Int?
+  feePaise         Int? // gateway fee inclusive of GST
+  feeTaxPaise      Int?
+  expectedNetPaise Int? // before refunds and other adjustments, not bank credit
+  bankNetPaise     Int?
+  feeSyncedAt      DateTime?
   settlementDate   DateTime?
   settlementRef    String?
   reconciled       Boolean   @default(false)

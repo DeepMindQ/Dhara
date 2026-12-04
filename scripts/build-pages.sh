@@ -39,13 +39,8 @@ if [ -d "$API_SRC" ]; then
   mv "$API_SRC" "$API_BAK"
 fi
 
-# Next 16's Turbopack remote font import can fail on signed Google font
-# URLs. Retry with the supported webpack compiler; never ignore type errors.
-if ! PAGES_EXPORT=1 next build; then
-  echo "Static build failed; retrying with webpack"
-  rm -rf .next out
-  PAGES_EXPORT=1 next build --webpack
-fi
+# Use the supported webpack compiler consistently for server and static builds.
+PAGES_EXPORT=1 next build --webpack
 touch out/.nojekyll
 
 # Next 16 emits `admin.html` + `admin/` payload dirs; GitHub Pages needs

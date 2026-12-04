@@ -172,7 +172,7 @@ export async function GET(req: Request) {
       columns =
         type === "payments"
           ? ["date", "order_no", "method", "amount", "status", "gateway_ref"]
-          : ["date", "order_no", "amount", "charges", "charges_gst", "net_settlement", "settlement_date", "settlement_ref"];
+          : ["date", "order_no", "amount", "charges", "charges_gst", "expected_net_before_adjustments", "bank_credit", "settlement_date", "settlement_ref", "reconciled"];
       rows = payments
         .filter((p) => (type === "settlements" ? p.status === "success" : true))
         .map((p) =>
@@ -189,11 +189,13 @@ export async function GET(req: Request) {
                 date: p.createdAt.toISOString().slice(0, 10),
                 order_no: p.order.orderNo,
                 amount: p.amount,
-                charges: p.charges ?? 0,
-                charges_gst: p.chargesGst ?? 0,
-                net_settlement: p.netSettlement ?? p.amount,
-                settlement_date: p.settlementDate?.toISOString().slice(0, 10) ?? "",
-                settlement_ref: p.settlementRef ?? "",
+                charges: p.feePaise===null?"":((p.feePaise-(p.feeTaxPaise??0))/100).toFixed(2),
+                charges_gst: p.feeTaxPaise===null?"":(p.feeTaxPaise/100).toFixed(2),
+                expected_net_before_adjustments:p.expectedNetPaise===null?"":(p.expectedNetPaise/100).toFixed(2),
+                bank_credit:p.bankNetPaise===null?"":(p.bankNetPaise/100).toFixed(2),
+                settlement_date: p.reconciled&&p.settlementDate?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(p.settlementDate):"",
+                settlement_ref: p.reconciled?p.settlementRef??"":"",
+                reconciled:p.reconciled?"yes":"no",
               }
         );
       summary = `${rows.length} ${type} rows`;
