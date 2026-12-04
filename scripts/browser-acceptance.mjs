@@ -171,6 +171,45 @@ try{
   assert.equal((await db.payment.findUniqueOrThrow({where:{id:po.payments[0].id}})).status,"partially_refunded");assert.equal((await db.coupon.findUniqueOrThrow({where:{id:coupon.id}})).usedCount,1);
  }finally{bogo=await update(bogo,{enabled:false});if(tier)await update(tier,{enabled:false});if(coupon)await p.request.delete(couponUrl+"?id="+coupon.id);}
  },p);
+ await step("16q-RD04 private coupon eligibility, concurrent account and global caps, redemption report",async()=>{
+ const root=base+"/api/admin/coupons",quoteUrl=base+"/api/store/promotion-quote",reportUrl=base+"/api/admin/coupon-intelligence";
+ const other=await db.user.create({data:{name:"QA Second Coupon Customer",email:"coupon-second@example.invalid",phone:"9999999998",role:"CUSTOMER",isVerified:true,passwordHash:hash()}}),second=await context(true);
+ const sku=await db.product.create({data:{name:"QA Coupon Test Oil",slug:"qa-coupon-test-oil",category:"oils",image:"/logo.png",packs:JSON.stringify([{id:"qa4",label:"1 L",price:100.17}])}}),stock=await db.productBatch.create({data:{productId:sku.id,packId:"qa4",packLabel:"1 L",sku:"QA-RD04",batchCode:"QA-RD04-BATCH",qty:40,bestBefore:new Date(Date.now()+90*86400000),mfgDate:new Date(Date.now()-86400000)}});
+ const items=[{productId:sku.id,packId:"qa4",qty:1}],payload={customerName:"QA coupon recipient",phone:"9999999999",address:"QA coupon acceptance address",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items};
+ const coupon=(data)=>p.request.post(root,{data}),quote=(page,code)=>page.request.post(quoteUrl,{data:{code,items}}),order=(page,code,q)=>page.request.post(base+"/api/orders",{headers:{"idempotency-key":randomUUID()},data:{...payload,couponCode:code,expectedCouponDiscount:q.couponDiscount,expectedPromotionQuote:q.fingerprint}});
+ const cancel=async(page,id)=>assert.equal((await page.request.patch(base+"/api/orders/"+id,{data:{action:"cancel",reason:"QA coupon cancellation"}})).status(),200);
+ const coupons=[];
+ try{
+  await customerLogin(second.page,other);
+  const delivered=await db.order.count({where:{userId:buyer.id,deliveredAt:{not:null}}});assert.ok(delivered>=2);
+  assert.equal((await coupon({code:"QAINVALID4",kind:"flat",value:10,audience:"first",minDeliveredOrders:1})).status(),400);
+  assert.equal((await coupon({code:"QASTAFF4",kind:"flat",value:10,eligibleCustomerIds:[owner.id]})).status(),400);
+  const privateRes=await coupon({code:"QARD04PRIVATE",kind:"flat",value:10,minDeliveredOrders:2,eligibleCustomerIds:[buyer.id],perCustomerLimit:1,maxUses:10});assert.equal(privateRes.status(),201);const privateCoupon=(await privateRes.json()).coupon;coupons.push(privateCoupon);
+  const choices=await p.request.get(root+"?customerSearch="+encodeURIComponent(buyer.email)).then(r=>r.json());assert.ok(choices.customers.some(c=>c.id===buyer.id));
+  assert.equal((await cp.request.get(root+"?customerSearch=Browser")).status(),401);
+  assert.equal((await quote(second.page,"QARD04PRIVATE")).status(),400);
+  assert.equal((await cp.request.get(base+"/api/coupons?code=QARD04PRIVATE&subtotal=100.17").then(r=>r.json())).valid,false);
+  const pq=await quote(cp,"QARD04PRIVATE").then(r=>r.json());assert.equal(pq.couponDiscount,10);
+  const privateAttempts=await Promise.all(Array.from({length:5},()=>order(cp,"QARD04PRIVATE",pq)));assert.equal(privateAttempts.filter(r=>r.status()===201).length,1);assert.ok(privateAttempts.every(r=>[201,400,409].includes(r.status())));
+  const first=await privateAttempts.find(r=>r.status()===201).json();assert.equal((await db.coupon.findUniqueOrThrow({where:{id:privateCoupon.id}})).usedCount,1);
+  await cancel(cp,first.orderId);assert.equal((await db.coupon.findUniqueOrThrow({where:{id:privateCoupon.id}})).usedCount,0);
+  assert.equal((await quote(cp,"QARD04PRIVATE")).status(),200);
+  const loyalty=await coupon({code:"QARD04LOYALTY",kind:"flat",value:10,minDeliveredOrders:delivered+1});assert.equal(loyalty.status(),201);coupons.push((await loyalty.json()).coupon);assert.equal((await quote(cp,"QARD04LOYALTY")).status(),400);
+  const sharedRes=await coupon({code:"QARD04CAP",kind:"flat",value:10,perCustomerLimit:2,maxUses:3});assert.equal(sharedRes.status(),201);const shared=(await sharedRes.json()).coupon;coupons.push(shared);
+  const q1=await quote(cp,"QARD04CAP").then(r=>r.json()),q2=await quote(second.page,"QARD04CAP").then(r=>r.json());
+  const attempts=await Promise.all([...[0,1,2].map(()=>order(cp,"QARD04CAP",q1)),...[0,1,2].map(()=>order(second.page,"QARD04CAP",q2))]);
+  assert.equal(attempts.filter(r=>r.status()===201).length,3);assert.ok(attempts.every(r=>[201,400,409].includes(r.status())));
+  const saved=await db.order.findMany({where:{couponCode:"QARD04CAP",status:{not:"cancelled"}}});assert.equal(saved.length,3);assert.equal(new Set(saved.map(o=>o.userId)).size,2);assert.ok(saved.filter(o=>o.userId===buyer.id).length<=2);assert.ok(saved.filter(o=>o.userId===other.id).length<=2);
+  assert.equal((await db.coupon.findUniqueOrThrow({where:{id:shared.id}})).usedCount,3);
+  const report=await p.request.get(reportUrl+"?code=QARD04CAP");assert.equal(report.status(),200);const metrics=await report.json();assert.equal(metrics.kpis.confirmed,3);assert.equal(metrics.kpis.couponSaving,30);assert.equal(metrics.kpis.uniqueCustomers,2);assert.equal(metrics.rows[0].variance,0);assert.equal(metrics.rows[0].remaining,0);assert.equal(metrics.recordCount,3);
+  const promoReport=await p.request.get(reportUrl+"?code=QARD03").then(r=>r.json());assert.equal(promoReport.kpis.couponSaving,10);assert.equal(promoReport.kpis.confirmed,1);assert.equal(promoReport.kpis.cancelled,1);
+  assert.equal((await cp.request.get(reportUrl)).status(),401);const x=await p.request.get(reportUrl+"?code=QARD04CAP&format=xlsx");assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");
+  await go(p,"Coupon redemption intelligence");await p.getByText("Coupon performance & usage control",{exact:true}).waitFor();await p.getByRole("button",{name:"QARD04CAP",exact:true}).click();await p.getByText("Showing 3 of 3",{exact:false}).waitFor();await fit(p);await shot(p,"rd04-redemption-intelligence");
+  for(const o of saved)await cancel(o.userId===buyer.id?cp:second.page,o.id);
+  assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:stock.id}})).qty,40);assert.equal((await db.coupon.findUniqueOrThrow({where:{id:shared.id}})).usedCount,0);
+  const after=await p.request.get(reportUrl+"?code=QARD04CAP").then(r=>r.json());assert.equal(after.kpis.cancelled,3);assert.equal(after.kpis.confirmed,0);assert.equal(after.rows[0].variance,0);
+ }finally{for(const c of coupons)await p.request.delete(root+"?id="+c.id);await second.ctx.close();}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
