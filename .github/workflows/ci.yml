@@ -51,6 +51,10 @@ jobs:
       - run: bun run test
         env:
           NODE_ENV: test
+      - name: Offline signed gateway fixtures
+        run: bun scripts/qa-gateway-fixtures.ts
+        env:
+          NODE_ENV: test
       - name: Enforce lint (zero errors or warnings)
         run: bun run lint --max-warnings=0
       - run: bun run build

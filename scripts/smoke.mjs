@@ -36,10 +36,10 @@ try {
   const anonymous = await fetch(base + "/api/auth/me", { signal: AbortSignal.timeout(10000) });
   assert.equal(anonymous.status, 401);
   assert.equal((await anonymous.json()).user, null);
-  const makeUser = async (role, isVerified) => {
-    const user = await db.user.create({data:{name:"CI only",email:randomUUID()+"@example.invalid",passwordHash:"not-a-login-password",role,isVerified}});
+  const makeUser = async (role, isVerified, mfa=false) => {
+    const user = await db.user.create({data:{name:"CI only",email:randomUUID()+"@example.invalid",passwordHash:"not-a-login-password",role,isVerified,...(mfa?{totpEnabled:true,totpSecret:"fixture-only"}:{})}});
     ids.push(user.id);
-    const body = Buffer.from(JSON.stringify({uid:user.id,role,epoch:0,exp:Date.now()+60000})).toString("base64url");
+    const body = Buffer.from(JSON.stringify({uid:user.id,role,epoch:0,mfa,exp:Date.now()+180000})).toString("base64url");
     const sig = createHmac("sha256",process.env.SESSION_SECRET).update(body).digest("base64url");
     return {user,cookie:"__Host-dhara_session="+body+"."+sig};
   };
@@ -83,6 +83,22 @@ try {
   assert.equal(cancellations.filter(x=>x.status===200).length,1);
   assert.equal((await db.productBatch.findUnique({where:{id:batch.id}})).qty,10);
   console.log("M4 smoke passed: concurrent checkout replay, changed payload rejection, single stock release");
+  const finance=await makeUser("FINANCE",true,true);
+  const paid=await db.order.create({data:{userId:a.user.id,orderNo:"CI-"+randomUUID(),customerName:"CI only",phone:"9999999999",address:"CI only",city:"Test",pincode:"500001",paymentMethod:"cod",subtotal:100,shipping:0,total:100,status:"delivered",payments:{create:{method:"cod",amount:100,status:"success"}}},include:{payments:true}});
+  const payment=paid.payments[0];
+  const refundRows=await Promise.all(Array.from({length:2},()=>db.refund.create({data:{refundNo:"CI-"+randomUUID(),orderId:paid.id,paymentId:payment.id,amount:60,status:"approved",method:"bank"}})));
+  const processRefund=(id)=>request("/api/admin/refunds?id="+id,finance,"PATCH",{status:"processing"});
+  const claims=await Promise.all(refundRows.map(r=>processRefund(r.id)));
+  assert.equal(claims.filter(r=>r.status===200).length,1);
+  assert.equal(claims.filter(r=>r.status===409).length,1);
+  const winner=refundRows[claims.findIndex(r=>r.status===200)];
+  assert.equal((await processRefund(winner.id)).status,409);
+  assert.equal((await request("/api/admin/refunds?id="+winner.id,finance,"PATCH",{status:"completed"})).status,400);
+  assert.equal((await request("/api/admin/refunds?id="+winner.id,finance,"PATCH",{status:"completed",reference:"CI-UTR"})).status,200);
+  assert.equal((await db.payment.findUnique({where:{id:payment.id}})).status,"partially_refunded");
+  assert.equal((await request("/api/webhooks/razorpay",null,"POST",{})).status,503);
+  assert.equal((await request("/api/payments/razorpay?action=order",a,"POST",{orderId:paid.id})).status,409);
+  console.log("M5 smoke passed: competing refunds, duplicate claim, manual payout evidence, payment ledger and disabled webhook");
   assert.equal((await request("/api/auth/logout",a,"POST")).status,200);
   assert.equal((await request("/api/auth/me",a)).status,401);
   console.log("Smoke passed: storefront, account, admin shell, unverified rejection, MFA enrollment gating, private image isolation, cross-origin rejection and session revocation");
