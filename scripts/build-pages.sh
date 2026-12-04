@@ -51,3 +51,10 @@ for route in admin account demo/admin demo/customer admin/setup policies/privacy
     cp "out/${route}.html" "out/${route}/index.html"
   fi
 done
+if [ -d out/products ]; then
+  for file in out/products/*.html; do
+    [ -f "$file" ] || continue
+    mkdir -p "${file%.html}"
+    cp "$file" "${file%.html}/index.html"
+  done
+fi

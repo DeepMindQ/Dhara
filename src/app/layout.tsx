@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     "organic India",
   ],
   alternates: {
-    canonical: `${BASE_PATH}/`,
+    canonical: process.env.SITE_URL??(process.env.NODE_ENV==="production"?"https://dharanatural.com":"http://localhost:3000"),
   },
   robots: PREVIEW ? { index: false, follow: false } : {
     index: true,

@@ -336,7 +336,7 @@ export function ProductDialog() {
   const [wished, setWished] = React.useState(false);
 
   const item = slug
-    ? (products.find((p) => p.slug === slug) ?? itemFor(slug))
+    ? (products.find((p) => p.slug === slug) ?? (PREVIEW?itemFor(slug):undefined))
     : undefined;
 
   React.useEffect(() => {

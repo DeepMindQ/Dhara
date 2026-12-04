@@ -16,16 +16,14 @@ export const useProductStore = create<State>((set) => ({
   items: [],
   hydrate: (items) =>
     set({
-      items: items.length
-        ? items
-        : CATALOG.map((c) => ({ ...c, id: c.slug }) as Product),
+      items: items,
     }),
 }));
 
 /** Resolve a product by slug from the hydrated list (falls back to the
     bundled catalog before hydration). */
 export const productIn = (items: Product[], slug: string): Product | undefined =>
-  items.find((p) => p.slug === slug) ?? itemFor(slug);
+  items.find((p) => p.slug === slug) ?? (process.env.NEXT_PUBLIC_BACKEND==="1"?undefined:itemFor(slug));
 
 const itemFor = (slug: string): Product | undefined => {
   const c = CATALOG.find((x) => x.slug === slug);

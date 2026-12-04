@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { MapPin, Plus, Check, Sparkles, Eye, Flame } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -99,15 +100,9 @@ function ProductCard({ product }: { product: Product }) {
 
       <div className="flex flex-1 flex-col p-4">
         <h3 className="font-display text-[1.05rem] font-semibold leading-snug text-forest">
-          <button
-            type="button"
-            className="cursor-pointer text-left transition-colors hover:text-leaf-dark"
-            onClick={() => openProduct(product.slug)}
-          >
-            {product.name}
-          </button>
+          <Link className="cursor-pointer text-left transition-colors hover:text-leaf-dark" href={"/products/"+encodeURIComponent(product.slug)}>{product.name}</Link>
         </h3>
-        <button
+        {process.env.NEXT_PUBLIC_BACKEND!=="1"&&<button
           type="button"
           className="mt-1 inline-flex items-center gap-1.5"
           onClick={() => openProduct(product.slug)}
@@ -120,7 +115,7 @@ function ProductCard({ product }: { product: Product }) {
           <span className="text-[0.68rem] font-medium text-muted-foreground">
             ({rating.count})
           </span>
-        </button>
+        </button>}
         <p className="mt-1 line-clamp-1 text-[0.78rem] text-muted-foreground">
           {product.tagline}
         </p>
