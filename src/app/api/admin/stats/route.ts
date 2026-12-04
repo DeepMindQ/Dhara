@@ -52,6 +52,7 @@ export async function GET(req:Request) {
       products.map((p) => p.id),
       settings.minShelfLifeDays
     );
+    const rules=await db.reorderRule.findMany();const thresholds=new Map(rules.map(r=>[r.productId+":"+r.packId,r.minimum]));
     const lowStockPacks = products.flatMap((p) =>
       packsOf(p)
         .map((pk) => ({
@@ -59,8 +60,9 @@ export async function GET(req:Request) {
           slug: p.slug,
           pack: pk.label,
           stock: availability.get(`${p.id}:${pk.id}`) ?? 0,
+          minimum:thresholds.get(p.id+":"+pk.id)??5,
         }))
-        .filter((r) => r.stock <= 5)
+        .filter((r) => r.stock <= r.minimum)
     );
 
     const pendingOrders = orders.filter((o) =>

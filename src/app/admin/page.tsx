@@ -15,6 +15,7 @@ import { Leaf, Store, Lock, Loader2 } from "lucide-react";
 import { Overview } from "@/components/admin/overview";
 import { OrdersTab } from "@/components/admin/orders";
 import { ProductsTab } from "@/components/admin/products";
+import {InventoryIntelligence} from "@/components/admin/inventory-intelligence";
 import { InventoryTab } from "@/components/admin/inventory";
 import { CustomersTab } from "@/components/admin/customers";
 import { ReturnsTab, RefundsTab } from "@/components/admin/returns";
@@ -141,6 +142,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"fulfilment",label:"Fulfilment & dispatch",module:"orders",group:"Commerce",node:<OrdersTab fulfilment canManage={me.role!=="FINANCE"} initialStatus={target.status} initialQuery={target.query}/>},
     {id:"products",label:"Product catalogue",module:"products",group:"Commerce",node:<ProductsTab/>},
     {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab/>},
+    {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)}/>},
     {id:"customers",label:"Customers",module:"customers",group:"Customer experience",node:<CustomersTab/>},
     {id:"returns",label:"Returns & replacements",module:"returns",group:"Customer experience",node:<ReturnsTab/>},
     {id:"tickets",label:"Support tickets",module:"support",group:"Customer experience",node:<TicketsTab/>},
