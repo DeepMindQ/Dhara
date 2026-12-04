@@ -18,6 +18,8 @@ const schema = z.object({
   companyAddress: z.string().trim().min(2).max(200).optional(),
   companyPhone: z.string().trim().max(20).optional(),
   companyEmail: z.string().trim().email().optional(),
+  dispatchAddress:z.string().trim().max(300).optional(),
+  dispatchPhone:z.string().trim().max(20).optional(),
   gstin: z.string().trim().max(20).optional(),
   cin: z.string().trim().max(30).optional(),
   fssai: z.string().trim().max(30).optional(),

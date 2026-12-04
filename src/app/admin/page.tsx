@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ConsoleWorkspace } from "@/components/admin/console-workspace";
-import { Leaf, Store, LogOut, Lock, Loader2 } from "lucide-react";
+import { Leaf, Store, Lock, Loader2 } from "lucide-react";
 import { Overview } from "@/components/admin/overview";
 import { OrdersTab } from "@/components/admin/orders";
 import { ProductsTab } from "@/components/admin/products";

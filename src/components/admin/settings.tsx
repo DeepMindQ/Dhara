@@ -23,6 +23,8 @@ type Settings = {
   companyAddress: string;
   companyPhone: string;
   companyEmail: string;
+  dispatchAddress: string;
+  dispatchPhone: string;
   gstin: string;
   cin: string;
   fssai: string;
@@ -245,7 +247,9 @@ export function SettingsTab() {
         {field("Company phone", "companyPhone")}
         {field("Company address", "companyAddress")}
         {field("Company email", "companyEmail")}
-        {field("GSTIN", "gstin", { hint: "Empty = simple invoice; filled = full GST tax invoice with CGST/SGST breakup" })}
+        {field("Dispatch / return address", "dispatchAddress",{hint:"Verified physical sender address including PIN; printed on parcel labels."})}
+        {field("Dispatch contact", "dispatchPhone")}
+        {field("GSTIN", "gstin", { hint: "Verified merchant GSTIN; statutory documents are registered separately" })}
         {field("FSSAI licence", "fssai")}
         {field("CIN", "cin")}
         {field("Support email", "supportEmail")}

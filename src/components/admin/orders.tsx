@@ -11,7 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Truck, FileText, Ban, Package } from "lucide-react";
+import { ShipmentTracking } from "@/components/shipment-tracking";
+import { Truck, FileText, Ban, Package, Printer } from "lucide-react";
 import { StatusChip, Toolbar, Pager, EmptyRow, Loading, api, rupees, fmtDate } from "./shared";
 
 type AdminOrder = {
@@ -75,7 +76,9 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false}
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [detail, setDetail] = React.useState<AdminOrder | null>(null);
   const [transitions, setTransitions] = React.useState<string[]>([]);
+  const [selected,setSelected]=React.useState<string[]>([]);
   const pageSize = 20;
+  const printSelected=(kind:string,size="a4")=>{const ids=selected.filter(id=>rows.some(r=>r.id===id));if(ids.length)window.open("/api/admin/fulfilment/print?kind="+kind+"&size="+size+"&ids="+encodeURIComponent(ids.join(",")),"_blank","noopener,noreferrer");};
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -120,6 +123,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false}
         }
       />
 
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3"><Printer className="h-4 w-4 text-leaf-dark"/><span className="text-sm font-medium">{selected.filter(id=>rows.some(r=>r.id===id)).length} selected</span>{[["label","a4","A4 labels"],["label","thermal","4 × 6 labels"],["packing","a4","Packing slips"],["picking","a4","Picking slips"],["manifest","a4","Manifest"]].map(([kind,size,label])=><Button key={label} size="sm" variant="outline" disabled={!selected.some(id=>rows.some(r=>r.id===id))} onClick={()=>printSelected(kind,size)}>{label}</Button>)}</div>
       {error ? <div className="rounded-xl border p-6">Orders could not be loaded. <button className="underline" onClick={()=>void load()}>Retry</button></div> : loading ? (
         <Loading />
       ) : (
@@ -128,6 +132,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false}
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="p-3"><input type="checkbox" aria-label="Select all visible orders" checked={rows.length>0&&rows.every(r=>selected.includes(r.id))} onChange={e=>setSelected(e.target.checked?rows.map(r=>r.id):[])}/></th>
                   <th className="px-4 py-2.5">Order</th>
                   <th className="px-4 py-2.5">Customer</th>
                   <th className="px-4 py-2.5">Items</th>
@@ -139,7 +144,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false}
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <EmptyRow colSpan={7} text="No orders match these filters." />
+                  <EmptyRow colSpan={8} text="No orders match these filters." />
                 ) : (
                   rows.map((o) => (
                     <tr
@@ -147,7 +152,8 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false}
                       onClick={() => openDetail(o)}
                       className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
                     >
-                      <td className="px-4 py-2.5 font-semibold text-forest">{o.orderNo}</td>
+                      <td className="p-3" onClick={e=>e.stopPropagation()}><input type="checkbox" aria-label={"Select "+o.orderNo} checked={selected.includes(o.id)} onChange={e=>setSelected(prev=>e.target.checked?[...prev,o.id]:prev.filter(id=>id!==o.id))}/></td>
+                      <td className="px-4 py-2.5"><button className="font-semibold text-forest hover:underline" onClick={e=>{e.stopPropagation();openDetail(o);}}>{o.orderNo}</button>{o.trackingNumber&&<p className="text-xs text-muted-foreground">AWB {o.trackingNumber}</p>}</td>
                       <td className="px-4 py-2.5">
                         <span className="text-forest/90">{o.customerName}</span>
                         <span className="ml-1 text-xs text-muted-foreground">· {o.city}</span>
@@ -201,7 +207,7 @@ function OrderDetail({
 }) {
   const [busy, setBusy] = React.useState(false);
   const [tracking, setTracking] = React.useState(order.trackingNumber ?? "");
-  const [courier, setCourier] = React.useState(order.courier ?? "");
+  const [courier, setCourier] = React.useState(order.courier ?? "Xpressbees");
   const [eta, setEta] = React.useState(order.expectedDelivery?.slice(0, 10) ?? "");
   const [cancelOpen, setCancelOpen] = React.useState(false);
   const [cancelReason, setCancelReason] = React.useState("");
@@ -269,6 +275,7 @@ function OrderDetail({
             </div>
           </div>
 
+          <div className="flex flex-wrap gap-2 rounded-xl border bg-card p-3"><p className="w-full text-xs font-semibold uppercase tracking-wider text-muted-foreground">Print centre</p>{[["label","a4","A4 address label"],["label","thermal","4 × 6 address label"],["picking","a4","Picking slip"],["packing","a4","Packing slip"]].map(([kind,size,label])=><Button key={label} asChild size="sm" variant="outline"><a href={"/api/admin/fulfilment/print?kind="+kind+"&size="+size+"&ids="+encodeURIComponent(order.id)} target="_blank" rel="noreferrer"><Printer className="mr-1 h-3.5 w-3.5"/>{label}</a></Button>)}</div>
           {/* items */}
           <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
             <p className="font-semibold text-forest">Items</p>
@@ -349,7 +356,7 @@ function OrderDetail({
             <div>
               <p className="mb-1.5 font-semibold text-forest">Move order forward</p>
               <div className="flex flex-wrap gap-2">
-                {transitions.map((t) => (
+                {transitions.filter(t=>t!=="shipped"&&t!=="returned").map((t) => (
                   <Button
                     key={t}
                     size="sm"
@@ -374,6 +381,7 @@ function OrderDetail({
             </div>
           )}
 
+          <ShipmentTracking courier={order.courier} awb={order.trackingNumber}/>
           {/* tracking */}
           <div className="grid gap-2 rounded-xl border border-border/70 bg-secondary/30 p-3 sm:grid-cols-3">
             <div>
@@ -382,7 +390,7 @@ function OrderDetail({
                 className="mt-1 bg-card"
                 value={courier}
                 onChange={(e) => setCourier(e.target.value)}
-                placeholder="Delhivery"
+                placeholder="Xpressbees"
               />
             </div>
             <div>
@@ -407,6 +415,7 @@ function OrderDetail({
               <Truck className="mr-1 h-3.5 w-3.5" aria-hidden />
               Save tracking & notify buyer
             </Button>
+            {transitions.includes("shipped")&&<Button className="sm:col-span-3" disabled={busy||!tracking.trim()||!courier.trim()} onClick={()=>{if(window.confirm("Confirm the packed parcel has been physically handed over to the courier?"))void patch({status:"shipped",trackingNumber:tracking,courier,expectedDelivery:eta?new Date(eta).toISOString():""},"Dispatch recorded");}}>Confirm courier handover</Button>}
           </div>
 
           {/* footer actions */}

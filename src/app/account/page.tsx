@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
+import {ShipmentTracking} from "@/components/shipment-tracking";
 import { useCart } from "@/lib/cart";
 import type { Pack, Product } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -315,7 +316,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   const live = orders.filter((o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status));
   const inTransit = orders.filter((o) => ["shipped", "out_for_delivery", "ready", "processing", "confirmed", "placed"].includes(o.status));
   const delivered = orders.filter((o) => ["delivered", "returned"].includes(o.status));
-  const activeReturns = returns.filter((r) => ["requested", "approved", "picked_up"].includes(r.status));
+  const activeReturns = returns.filter((r) => ["requested", "approved", "picked_up","replacement_shipped"].includes(r.status));
   const pendingRefund = returns
     .flatMap((r) => r.refunds)
     .filter((f) => ["pending", "approved", "processing"].includes(f.status))
@@ -323,7 +324,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
 
   const stats = [
     { label: "Total Orders", value: String(live.length), icon: Package },
-    { label: "In Transit", value: String(inTransit.length), icon: Truck },
+    { label: "Active Orders", value: String(inTransit.length), icon: Truck },
     { label: "Delivered", value: String(delivered.length), icon: BadgeCheck },
     { label: "Wishlist", value: String(wishlist.length), icon: Heart },
     { label: "Active Returns", value: String(activeReturns.length), icon: RotateCcw },
@@ -336,7 +337,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
       <header className="border-b border-cream bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
-            <p className="font-display text-2xl text-forest">My Account</p>
+            <p className="font-display text-2xl text-forest">My Dhara</p>
             <p className="text-sm text-forest/70">
               {user ? `Namaste, ${user.name.split(" ")[0]}` : "…"} · {user?.email}
             </p>
@@ -378,6 +379,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        <section className="mb-5 rounded-2xl bg-[#214334] p-5 text-white sm:p-7"><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#e1d1aa]">Your everyday essentials</p><h1 className="mt-2 font-display text-2xl sm:text-3xl">Welcome to My Dhara</h1><p className="mt-1 text-sm text-[#dce8df]">Track deliveries, manage your orders and get help in one place.</p></section>
         {/* KPI cards */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {stats.map((s) => (
@@ -409,6 +411,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
 
           {/* ——— Overview ——— */}
           <TabsContent value="overview" className="mt-5 space-y-6">
+            {inTransit.length>0&&<section className="rounded-2xl border border-cream bg-background p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs uppercase tracking-wider text-leaf-dark">Latest active order</p><h2 className="mt-1 font-display text-xl text-forest">{inTransit[0].orderNo}</h2></div><StatusBadge status={inTransit[0].status}/></div><div className="my-4"><StatusTrack status={inTransit[0].status}/></div>{inTransit[0].expectedDelivery&&<p className="mb-3 text-sm text-forest/70">Estimated delivery: {new Date(inTransit[0].expectedDelivery).toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"})}</p>}<ShipmentTracking courier={inTransit[0].courier} awb={inTransit[0].trackingNumber}/><Button className="mt-3" variant="outline" onClick={()=>setTab("orders")}>View all orders</Button></section>}
             <section aria-labelledby="recent-orders">
               <h2 className="font-display text-lg text-forest" id="recent-orders">
                 My recent orders
@@ -579,7 +582,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                     </div>
                     <p className="mt-1 text-sm text-forest/80">
                       {r.reason}
-                      {r.replacementShipment&&<p className="text-xs">Replacement tracking: {JSON.parse(r.replacementShipment).courier} · {JSON.parse(r.replacementShipment).trackingNumber}</p>}
+                      {r.replacementShipment&&<ShipmentTracking courier={JSON.parse(r.replacementShipment).courier} awb={JSON.parse(r.replacementShipment).trackingNumber}/>}
                       {r.refundable > 0 && (
                         <span className="ml-2 font-semibold text-leaf-dark">
                           {r.type === "return" ? `expected refund ${rupees(r.refundable)}` : "replacement"}
@@ -745,12 +748,7 @@ function OrderDialog({
 
           {(order.trackingNumber || order.expectedDelivery) && (
             <div className="rounded-xl border border-cream bg-background p-3.5">
-              {order.trackingNumber && (
-                <p className="flex items-center gap-2 text-sm font-semibold text-forest">
-                  <Truck className="h-4 w-4 text-leaf-dark" aria-hidden />
-                  {order.courier} · AWB {order.trackingNumber}
-                </p>
-              )}
+              <ShipmentTracking courier={order.courier} awb={order.trackingNumber}/>
               {order.expectedDelivery && (
                 <p className="mt-1 text-sm text-forest/70">
                   Expected delivery: {new Date(order.expectedDelivery).toDateString()}
@@ -824,7 +822,7 @@ function OrderDialog({
               <Button asChild variant="outline" className="border-leaf/40 text-leaf-dark">
                 <a href={`/api/orders/${order.orderNo}/invoice`} target="_blank" rel="noreferrer">
                   <FileText className="mr-1 h-4 w-4" aria-hidden />
-                  Tax invoice
+                  Order invoice
                 </a>
               </Button>
             )}

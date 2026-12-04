@@ -7,6 +7,8 @@ export type StoreSettings = {
   companyAddress: string;
   companyPhone: string;
   companyEmail: string;
+  dispatchAddress: string;
+  dispatchPhone: string;
   gstin: string; // empty until the owner fills it — invoices adapt
   cin: string;
   fssai: string;
@@ -36,6 +38,8 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   companyAddress: "Farm-direct · Andhra Pradesh & Telangana, India",
   companyPhone: "+91 90000 00000",
   companyEmail: "care@dharanaturals.in",
+  dispatchAddress: "",
+  dispatchPhone: "",
   gstin: "",
   cin: "",
   fssai: "",
