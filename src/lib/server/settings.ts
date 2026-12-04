@@ -4,6 +4,8 @@ import {DEFAULT_SEARCH} from "@/lib/search-settings";
 import { db } from "@/lib/db";
 
 export type StoreSettings = {
+  analyticsEnabled:boolean;
+  analyticsMeasurementId:string;
   searchTitle: string;
   searchDescription: string;
   googleVerification: string;
@@ -41,6 +43,8 @@ const KEY = "store";
 
 export const DEFAULT_SETTINGS: StoreSettings = {
   ...DEFAULT_SEARCH,
+  analyticsEnabled:false,
+  analyticsMeasurementId:"",
   merchantFeedApproved: false,
   companyName: "Dhara Naturals",
   companyAddress: "Farm-direct · Andhra Pradesh & Telangana, India",

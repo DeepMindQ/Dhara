@@ -1,6 +1,9 @@
 "use client";
 
 import * as React from "react";
+import {AnalyticsConsent} from "./analytics-consent";
+import {trackCommerce} from "@/lib/analytics-client";
+import {useCart} from "@/lib/cart";
 import { Header } from "./header";
 import { Hero } from "./hero";
 import { TrustStrip } from "./trust-strip";
@@ -27,7 +30,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { useUI } from "@/lib/ui";
 const PREVIEW = process.env.NEXT_PUBLIC_BACKEND !== "1";
 
-export function Storefront({ products }: { products: Product[] }) {
+export function Storefront({ products,analyticsId="" }: { products: Product[];analyticsId?:string }) {
   const [checkoutOpen, setCheckoutOpen] = React.useState(false);
   const hydrate = useProductStore((s) => s.hydrate);
   const authOpen = useUI(s => s.authOpen);
@@ -57,9 +60,10 @@ export function Storefront({ products }: { products: Product[] }) {
         <Faq />
         <Ticker />
       </main>
+      <AnalyticsConsent id={analyticsId}/>
       <Footer />
       <WhatsAppFab />
-      <CartDrawer onCheckout={() => setCheckoutOpen(true)} />
+      <CartDrawer onCheckout={() => {trackCommerce("begin_checkout",useCart.getState().items.map(i=>({item_id:i.productId+":"+i.packId,price:i.unitPrice,quantity:i.qty})));setCheckoutOpen(true);}} />
       <ProductDialog />
       {PREVIEW ? (
         <Dialog open={checkoutOpen || authOpen || accountOpen} onOpenChange={(open) => {
