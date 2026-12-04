@@ -16,7 +16,7 @@ export function mixedBundleMoney(groups:PurchaseGroup[],shipping:number){
  }
  if(merged.size>30)throw Error("Expanded basket exceeds 30 distinct packs");
  const lines=[...merged.values()],subtotalPaise=lines.reduce((n,l)=>n+paise(l.lineTotal),0),discountPaise=lines.reduce((n,l)=>n+l.discountPaise,0),shippingPaise=paise(shipping);
- const items=lines.map(l=>{const net=l.netPaise,d=100+l.taxRate,tax=Number((BigInt(net)*BigInt(l.taxRate)*2n+BigInt(d))/(BigInt(d)*2n));return {grossPaise:paise(l.lineTotal),discountPaise:l.discountPaise,netPaise:net,taxPaise:tax,taxablePaise:net-tax,taxRate:l.taxRate};});
+ const items=lines.map(l=>{const net=l.netPaise,d=100+l.taxRate,tax=Number((BigInt(net)*BigInt(l.taxRate)*BigInt(2)+BigInt(d))/(BigInt(d)*BigInt(2)));return {grossPaise:paise(l.lineTotal),discountPaise:l.discountPaise,netPaise:net,taxPaise:tax,taxablePaise:net-tax,taxRate:l.taxRate};});
  return {lines,money:{version:2,subtotalPaise,discountPaise,shippingPaise,totalPaise:subtotalPaise-discountPaise+shippingPaise,merchandiseTaxPaise:items.reduce((n,l)=>n+l.taxPaise,0),items}};
 }
 export function quantityShare(net:number,totalQty:number,offset:number,qty:number){
