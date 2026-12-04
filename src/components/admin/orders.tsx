@@ -85,6 +85,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
   const [detail, setDetail] = React.useState<AdminOrder | null>(null);
   const [transitions, setTransitions] = React.useState<string[]>([]);
   const [selected,setSelected]=React.useState<string[]>([]);
+  const [scan,setScan]=React.useState("");
   const [source,setSource]=React.useState("");const [payment,setPayment]=React.useState("");const [sort,setSort]=React.useState("-createdAt");
   const [columns,setColumns]=React.useState({items:true,payment:true,placed:true});
   type View={name:string;status:string;source:string;payment:string;sort:string;columns:typeof columns};
@@ -116,12 +117,13 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
     })();
   }, [openId]);
 
-  const openDetail = (o: AdminOrder) => setOpenId(o.id);
+  const openDetail = (o: AdminOrder) => {setDetail(null);setOpenId(o.id);};
 
   return (
     <div className="space-y-4">
       {canManage&&!fulfilment&&<div className="flex justify-end"><OfflineOrder onCreated={()=>void load()}/></div>}
       {fulfilment&&<div className="rounded-xl border bg-card p-4"><h2 className="text-lg font-semibold text-forest">Offline fulfilment workbench</h2><p className="mt-1 text-sm text-muted-foreground">Pick, pack, print and register the courier handover. Use Xpressbees for live movement.</p><div className="mt-3 flex flex-wrap gap-2">{[["confirmed","Pick"],["processing","Pack"],["ready","Ready to dispatch"],["shipped","Dispatched"],["out_for_delivery","Out for delivery"],["exceptions","Exceptions"],["delivered","Delivered"]].map(([id,label])=><Button key={id} size="sm" variant={status===id?"default":"outline"} onClick={()=>{setStatus(id);setPage(1);}}>{label}</Button>)}</div></div>}
+      {fulfilment&&<form className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3" onSubmit={e=>{e.preventDefault();if(scan.trim()){setQ(scan.trim());setStatus("all");setSource("");setPayment("");setFrom("");setTo("");setPage(1);setScan("");}}}><Input className="max-w-xs" aria-label="Scan internal order barcode" value={scan} onChange={e=>setScan(e.target.value)} placeholder="Scan or enter order reference"/><Button type="submit" disabled={!scan.trim()}>Find scanned order</Button><span className="text-xs text-muted-foreground">Keyboard-wedge barcode scanner or manual entry.</span></form>}
       <Toolbar
         q={q}
         setQ={v=>{setQ(v);setPage(1);}}

@@ -40,10 +40,12 @@ export async function GET(req:Request) {
     const periodConfirmed=paidOrders.filter(o=>inPeriod(o.createdAt));
     const previousConfirmed=previousStart&&start?paidOrders.filter(o=>+o.createdAt>=+previousStart&&+o.createdAt<+start):[];
     const cancelled = periodOrders.filter((o) => o.status === "cancelled");
-    const grossSales = sumPaise(periodConfirmed.map(o=>o.total))/100;
+    const grossPaise=sumPaise(periodConfirmed.map(o=>o.total));
+    const grossSales=grossPaise/100;
     const previousGross=sumPaise(previousConfirmed.map(o=>o.total))/100;
-    const refundTotal = sumPaise(refunds.filter(r=>r.status==="completed"&&inPeriod(r.processedAt)).map(r=>r.amount))/100;
-    const netSales = (paise(grossSales)-paise(refundTotal))/100;
+    const refundedPaise=sumPaise(refunds.filter(r=>r.status==="completed"&&inPeriod(r.processedAt)).map(r=>r.amount));
+    const refundTotal=refundedPaise/100;
+    const netSales=(grossPaise-refundedPaise)/100;
 
     const settings = await getSettings();
     const availability = await packAvailability(

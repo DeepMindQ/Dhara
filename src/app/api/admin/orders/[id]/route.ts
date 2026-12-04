@@ -107,6 +107,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
         const fresh=await tx.order.findUniqueOrThrow({where:{id:order.id}});
         if(fresh.status!==order.status)throw json({error:"Order changed; refresh"},409);
+        if(input.packing&&!(fresh.status==="processing"&&input.status==="ready"))throw json({error:"Packing evidence is only recorded while packing or ready"},409);
+        if(input.status!=="shipped"&&(input.trackingNumber!==undefined||input.courier!==undefined))throw json({error:"Save tracking separately before dispatch"},409);
         if(input.status==="shipped"){
           if(!fresh.packingEvidence)throw json({error:"Packing evidence missing; record checklist before dispatch"},409);
           const awb=input.trackingNumber??fresh.trackingNumber??"",carrier=input.courier??fresh.courier??"";

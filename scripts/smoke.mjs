@@ -192,6 +192,11 @@ try {
   assert.equal((await offline(ops,{...offlineBody,city:"Other city"})).status,409);
   await db.order.delete({where:{id:offlineId}});
   console.log("D3 smoke passed: staff-only offline checkout, idempotency, source and customer isolation");
+  assert.equal((await request(opath,ops,"PATCH",{trackingNumber:"NEW-123",courier:"Other"})).status,409);
+  const periodStats=await request("/api/admin/stats?period=7",ops);assert.equal(periodStats.status,200);assert.equal((await periodStats.json()).period.days,7);
+  assert.equal((await request("/api/admin/orders?from=2026-02-30",ops)).status,400);
+  const channel=await request("/api/admin/orders?source=website&payment=cod",ops);assert.equal(channel.status,200);assert.ok((await channel.json()).orders.every(o=>o.source==="website"&&o.paymentMethod==="cod"));
+  console.log("D2/D3 smoke passed: scoped period, filter validation and channel filters");
   console.log("D3/D4 smoke passed: packing, handover and delivery evidence, safe customer timeline");
   console.log("D4 smoke passed: authorized label, thermal page size, cancelled order rejection, customer isolation");
   console.log("M5/M6 additional smoke passed: fractional settlement, replacement allocation, support isolation and expired email retry protection");
