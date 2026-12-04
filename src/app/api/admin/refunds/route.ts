@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/server/roles";
 import { audit } from "@/lib/server/audit";
 import { notify } from "@/lib/server/notify";
 import { sendTemplateEmail } from "@/lib/server/email";
-import { createRzpRefund, razorpayEnabled } from "@/lib/server/razorpay";
+import { createRzpRefund, razorpayEnabled, rupeesToPaise } from "@/lib/server/razorpay";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 
@@ -66,73 +66,40 @@ export async function PATCH(req: Request) {
     if (!parsed.success) return json({ error: "Invalid refund update" }, 400);
     const input = parsed.data;
 
-    let gatewayRefundId = refund.gatewayRefundId;
-    let gateway = refund.gateway;
-    let error: string | undefined;
-
-    // "processing" on a Razorpay payment EXECUTES the gateway refund.
-    if (
-      input.status === "processing" &&
-      refund.payment &&
-      refund.payment.gateway === "razorpay" &&
-      refund.payment.gatewayPaymentId &&
-      !refund.payment.gatewayPaymentId.startsWith("sim_") &&
-      !gatewayRefundId
-    ) {
-      if (!razorpayEnabled()) {
-        return json({ error: "Razorpay is not configured — cannot execute this gateway refund" }, 503);
+    const realGateway = refund.order.paymentMethod === "razorpay" && !refund.payment?.gatewayPaymentId?.startsWith("sim_");
+    if (realGateway && input.status === "completed") return json({error:"Gateway refund completion requires verified provider evidence"},409);
+    if (realGateway && input.status === "processing" && (!razorpayEnabled() || !refund.payment?.gatewayPaymentId)) return json({error:"Gateway refund is unavailable"},503);
+    if (input.status === "completed" && !input.reference && !refund.reference && !refund.payment?.gatewayPaymentId?.startsWith("sim_")) return json({error:"Manual payout reference required"},400);
+    const updated = await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${refund.orderId} FOR UPDATE`;
+      const current=await tx.refund.findUniqueOrThrow({where:{id},include:{payment:true}});
+      const allowed:Record<string,string[]>={pending:["approved","failed"],approved:["processing","failed"],processing:realGateway?[]:["completed"],failed:[]};
+      if (!(allowed[current.status]??[]).includes(input.status)) throw json({error:"Refund transition unavailable; reconcile uncertain gateway outcomes before retrying"},409);
+      if (input.status==="processing" || input.status==="completed") {
+        const payment=current.payment;
+        if (!payment || payment.orderId!==current.orderId || !["success","partially_refunded"].includes(payment.status) || !Number.isSafeInteger(current.amount) || current.amount<=0) throw json({error:"Captured payment required"},409);
+        const other=await tx.refund.aggregate({where:{paymentId:payment.id,id:{not:id},status:{in:["processing","completed"]}},_sum:{amount:true}});
+        if ((other._sum.amount??0)+current.amount>payment.amount) throw json({error:"Refund exceeds remaining captured amount"},409);
       }
-      try {
-        const rzpRefund = await createRzpRefund(refund.payment.gatewayPaymentId, refund.amount);
-        gatewayRefundId = rzpRefund.id;
-        gateway = "razorpay";
-      } catch (e) {
-        error = (e as Error).message;
-        const failed = await db.refund.update({
-          where: { id },
-          data: { status: "failed", note: `Gateway refund failed: ${error.slice(0, 200)}` },
-        });
-        await audit(actor, "refund.gateway_failed", "refund", refund.id, {
-          after: { error: error.slice(0, 300) },
-        });
-        return json({ error: `Gateway refund failed: ${error}`, refund: failed }, 502);
+      const changed=await tx.refund.update({where:{id},data:{status:input.status,reference:input.reference??current.reference,note:input.note??current.note,...(input.status==="completed"||input.status==="failed"?{processedAt:new Date()}:{}),...(realGateway && input.status==="processing"?{gateway:"razorpay"}:{})}});
+      if(input.status==="completed" && current.payment){
+        const sum=await tx.refund.aggregate({where:{paymentId:current.payment.id,status:"completed"},_sum:{amount:true}});
+        await tx.payment.update({where:{id:current.payment.id},data:{status:(sum._sum.amount??0)===current.payment.amount?"refunded":"partially_refunded"}});
       }
-    }
-
-    const updated = await db.refund.update({
-      where: { id },
-      data: {
-        status: input.status,
-        ...(gatewayRefundId ? { gatewayRefundId } : {}),
-        ...(gateway ? { gateway } : {}),
-        reference: input.reference ?? gatewayRefundId ?? refund.reference,
-        note: input.note ?? refund.note,
-        processedAt: ["completed", "failed"].includes(input.status) ? new Date() : refund.processedAt,
-      },
+      return changed;
     });
-
-    // Recompute the payment ledger state from all completed refunds.
-    if (input.status === "completed" && refund.paymentId) {
-      await db.$transaction(async (tx) => {
-        const completed = await tx.refund.findMany({
-          where: { paymentId: refund.paymentId!, status: "completed" },
-        });
-        const refundedTotal = completed.reduce((n, r) => n + r.amount, 0);
-        const payment = await tx.payment.findUnique({ where: { id: refund.paymentId! } });
-        if (payment) {
-          await tx.payment.update({
-            where: { id: payment.id },
-            data: {
-              status:
-                refundedTotal >= payment.amount
-                  ? "refunded"
-                  : refundedTotal > 0
-                    ? "partially_refunded"
-                    : payment.status,
-            },
-          });
-        }
-      });
+    // A durable processing claim precedes the external call. On unknown outcome,
+    // do not release the balance or retry blindly; reconcile via provider first.
+    let final=updated;
+    if(realGateway && input.status==="processing"){
+      try{
+        const remote=await createRzpRefund(refund.payment!.gatewayPaymentId!,refund.amount,"normal",refund.id);
+        if(!remote.id || remote.payment_id!==refund.payment!.gatewayPaymentId || remote.amount!==rupeesToPaise(refund.amount) || remote.currency!=="INR" || !["pending","processed"].includes(remote.status)) throw Error("Unmatched refund response");
+        final=await db.refund.update({where:{id},data:{gatewayRefundId:remote.id,reference:remote.id,note:"Awaiting verified refund webhook"}});
+      }catch{
+        await db.refund.updateMany({where:{id,status:"processing"},data:{note:"Gateway outcome uncertain — finance reconciliation required. Do not issue another refund."}});
+        return json({error:"Refund outcome uncertain; check Razorpay dashboard before further action"},502);
+      }
     }
 
     await notify(
@@ -140,7 +107,7 @@ export async function PATCH(req: Request) {
       "refund",
       `Refund ${refund.refundNo} — ${input.status}`,
       input.status === "completed"
-        ? `₹${refund.amount} has been refunded${updated.reference ? ` (ref ${updated.reference})` : ""}. It reaches your account in 2–5 working days.`
+        ? `₹${refund.amount} has been refunded${final.reference ? ` (ref ${final.reference})` : ""}. It reaches your account in 2–5 working days.`
         : `Your refund of ₹${refund.amount} is now ${input.status}.`
     );
     if (input.status === "completed") {
@@ -149,18 +116,18 @@ export async function PATCH(req: Request) {
         amount: `₹${refund.amount}`,
         orderNo: refund.order.orderNo,
         status: "processed",
-        reference: updated.reference ?? "—",
+        reference: final.reference ?? "—",
       }).catch(() => undefined);
     }
     await audit(actor, `refund.${input.status}`, "refund", refund.id, {
       before: { status: refund.status },
       after: {
         status: input.status,
-        reference: updated.reference,
-        gatewayRefundId: gatewayRefundId ?? null,
+        reference: final.reference,
+        gatewayRefundId: final.gatewayRefundId ?? null,
       },
     });
 
-    return json({ refund: updated });
+    return json({ refund: final });
   });
 }

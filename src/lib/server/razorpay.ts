@@ -71,16 +71,18 @@ export type RzpRefund = { id: string; amount: number; currency: string; status: 
 export async function createRzpRefund(
   gatewayPaymentId: string,
   amountRupees?: number,
-  speed: "normal" | "optimum" = "normal"
+  speed: "normal" | "optimum" = "normal",
+  idempotencyKey?: string
 ): Promise<RzpRefund> {
   if (!razorpayEnabled()) throw new Error("Razorpay is not configured");
   const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(gatewayPaymentId)}/refund`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: authHeader() },
+    headers: { "content-type": "application/json", authorization: authHeader(), ...(idempotencyKey ? {"X-Refund-Idempotency":idempotencyKey} : {}) },
     signal: AbortSignal.timeout(15000),
     body: JSON.stringify({
       ...(amountRupees ? { amount: rupeesToPaise(amountRupees) } : {}),
       speed,
+      ...(idempotencyKey ? {receipt:idempotencyKey} : {}),
     }),
   });
   if (!res.ok) {

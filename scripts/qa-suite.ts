@@ -438,7 +438,7 @@ async function main() {
     const whBody = {
       id: evId,
       event: "payment.captured",
-      payload: { payment: { entity: { id: whPayId, order_id: pay2.data.gatewayOrderId, method: "upi", amount: o2.data.total * 100 } } },
+      payload: { payment: { entity: { id: whPayId, order_id: pay2.data.gatewayOrderId, method: "upi", amount: o2.data.total * 100, currency:"INR", status:"captured" } } },
     };
     const wh1 = await webhook(whBody);
     check("signed payment.captured webhook → 200", wh1.status === 200 && wh1.data?.ok === true, j(wh1.data));

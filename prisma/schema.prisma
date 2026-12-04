@@ -307,7 +307,7 @@ model Refund {
   status          String // pending | approved | processing | completed | failed
   method          String? // original | upi | bank
   gateway         String? // razorpay | manual
-  gatewayRefundId String? // rfnd_xxx
+  gatewayRefundId String? @unique // rfnd_xxx
   reference       String? // bank UTR / gateway refund id
   note            String?
   createdAt       DateTime @default(now())
