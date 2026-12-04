@@ -14,6 +14,7 @@ import { ConsoleWorkspace } from "@/components/admin/console-workspace";
 import { Leaf, Store, Lock, Loader2 } from "lucide-react";
 import {SalesIntelligenceTab} from "@/components/admin/sales-intelligence";
 import { Overview } from "@/components/admin/overview";
+import {LogisticsInsightsTab} from "@/components/admin/logistics-insights";
 import { OrdersTab } from "@/components/admin/orders";
 import {WebsiteContent} from "@/components/admin/website-content";
 import {BundlePlans} from "@/components/admin/bundle-plans";
@@ -147,6 +148,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
   const entries=[
     {id:"overview",label:"Overview",module:"dashboard",group:"Workspace",node:<Overview onNavigate={navigate}/>},
     {id:"orders",label:"Orders",module:"orders",group:"Commerce",node:<OrdersTab canManage={me.role!=="FINANCE"} initialStatus={target.status} initialQuery={target.query}/>},
+    {id:"logistics-insights",label:"Order & Logistics Command Centre",module:"orders",group:"Commerce",node:<LogisticsInsightsTab onNavigate={navigate}/>},
     {id:"fulfilment",label:"Fulfilment & dispatch",module:"orders",group:"Commerce",node:<OrdersTab fulfilment canManage={me.role!=="FINANCE"} initialStatus={target.status} initialQuery={target.query}/>},
     {id:"products",label:"Product catalogue",module:"products",group:"Commerce",node:<ProductsTab/>},
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bulk-prices",label:"Bulk price revisions",module:"products",group:"Commerce",node:<BulkPrices/>}]:[]),
