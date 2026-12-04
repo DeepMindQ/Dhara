@@ -29,10 +29,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone, TicketPercent, CreditCard, MapPin, FlaskConical } from "lucide-react";
+import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone, TicketPercent, CreditCard, MapPin, FlaskConical, Clock } from "lucide-react";
 import { useCart, cartSubtotal } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
 import {configuredShipping,useCheckoutConfig} from "@/lib/checkout-config";
+import {verifyCheckoutCapture} from "@/lib/checkout-payment";
 import { COUPONS } from "@/lib/social";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
 import type { CartItem } from "@/lib/types";
@@ -387,77 +388,47 @@ export function CheckoutDialog({
           }).catch(() => {});
         }
 
-        // Razorpay flow: order sits in payment_pending until the gateway
-        // callback is verified server-side (HMAC) or the webhook lands.
-        // Without gateway keys (dev) the server answers mode:"simulation"
-        // and the dev payment simulator panel drives the same state machine.
-        if (values.paymentMethod === "razorpay" && data.orderId) {
+        // An order reference is not evidence of a captured payment.
+        // Any ambiguous result is shown as pending reconciliation, never COD or paid.
+        let paymentPending=values.paymentMethod==="razorpay";
+        if(paymentPending&&data.status==="placed")paymentPending=false;
+        if(paymentPending&&data.orderId&&["payment_pending","payment_failed"].includes(data.status)){
           try {
-            const rz = await fetch("/api/payments/razorpay?action=order", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ orderId: data.orderId }),
-            });
-            const rzData = (await rz.json()) as GatewayOrder;
-            if (rz.ok && rzData.gatewayOrderId) {
-              if (rzData.mode === "simulation") {
-                // Dev simulator: defer the success screen until the payment
-                // resolves through /api/dev/simulate-payment.
-                setSim({
-                  orderId: data.orderId,
-                  orderNo: data.orderNo,
-                  total: data.total,
-                  itemCount: items.reduce((s, i) => s + i.qty, 0),
-                  phone: values.phone,
-                  expectedDelivery: data.expectedDelivery,
-                  gatewayOrderId: rzData.gatewayOrderId,
-                  amountPaise: rzData.amountPaise,
-                });
-                setSimFailed(false);
-                setSubmitting(false);
-                return;
-              }
-              await new Promise<void>((resolve) => {
-                const s = document.createElement("script");
-                s.src = "https://checkout.razorpay.com/v1/checkout.js";
-                s.onload = () => resolve();
-                s.onerror = () => resolve();
-                document.body.appendChild(s);
+            const rz=await fetch("/api/payments/razorpay?action=order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({orderId:data.orderId})});
+            const rzData=(await rz.json()) as GatewayOrder;
+            if(rz.ok&&rzData.gatewayOrderId&&rzData.mode==="simulation"){
+              setSim({orderId:data.orderId,orderNo:data.orderNo,total:data.total,itemCount:data.itemCount??items.reduce((n,i)=>n+i.qty,0),phone:values.phone,expectedDelivery:data.expectedDelivery,gatewayOrderId:rzData.gatewayOrderId,amountPaise:rzData.amountPaise});
+              setSimFailed(false);setSubmitting(false);return;
+            }
+            if(rz.ok&&rzData.mode==="razorpay"&&rzData.gatewayOrderId&&rzData.keyId&&rzData.amountPaise){
+              type Constructor=new(o:Record<string,unknown>)=>{open:()=>void};
+              const getGateway=()=>(window as unknown as {Razorpay?:Constructor}).Razorpay;
+              if(!getGateway())await new Promise<void>(resolve=>{
+                const script=document.createElement("script");script.src="https://checkout.razorpay.com/v1/checkout.js";
+                const finish=()=>{window.clearTimeout(timeout);script.onload=null;script.onerror=null;resolve();};
+                const timeout=window.setTimeout(()=>{script.remove();finish();},15000);
+                script.onload=finish;script.onerror=finish;document.body.appendChild(script);
               });
-              const RazorpayCtor = (window as unknown as { Razorpay?: new (o: Record<string, unknown>) => { open: () => void } }).Razorpay;
-              if (RazorpayCtor) {
-                await new Promise<void>((resolve) => {
-                  const rzp = new RazorpayCtor({
-                    key: rzData.keyId,
-                    order_id: rzData.gatewayOrderId,
-                    amount: rzData.amountPaise,
-                    currency: "INR",
-                    name: "Dhara Naturals",
-                    description: `Order ${data.orderNo}`,
-                    prefill: { name: values.customerName, contact: values.phone, email: values.email || undefined },
-                    theme: { color: "#2f5233" },
-                    modal: { ondismiss: () => resolve() },
-                    handler: async (response: Record<string, string>) => {
-                      await fetch("/api/payments/razorpay", {
-                        method: "PATCH",
-                        headers: { "content-type": "application/json" },
-                        body: JSON.stringify(response),
-                      });
-                      resolve();
+              const RazorpayCtor=getGateway();
+              if(RazorpayCtor){
+                paymentPending=!(await new Promise<boolean>(resolve=>{
+                  let verifying=false,settled=false;
+                  const finish=(verified:boolean)=>{if(!settled){settled=true;resolve(verified);}};
+                  const rzp=new RazorpayCtor({
+                    key:rzData.keyId,order_id:rzData.gatewayOrderId,amount:rzData.amountPaise,currency:"INR",name:"Dhara Naturals",description:`Order ${data.orderNo}`,
+                    prefill:{name:values.customerName,contact:values.phone,email:values.email||undefined},theme:{color:"#2f5233"},
+                    modal:{ondismiss:()=>{if(!verifying)finish(false);}},
+                    handler:async(response:Record<string,string>)=>{
+                      if(settled||verifying)return;verifying=true;
+                      const controller=new AbortController(),timer=window.setTimeout(()=>controller.abort(),20000);
+                      try{finish(await verifyCheckoutCapture(response,fetch,controller.signal));}finally{window.clearTimeout(timer);}
                     },
                   });
                   rzp.open();
-                });
-                toast.success("Payment received — order confirmed!");
+                }));
               }
-            } else {
-              toast.info(
-                "Order saved. Online payment is not enabled yet — pay on delivery instead."
-              );
             }
-          } catch {
-            toast.info("Order saved — we could not start online payment. Pay on delivery.");
-          }
+          } catch { /* The stored order remains the source of truth. */ }
         }
 
         setPlaced({
@@ -467,12 +438,13 @@ export function CheckoutDialog({
           phone: values.phone,
           expectedDelivery: data.expectedDelivery,
           orderId: data.orderId,
+          paymentPending,
         });
         clear();
         setCoupon(null);
         setCouponInput("");
         setCouponMsg("");
-        toast.success("Order placed!");
+        if(paymentPending)toast.info("Order saved; payment not yet confirmed. Check My Account before paying again.");else toast.success(values.paymentMethod==="razorpay"?"Payment received — order confirmed!":"Order placed!");
         setSubmitting(false);
         return;
       } catch {
@@ -514,6 +486,8 @@ export function CheckoutDialog({
   };
 
   const handleClose = (nextOpen: boolean) => {
+    if(!nextOpen&&submitting)return;
+    if(!nextOpen&&sim){clear();setCoupon(null);setCouponInput("");setCouponMsg("");toast.info("Order saved; check its payment status in My Account before paying again.");}
     if (!nextOpen && (placed || sim)) resetAll();
     onOpenChange(nextOpen);
   };
@@ -523,17 +497,15 @@ export function CheckoutDialog({
       <DialogContent className="max-h-[92vh] overflow-y-auto rounded-2xl sm:max-w-lg">
         {placed ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-gold to-gold-dark shadow-lg">
-              <PartyPopper className="h-7 w-7 text-espresso-deep" aria-hidden="true" />
+            <div className={"flex h-16 w-16 items-center justify-center rounded-full "+(placed.paymentPending?"bg-amber-100 text-amber-900":"bg-gradient-to-br from-gold to-gold-dark shadow-lg")}>
+              {placed.paymentPending?<Clock className="h-7 w-7" aria-hidden="true"/>:<PartyPopper className="h-7 w-7 text-espresso-deep" aria-hidden="true" />}
             </div>
             <DialogHeader className="items-center space-y-1.5">
               <DialogTitle className="font-display text-2xl text-forest">
-                Thank you!
+                {placed.paymentPending?"Order saved — payment not confirmed":"Thank you!"}
               </DialogTitle>
               <DialogDescription>
-                Your order is on its way from the farm. We will call{" "}
-                <span className="font-semibold text-forest">+91 {placed.phone}</span>{" "}
-                to confirm delivery.
+                {placed.paymentPending?<>Your order reference is saved. Payment may be pending or require reconciliation. Check My Account before paying again; do not create a duplicate order. If money was debited, contact support with this reference.</>:<>Your order has been received. We will call{" "}<span className="font-semibold text-forest">+91 {placed.phone}</span>{" "}to confirm delivery.</>}
               </DialogDescription>
             </DialogHeader>
             <div className="mt-2 w-full space-y-3 rounded-xl border border-border/70 bg-secondary/40 p-4">
@@ -547,7 +519,7 @@ export function CheckoutDialog({
                 <span className="font-medium text-muted-foreground">Items</span>
                 <span className="font-semibold tabular-nums text-forest">{placed.itemCount}</span>
               </div>
-              {placed.expectedDelivery && (
+              {!placed.paymentPending&&placed.expectedDelivery && (
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-medium text-muted-foreground">Expected delivery</span>
                   <span className="font-semibold text-forest">
@@ -566,12 +538,12 @@ export function CheckoutDialog({
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <PackageCheck className="h-4 w-4 text-leaf-dark" aria-hidden="true" />
               {BACKEND_ON && user
-                ? "Track it any time from My Account — Orders."
+                ? placed.paymentPending?"Payment status is updated from verified gateway evidence.":"Track it any time from My Account — Orders."
                 : "Keep your order number handy for delivery updates."}
             </p>
             {BACKEND_ON && user && (
               <Button asChild variant="outline" className="w-full rounded-full border-leaf/40 text-leaf-dark">
-                <a href="/account?tab=orders">Track this order</a>
+                <a href="/account?tab=orders">{placed.paymentPending?"Check order & payment status":"Track this order"}</a>
               </Button>
             )}
             {supportPhone&&<Button
