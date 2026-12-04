@@ -166,6 +166,7 @@ model Order {
   subtotal        Int // tax-inclusive
   shipping        Int
   discount        Int       @default(0)
+  financialSnapshot String? // immutable merchandise calculation in paise
   taxTotal        Int       @default(0) // GST included in subtotal (CGST+SGST)
   total          Int
   status          String    @default("placed")

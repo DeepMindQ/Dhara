@@ -4,18 +4,20 @@
 import { db } from "@/lib/db";
 import { json, guarded, getSessionUser } from "@/lib/server/auth";
 import { getSettings } from "@/lib/server/settings";
+import { can } from "@/lib/server/roles";
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const rupees = (n: number) =>
-  `₹${n.toLocaleString("en-IN")}`;
+  `₹${n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return guarded(async () => {
     const { id } = await params;
     const user = await getSessionUser();
-    const isStaff = ["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"].includes(user?.role ?? "");
+    if (!user) return json({error:"Sign in required"},401);
+    const isStaff = can(user.role,"orders","view");
     const order = await db.order.findFirst({
       where: { OR: [{ id }, { orderNo: id }, { invoiceNo: id }] },
       include: { items: true, payments: true, refunds: true },
@@ -26,18 +28,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     const s = await getSettings();
     const creditId = new URL(req.url).searchParams.get("credit");
-    const refund = creditId ? order.refunds.find((r) => r.id === creditId) : null;
+    const refund = creditId ? order.refunds.find((r) => r.id === creditId && r.status==="completed") : null;
+    if (creditId && !refund) return json({error:"Completed refund not found"},404);
+    if (!creditId && (!order.invoiceNo || ["payment_pending","payment_failed","cancelled"].includes(order.status))) return json({error:"Invoice not available for this order"},409);
 
-    // group items by tax rate for the GST breakup
-    const byRate = new Map<number, { taxable: number; tax: number }>();
-    for (const item of order.items) {
-      const entry = byRate.get(item.taxRate) ?? { taxable: 0, tax: 0 };
-      entry.taxable += item.lineTotal;
-      entry.tax += Math.round((item.lineTotal * item.taxRate) / (100 + item.taxRate));
-      byRate.set(item.taxRate, entry);
-    }
-
-    const title = refund ? "CREDIT NOTE" : s.gstin ? "TAX INVOICE" : "INVOICE";
+    const money=order.financialSnapshot?JSON.parse(order.financialSnapshot):null;
+    const title = refund ? "REFUND RECEIPT" : "ORDER INVOICE";
     const docNo = refund ? refund.refundNo : order.invoiceNo ?? order.orderNo;
 
     const rows = order.items
@@ -50,19 +46,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         </tr>`
       )
       .join("");
-
-    const taxRows = s.gstin
-      ? Array.from(byRate.entries())
-          .map(
-            ([rate, v]) => `<tr>
-              <td>${rate}%</td><td class="r">${rupees(v.taxable)}</td>
-              <td class="r">${rupees(Math.round(v.tax / 2))}</td>
-              <td class="r">${rupees(Math.round(v.tax / 2))}</td>
-              <td class="r">${rupees(v.tax)}</td>
-            </tr>`
-          )
-          .join("")
-      : "";
 
     const paid = order.payments.find((p) => p.status === "success");
     const paymentLabel =
@@ -120,7 +103,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
 <table>
   <thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
-  <tbody>${rows}</tbody>
+  <tbody>${refund ? "" : rows}</tbody>
 </table>
 
 <table class="totals">
@@ -136,21 +119,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 </table>
 
 ${
-  s.gstin && !refund
-    ? `<h2>GST breakup (inclusive)</h2>
-<table>
-  <thead><tr><th>Rate</th><th class="r">Taxable value</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Total tax</th></tr></thead>
-  <tbody>${taxRows}</tbody>
-</table>`
-    : `<p class="muted" style="margin-top:14px">All prices are tax-inclusive. ${
-        s.gstin ? "" : "Add the business GSTIN in Settings to issue full GST tax invoices."
-      }</p>`
+  !refund && money ? `<p class="muted">Merchandise tax included after discount: ${rupees(money.merchandiseTaxPaise/100)}. Statutory GST invoice configuration requires merchant validation.</p>` : refund ? '<p class="muted">Payment refund receipt; not a statutory GST credit note.</p>' : '<p class="muted">Historical order: exact tax snapshot unavailable.</p>'
 }
 
 <p class="muted" style="margin-top:24px">${esc(s.policies.returns)}</p>
 <p class="noprint muted">Print this page (Ctrl/Cmd+P) to save as PDF.</p>
 </body></html>`;
 
-    return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+    return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control":"private, no-store", "content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
   });
 }

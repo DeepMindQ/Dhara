@@ -111,7 +111,7 @@ export async function PATCH(req: Request) {
       fees=gatewayFeeBreakdown(rupeesToPaise(payment.amount),feeExTax+tax,tax);
     }catch{return json({error:"Invalid reconciliation amounts"},400);}
     const date=new Date(input.settlementDate+"T00:00:00+05:30");
-    if(!Number.isFinite(+date)||date.getTime()>Date.now()||bankNetPaise!==fees.expectedNetPaise) return json({error:"Bank credit must match gross less fee and GST; reconcile adjustments separately"},409);
+    if(!Number.isFinite(+date)||new Date(+date+19800000).toISOString().slice(0,10)!==input.settlementDate||date.getTime()>Date.now()||bankNetPaise!==fees.expectedNetPaise) return json({error:"Bank credit must match gross less fee and GST; reconcile adjustments separately"},409);
     if(payment.gateway==="razorpay" && (payment.feePaise!==fees.feePaise || payment.feeTaxPaise!==fees.feeTaxPaise)) return json({error:"Sync provider fees before confirming bank credit"},409);
     const updated=await db.$transaction(async tx=>{
       await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;

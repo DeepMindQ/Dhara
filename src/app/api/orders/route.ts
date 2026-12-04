@@ -9,7 +9,6 @@ import {
   packsOf,
   shippingFor,
   validateCoupon,
-  taxIncluded,
   expectedDelivery,
   nextInvoiceNo,
 } from "@/lib/server/orders";
@@ -26,6 +25,7 @@ import { env } from "@/lib/env";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { isServiceablePin } from "@/lib/server/serviceability";
+import { orderMoney } from "@/lib/server/order-money";
 
 const itemSchema = z.object({
   productId: z.string().min(1),
@@ -74,7 +74,6 @@ export async function POST(req: Request) {
     // Resolve every line against the live catalog so prices are computed
     // server-side (never trust client totals).
     let subtotal = 0;
-    let taxTotal = 0;
     const lines: {
       productId: string;
       packId: string;
@@ -101,9 +100,7 @@ export async function POST(req: Request) {
       const prior = lines.find(l=>l.productId===product.id && l.packId===it.packId);
       if (prior) return json({error:"Duplicate product pack; combine quantities before checkout"},400);
       const lineTotal = pack.price * it.qty;
-      const tax = taxIncluded(lineTotal, product.taxRate);
       subtotal += lineTotal;
-      taxTotal += tax;
       lines.push({
         productId: product.id,
         packId: it.packId,
@@ -137,7 +134,10 @@ export async function POST(req: Request) {
       }
     }
 
-    const total = subtotal + shipping - discount;
+    const money = orderMoney(lines,discount,shipping);
+    const taxTotal = Math.round(money.merchandiseTaxPaise/100);
+    const total = money.totalPaise/100;
+    if(total<=0 || money.totalPaise>2147483647) return json({error:"Order amount outside supported range"},400);
     const status = input.paymentMethod === "razorpay" ? "payment_pending" : "placed";
     const eta = await expectedDelivery();
     const settings = await getSettings();
@@ -220,6 +220,7 @@ export async function POST(req: Request) {
               shipping,
               discount,
               taxTotal,
+              financialSnapshot: JSON.stringify(money),
               total,
               status,
               expectedDelivery: eta,
