@@ -145,7 +145,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"products",label:"Product catalogue",module:"products",group:"Commerce",node:<ProductsTab/>},
     {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab/>},
     {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)}/>},
-    {id:"customers",label:"Customers",module:"customers",group:"Customer experience",node:<CustomersTab/>},
+    {id:"customers",label:"Customer 360 & CRM",module:"customers",group:"Customer experience",node:<CustomersTab canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)} onOrder={no=>navigate("orders","all",no)}/>},
     {id:"returns",label:"Returns & replacements",module:"returns",group:"Customer experience",node:<ReturnsTab/>},
     {id:"tickets",label:"Support tickets",module:"support",group:"Customer experience",node:<TicketsTab/>},
     {id:"reviews",label:"Reviews",module:"reviews",group:"Customer experience",node:<ReviewsTab/>},

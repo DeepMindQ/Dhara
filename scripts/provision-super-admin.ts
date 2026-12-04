@@ -25,9 +25,9 @@ async function main() {
       throw new Error(`${email} is not a staff account`);
     await db.user.update({
       where: { id: user.id },
-      data: { totpEnabled: false, totpSecret: null },
+      data: { totpEnabled: false, totpSecret: null,totpLastStep:-1,sessionEpoch:{increment:1} },
     });
-    console.log(`✓ 2FA disabled for ${email} — they can log in with password only and re-enable 2FA from Settings.`);
+    console.log(`✓ 2FA disabled for ${email} — existing sessions revoked; staff must complete MFA enrollment before accessing the workspace.`);
     return;
   }
 

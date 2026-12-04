@@ -5,6 +5,7 @@ import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { audit, snap } from "@/lib/server/audit";
 import { z } from "zod";
+import {customerMetrics} from "@/lib/server/customer-metrics";
 import type { Prisma } from "@prisma/client";
 
 export async function GET(req: Request) {
@@ -13,12 +14,12 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const q = url.searchParams.get("q")?.trim() ?? "";
     const status = url.searchParams.get("status") ?? "";
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-    const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 20)));
+    const bounded=(value:string|null,fallback:number,min:number,max:number)=>{const n=Number(value??fallback);return Number.isSafeInteger(n)?Math.min(max,Math.max(min,n)):fallback;};
+    const page=bounded(url.searchParams.get("page"),1,1,100000),pageSize=bounded(url.searchParams.get("pageSize"),20,5,100);
 
     const where: Prisma.UserWhereInput = {
       role: "CUSTOMER",
-      ...(q ? { OR: [{ name: { contains: q } }, { email: { contains: q } }, { phone: { contains: q } }] } : {}),
+      ...(q ? { OR: [{ name: { contains: q,mode:"insensitive" } }, { email: { contains: q,mode:"insensitive" } }, { phone: { contains: q } }] } : {}),
       ...(status === "blocked" ? { isActive: false } : status === "active" ? { isActive: true } : {}),
     };
 
@@ -47,25 +48,12 @@ export async function GET(req: Request) {
     const ids = customers.map((c) => c.id);
     const orders = await db.order.findMany({
       where: { userId: { in: ids } },
-      select: { userId: true, total: true, status: true, createdAt: true },
+      select: { userId: true, total: true, status: true, createdAt: true,payments:{select:{amount:true,status:true}},refunds:{select:{amount:true,status:true}} },
     });
-    const byCustomer = new Map<string, { orders: number; spent: number; last: Date | null }>();
-    for (const o of orders) {
-      if (!o.userId || ["cancelled", "payment_failed"].includes(o.status)) continue;
-      const agg = byCustomer.get(o.userId) ?? { orders: 0, spent: 0, last: null };
-      agg.orders += 1;
-      agg.spent += o.total;
-      if (!agg.last || o.createdAt > agg.last) agg.last = o.createdAt;
-      byCustomer.set(o.userId, agg);
-    }
-
+    const byCustomer=new Map<string,typeof orders>();
+    for(const o of orders){if(!o.userId)continue;const list=byCustomer.get(o.userId)??[];list.push(o);byCustomer.set(o.userId,list);}
     return json({
-      customers: customers.map((c) => ({
-        ...c,
-        orders: byCustomer.get(c.id)?.orders ?? 0,
-        spent: byCustomer.get(c.id)?.spent ?? 0,
-        lastOrder: byCustomer.get(c.id)?.last ?? null,
-      })),
+      customers:customers.map(c=>({...c,...customerMetrics(byCustomer.get(c.id)??[])})),
       total,
       page,
       pageSize,
@@ -84,7 +72,7 @@ export async function PATCH(req: Request) {
     if (!user || user.role !== "CUSTOMER") return json({ error: "Customer not found" }, 404);
     const updated = await db.user.update({
       where: { id: user.id },
-      data: { isActive: parsed.data.isActive },
+      data: { isActive: parsed.data.isActive,sessionEpoch:{increment:1} },
     });
     await audit(actor, parsed.data.isActive ? "customer.unblock" : "customer.block", "user", user.id, {
       before: { isActive: user.isActive },

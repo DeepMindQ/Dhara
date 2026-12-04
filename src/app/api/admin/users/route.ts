@@ -64,6 +64,10 @@ const patchSchema = z.object({
   id: z.string().min(1),
   role: z.enum(["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"]).optional(),
   isActive: z.boolean().optional(),
+  resetMfa:z.literal(true).optional(),
+  revokeSessions:z.literal(true).optional(),
+  unlock:z.literal(true).optional(),
+  reason:z.string().trim().min(8).max(300).optional(),
 });
 
 export async function PATCH(req: Request) {
@@ -75,19 +79,22 @@ export async function PATCH(req: Request) {
     const user = await db.user.findUnique({ where: { id: input.id } });
     if (!user || !(ADMIN_ROLES as readonly string[]).includes(user.role))
       return json({ error: "Staff member not found" }, 404);
-    if (user.id === actor.id && (input.role || input.isActive === false))
+    if((input.resetMfa||input.revokeSessions||input.unlock)&&!input.reason)return json({error:"Provide a reason for this security action"},400);
+    if (user.id === actor.id && (input.role || input.isActive === false||input.resetMfa||input.revokeSessions||input.unlock))
       return json({ error: "You cannot change your own role or disable yourself" }, 400);
     const updated = await db.user.update({
       where: { id: user.id },
       data: {
         ...(input.role ? { role: input.role } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        ...(input.resetMfa?{totpEnabled:false,totpSecret:null,totpLastStep:-1}:{}),
+        ...(input.unlock?{loginAttempts:0,lockedUntil:null}:{}),
         sessionEpoch: { increment: 1 },
       },
     });
     await audit(actor, "staff.update", "user", user.id, {
       before: snap(user as unknown as Record<string, unknown>),
-      after: { role: updated.role, isActive: updated.isActive },
+      after: { role: updated.role, isActive: updated.isActive,resetMfa:input.resetMfa??false,revokeSessions:input.revokeSessions??false,unlock:input.unlock??false,reason:input.reason },
     });
     return json({ ok: true });
   });
