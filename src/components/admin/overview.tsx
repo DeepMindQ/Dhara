@@ -4,7 +4,7 @@
 // status breakdown, action-required queue and low-stock list. All values
 // from /api/admin/stats — database transactions only.
 import * as React from "react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, Legend } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Package,
@@ -35,6 +35,8 @@ type Stats = {
     couponUsage: number;
   };
   salesSeries: { month: string; total: number }[];
+  channelSeries?:{name:string;orders:number;value:number}[];
+  collectionSeries?:{name:string;value:number}[];
   statusBreakdown: Record<string, number>;
   actionRequired: {
     newOrders: number;
@@ -99,7 +101,7 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
 
   const actions = [
     { label: "New orders", value: stats.actionRequired.newOrders, tone: "gold", target:"orders",status:"placed" },
-    { label: "Low-stock products", value: stats.actionRequired.lowStock, tone: "red",target:"inventory" },
+    { label: "Low-stock products", value: stats.actionRequired.lowStock, tone: "red",target:"inventory-intelligence" },
     { label: "Return requests", value: stats.actionRequired.returnRequests, tone: "gold",target:"returns" },
     { label: "Pending refunds", value: stats.actionRequired.pendingRefunds, tone: "gold",target:"refunds" },
     { label: "Support tickets", value: stats.actionRequired.supportTickets, tone: "gold",target:"tickets" },
@@ -183,6 +185,7 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
         </Card>
       </div>
 
+      <div className="grid gap-4 xl:grid-cols-3">{[{title:"Order lifecycle · current",data:Object.entries(stats.statusBreakdown).map(([name,value])=>({name:name.replaceAll("_"," "),value})),currency:false},{title:"Sales channels · selected period",data:stats.channelSeries??[],currency:true},{title:"Recorded collections · selected period",data:stats.collectionSeries??[],currency:true}].map(chart=><Card key={chart.title} className="rounded-xl"><CardHeader><CardTitle className="text-base">{chart.title}</CardTitle></CardHeader><CardContent>{chart.data.some(d=>d.value>0)?<div className="h-64"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chart.data} dataKey="value" nameKey="name" innerRadius={45} outerRadius={78}>{chart.data.map((d,i)=><Cell key={d.name} fill={["#214334","#73966a","#bd9753","#467a88","#a46b52","#929b94"][i%6]}/>)}</Pie><Tooltip formatter={v=>chart.currency?rupees(Number(v)):Number(v)}/><Legend wrapperStyle={{fontSize:11}}/></PieChart></ResponsiveContainer></div>:<p className="py-12 text-center text-sm text-muted-foreground">No recorded activity in this view.</p>}</CardContent></Card>)}</div>
       <div className="grid gap-4 lg:grid-cols-3">
         {/* order status */}
         <Card className="rounded-xl border-border/70 bg-card shadow-sm">
@@ -202,7 +205,7 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
         {/* low stock */}
         <Card className="rounded-xl border-border/70 bg-card shadow-sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold text-forest">Low stock (≤ 5)</CardTitle>
+            <CardTitle className="text-base font-semibold text-forest">Low stock · configured thresholds</CardTitle>
           </CardHeader>
           <CardContent className="space-y-1.5 text-sm">
             {stats.lowStockList.length === 0 ? (

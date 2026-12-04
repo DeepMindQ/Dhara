@@ -18,6 +18,7 @@ type Staff = {
   email: string;
   role: string;
   isActive: boolean;
+  totpEnabled:boolean;
   lastLoginAt: string | null;
   createdAt: string;
 };
@@ -32,15 +33,15 @@ const ROLE_SCOPE: Record<string, string> = {
 export function StaffTab({ meId }: { meId: string }) {
   const [rows, setRows] = React.useState<Staff[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [error,setError]=React.useState(false);
+  const [query,setQuery]=React.useState("");
   const [open, setOpen] = React.useState(false);
   const [form, setForm] = React.useState({ name: "", email: "", password: "", role: "OPERATIONS" });
   const [busy, setBusy] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const { data } = await api<{ staff: Staff[] }>("/api/admin/users");
-    setRows(data.staff ?? []);
-    setLoading(false);
+    try{const {ok,data}=await api<{staff:Staff[]}>("/api/admin/users");if(!ok)throw Error();setRows(data.staff??[]);setError(false);}catch{setError(true);}finally{setLoading(false);}
   }, []);
 
   React.useEffect(() => {
@@ -78,13 +79,15 @@ export function StaffTab({ meId }: { meId: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
+      <div className="grid gap-3 sm:grid-cols-3">{[["Employee accounts",rows.length],["Active employees",rows.filter(s=>s.isActive).length],["Awaiting MFA enrollment",rows.filter(s=>s.isActive&&!s.totpEnabled).length]].map(([label,value])=><div key={label} className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="text-2xl font-semibold">{value}</p></div>)}</div>
+      <p className="text-sm text-muted-foreground">Create employee login accounts, assign responsibilities and manage access. Staff must enrol in two-factor authentication before entering the production workspace.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2"><Input className="max-w-xs" placeholder="Find employee by name or email" value={query} onChange={e=>setQuery(e.target.value)}/>
         <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setOpen(true)}>
           <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
-          New staff account
+          Create employee
         </Button>
       </div>
-      {loading ? (
+      {error?<div className="rounded-xl border p-4">Employee directory unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>:loading ? (
         <Loading />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
@@ -102,7 +105,7 @@ export function StaffTab({ meId }: { meId: string }) {
               {rows.length === 0 ? (
                 <EmptyRow colSpan={5} text="No staff accounts." />
               ) : (
-                rows.map((s) => (
+                rows.filter(s=>(s.name+" "+s.email+" "+s.role).toLowerCase().includes(query.toLowerCase())).map((s) => (
                   <tr key={s.id} className="border-b border-border/40 last:border-0">
                     <td className="px-4 py-2.5">
                       <p className="font-semibold text-forest">
@@ -140,7 +143,7 @@ export function StaffTab({ meId }: { meId: string }) {
                         }`}
                       >
                         {s.isActive ? "active" : "disabled"}
-                      </span>
+                      </span><p className="mt-1 text-xs text-muted-foreground">{s.totpEnabled?"MFA enrolled":"MFA enrollment required"}</p>
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex justify-end">
@@ -187,7 +190,7 @@ export function StaffTab({ meId }: { meId: string }) {
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
           <DialogContent className="max-w-md rounded-2xl bg-background">
             <DialogHeader>
-              <DialogTitle className="font-display text-lg text-forest">New staff account</DialogTitle>
+              <DialogTitle className="font-display text-lg text-forest">Create employee</DialogTitle>
             </DialogHeader>
             <div className="space-y-2.5">
               <div>

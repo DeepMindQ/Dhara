@@ -1,0 +1,8 @@
+# Commercial release gate — 4 December 2026
+Actual authenticated application is the deliverable; static demo is not acceptance evidence. Baseline 764abb0 passed 43 tests and production smoke. Do not declare M5–M10 complete on that evidence alone.
+M5: offline signed payment tests, paise accounting, verified tax-document register, reconciliation present; real Razorpay test/live capture, refund, settlement and accountant GST approval still required.
+M6: stock, orders, printing, delivery, staff/RBAC, customer support and outbox present; end-to-end staff/customer browser acceptance, physical print and operational process validation pending.
+M7: product routes, unique canonical/sitemap, actual offers/availability, non-index private routes and dashboard/report improvements in next revision; campaign attribution, consent/analytics, real XLSX export, SEO audit, approved product/merchant content outstanding.
+M8: Node 22 + PostgreSQL runtime; GoDaddy advertises managed Node and private preview with MySQL included. External PostgreSQL connectivity, migrations, encrypted environment, process start, HTTPS and scheduler must be verified on actual host. Do not switch to MySQL without a separately tested migration. Use a real PostgreSQL database, not bundled embedded Postgres.
+M9: browser acceptance for all roles and customer journeys, test mode payment provider, accessibility/mobile, security, backup/restore, real catalogue and release freeze pending.
+M10: no commercial traffic until all prior gates accepted, domain/brand rights, approved business information, licensed goods, verified email domain and real payment/settlement credentials. No secret in Git.

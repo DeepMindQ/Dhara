@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyRow, Loading, api } from "./shared";
 import { Download, FileBarChart } from "lucide-react";
+import {BarChart,Bar,CartesianGrid,ResponsiveContainer,XAxis,YAxis,Tooltip} from "recharts";
 
 const REPORTS = [
   ["sales", "Sales (daily / weekly / monthly)"],
@@ -35,15 +36,13 @@ export function ReportsTab() {
   const [to, setTo] = React.useState("");
   const [report, setReport] = React.useState<Report | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [error,setError]=React.useState(false);
   const [sort, setSort] = React.useState<{ col: string; dir: 1 | -1 } | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
     const url = `/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}`;
-    const { data } = await api<Report>(url);
-    setReport(data);
-    setSort(null);
-    setLoading(false);
+    try{const {ok,data}=await api<Report>(url);if(!ok)throw Error();setReport(data);setSort(null);setError(false);}catch{setError(true);setReport(null);}finally{setLoading(false);}
   }, [type, granularity, from, to]);
 
   React.useEffect(() => {
@@ -124,7 +123,8 @@ export function ReportsTab() {
         </p>
       )}
 
-      {loading ? (
+      {!loading&&report&&rows.length>0&&["sales","products","categories","order_status"].includes(type)&&<section className="rounded-xl border bg-card p-4"><h2 className="font-semibold">Visual analysis · {type==="sales"?"Order value less completed refunds":type==="order_status"?"Orders by status":"Gross merchandise value"}</h2><p className="text-xs text-muted-foreground">First 20 rows in current sort order.</p><div className="mt-4 h-72"><ResponsiveContainer width="100%" height="100%"><BarChart data={rows.slice(0,20)}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey={report.columns[0]} tick={{fontSize:10}}/><YAxis tick={{fontSize:11}}/><Tooltip/><Bar dataKey={type==="sales"?"net_sales":type==="order_status"?"orders":"revenue"} fill="#214334" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div></section>}
+      {error?<div className="rounded-xl border p-4">Report unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>:loading ? (
         <Loading />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">

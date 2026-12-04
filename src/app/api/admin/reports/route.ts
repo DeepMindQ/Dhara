@@ -14,7 +14,8 @@ type Row = Record<string, string | number | undefined>;
 
 const toCsv = (columns: string[], rows: Row[]) => {
   const cell = (v: string | number | undefined) => {
-    const s = String(v ?? "");
+    const raw = String(v ?? "");
+    const s=typeof v==="string"&&/^[\s]*[=+\-@\t\r]/.test(raw)?"\u0027"+raw:raw;
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [columns.join(","), ...rows.map((r) => columns.map((c) => cell(r[c])).join(","))].join("\n");
@@ -30,10 +31,9 @@ export async function GET(req: Request) {
     const format = url.searchParams.get("format") ?? "json";
     const granularity = url.searchParams.get("granularity") ?? "month";
 
-    const range = {
-      ...(from ? { gte: new Date(from) } : {}),
-      ...(to ? { lte: new Date(`${to}T23:59:59`) } : {}),
-    };
+    const valid=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(+new Date(d))&&new Date(d).toISOString().slice(0,10)===d;
+    if((from&&!valid(from))||(to&&!valid(to))||(from&&to&&from>to))return json({error:"Invalid reporting dates"},400);
+    const range={...(from?{gte:new Date(from+"T00:00:00+05:30")} : {}),...(to?{lt:new Date(+new Date(to+"T00:00:00+05:30")+86400000)}:{})};
 
     const orders = await db.order.findMany({
       where: Object.keys(range).length ? { createdAt: range } : {},
@@ -77,24 +77,25 @@ export async function GET(req: Request) {
         }));
       summary = `Net ₹${(Array.from(bucket.values()).reduce((n,x)=>n+x.net,0)/100).toFixed(2)} across ${live.length} live orders`;
     } else if (type === "products" || type === "categories") {
+      const categories=new Map((await db.product.findMany({select:{id:true,category:true}})).map(p=>[p.id,p.category]));
       const byKey = new Map<string, { units: number; revenue: number; orders: number }>();
       for (const o of orders) {
         if (["cancelled", "payment_failed","payment_pending"].includes(o.status)) continue;
+        const seen=new Set<string>();
         for (const item of o.items) {
-          const key = type === "products" ? item.name : "category";
-          const name = type === "products" ? item.name : (item as { category?: string }).category ?? "—";
-          void key;
+          const qty=item.qty-item.qtyCancelled;if(qty<=0)continue;
+          const name = type === "products" ? item.name : categories.get(item.productId??"")??"Unclassified";
           const b = byKey.get(name) ?? { units: 0, revenue: 0, orders: 0 };
-          b.units += item.qty;
-          b.revenue += item.lineTotal;
-          b.orders += 1;
+          b.units += qty;
+          b.revenue += paise(item.unitPrice)*qty;
+          if(!seen.has(name)){b.orders++;seen.add(name);}
           byKey.set(name, b);
         }
       }
       columns = [type === "products" ? "product" : "category", "units", "orders", "revenue"];
       rows = Array.from(byKey.entries())
         .sort((a, b) => b[1].revenue - a[1].revenue)
-        .map(([name, v]) => ({ [type === "products" ? "product" : "category"]: name, ...v }));
+        .map(([name, v]) => ({ [type === "products" ? "product" : "category"]: name, ...v,revenue:v.revenue/100 }));
       summary = `${rows.length} ${type} rows`;
     } else if (type === "order_status") {
       const counts = new Map<string, number>();
@@ -282,6 +283,7 @@ export async function GET(req: Request) {
       return new Response(toCsv(columns, rows), {
         headers: {
           "content-type": "text/csv; charset=utf-8",
+          "cache-control":"private, no-store",
           "content-disposition": `attachment; filename="dhara-${type}-${new Date().toISOString().slice(0, 10)}.csv"`,
         },
       });
@@ -292,12 +294,13 @@ export async function GET(req: Request) {
 }
 
 function bucketKey(d: Date, granularity: string): string {
+  d=new Date(+d+19800000);
   if (granularity === "day") return d.toISOString().slice(0, 10);
   if (granularity === "week") {
     const monday = new Date(d);
-    const day = (d.getDay() + 6) % 7;
-    monday.setDate(d.getDate() - day);
+    const day = (d.getUTCDay() + 6) % 7;
+    monday.setUTCDate(d.getUTCDate() - day);
     return monday.toISOString().slice(0, 10);
   }
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }

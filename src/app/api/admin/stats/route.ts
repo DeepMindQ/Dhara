@@ -102,7 +102,12 @@ export async function GET(req:Request) {
       include: { items: true },
     });
 
+    const channel=new Map<string,{name:string;orders:number;value:number}>();
+    for(const o of periodConfirmed){const v=channel.get(o.source)??{name:o.source,orders:0,value:0};v.orders++;v.value+=paise(o.total);channel.set(o.source,v);}
+    const collections=new Map<string,{name:string;value:number}>();
+    for(const p of payments.filter(p=>inPeriod(p.collectedAt)&&["success","partially_refunded","refunded"].includes(p.status))){const v=collections.get(p.method)??{name:p.method,value:0};v.value+=paise(p.amount);collections.set(p.method,v);}
     return json({
+      channelSeries:[...channel.values()].map(v=>({...v,value:v.value/100})),collectionSeries:[...collections.values()].map(v=>({...v,value:v.value/100})),
       period:{days,from:start?.toISOString()??null,to:end.toISOString(),previousGross,previousOrders:previousConfirmed.length},
       kpis: {
         grossSales,

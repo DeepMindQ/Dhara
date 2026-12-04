@@ -155,7 +155,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"profitability",label:"Finance & profitability",module:"payments",group:"Finance",node:<ProfitabilityTab/>}]:[]),
     {id:"refunds",label:"Refunds",module:"refunds",group:"Finance",node:<RefundsTab/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"tax-docs",label:"GST documents",module:"payments",group:"Finance",node:<TaxDocumentsTab/>}]:[]),
-    {id:"users",label:"Staff & roles",module:"users",group:"Administration",node:<StaffTab meId={me.id}/>},
+    {id:"users",label:"Employees & access",module:"users",group:"Administration",node:<StaffTab meId={me.id}/>},
     {id:"audit",label:"Audit history",module:"audit",group:"Administration",node:<AuditTab/>},
     {id:"settings",label:"Store settings",module:"settings",group:"Administration",node:<SettingsTab/>},
     ...(me.role==="SUPER_ADMIN"?[{id:"email-outbox",label:"Email delivery",module:"settings",group:"Administration",node:<EmailOutboxTab/>}]:[]),
