@@ -116,7 +116,12 @@ export async function PATCH(req: Request) {
           const old=grouped.get(key);grouped.set(key,{productId:original.productId,packId:batch.packId,qty:(old?.qty??0)+line.qty});
         }
         try{
+          await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${current.returnNo},true)`;
           const allocations=await planAndReserveBatches(tx,[...grouped.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,v])=>v),settings.minShelfLifeDays);
+          for(const slice of allocations.flatMap(a=>a.slices)){
+            const receipt=await tx.stockReceipt.findUnique({where:{batchId:slice.batchId}});
+            await tx.replacementCost.create({data:{returnId:current.id,orderId:current.orderId,batchId:slice.batchId,qty:slice.qty,unitCostPaise:receipt?.unitCostPaise??null}});
+          }
           shipment=JSON.stringify({courier:input.courier,trackingNumber:input.trackingNumber,dispatchedAt:new Date(),allocations});
         }catch(e){if(e instanceof InsufficientStockError||e instanceof StockConflictError)throw json({error:"Replacement stock unavailable; refresh inventory"},409);throw e;}
       }

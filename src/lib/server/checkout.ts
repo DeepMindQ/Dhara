@@ -164,6 +164,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
               replayed = true; return prior;
             }
           }
+          await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${checkoutKey??"checkout"},true)`;
           const allocations = await planAndReserveBatches(
             tx,
             lines.map(({productId,packId,qty})=>({productId,packId,qty})).sort((a,b)=>(a.productId+":"+a.packId).localeCompare(b.productId+":"+b.packId)),

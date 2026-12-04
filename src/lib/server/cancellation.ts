@@ -10,6 +10,7 @@ export async function cancelUnpaidOrder(orderId:string,reason:string,allowed:str
     if (!order || !allowed.includes(order.status) || order.payments.some(p=>["success","refunded","partially_refunded"].includes(p.status))) return false;
     await tx.order.update({where:{id:order.id},data:{status:"cancelled",cancelledAt:new Date(),cancelReason:reason}});
     await tx.orderEvent.create({data:{orderId:order.id,kind:"status",status:"cancelled",actorName:"System",detail:reason}});
+    await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${order.orderNo},true)`;
     await releaseBatches(tx,order.items.map(i=>({batchId:i.batchId,qty:i.qty-i.qtyCancelled})).sort((a,b)=>(a.batchId??"").localeCompare(b.batchId??"")));
     for (const item of order.items) await tx.orderItem.update({where:{id:item.id},data:{qtyCancelled:item.qty}});
     await tx.payment.updateMany({where:{orderId,status:{in:["created","pending"]}},data:{status:"failed",failureReason:reason}});

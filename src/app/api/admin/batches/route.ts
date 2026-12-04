@@ -64,6 +64,7 @@ const createSchema = z.object({
   bestBefore: z.string().optional().or(z.literal("")),
   qty: z.number().int().min(0).max(100000),
   note: z.string().trim().max(200).optional(),
+  receipt:z.object({supplierId:z.string().min(1),reference:z.string().trim().min(2).max(100),unitCostPaise:z.number().int().min(0).max(2147483647)}).optional(),
 });
 
 export async function POST(req: Request) {
@@ -87,7 +88,11 @@ export async function POST(req: Request) {
     if (bestBefore && bestBefore.getTime() < Date.now())
       return json({ error: "Best-before date is already in the past — this batch cannot be sold" }, 400);
 
-    const batch = await db.productBatch.create({
+    if(input.receipt&&input.qty<=0)return json({error:"Receipt requires positive received quantity"},400);
+    const batch = await db.$transaction(async tx=>{
+      if(input.receipt&&!await tx.supplier.findFirst({where:{id:input.receipt.supplierId,active:true}}))throw json({error:"Active supplier required"},400);
+      await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${input.receipt?.reference??actor.id},true)`;
+      const created=await tx.productBatch.create({
       data: {
         productId: product.id,
         packId: pack.id,
@@ -100,6 +105,9 @@ export async function POST(req: Request) {
         note: input.note ?? null,
       },
     });
+      if(input.receipt)await tx.stockReceipt.create({data:{batchId:created.id,supplierId:input.receipt.supplierId,reference:input.receipt.reference,unitCostPaise:input.receipt.unitCostPaise,receivedQty:input.qty,receivedAt:new Date(),createdBy:actor.id}});
+      return created;
+    });
     await audit(actor, "batch.create", "productBatch", batch.id, {
       after: { batchCode: batch.batchCode, qty: batch.qty, bestBefore: batch.bestBefore },
     });
@@ -110,7 +118,8 @@ export async function POST(req: Request) {
 const patchSchema = z.object({
   batchId: z.string().min(1),
   action: z.enum(["adjust", "recall", "quarantine", "reactivate"]),
-  delta: z.number().int().optional(), // adjust: signed quantity correction
+  delta: z.number().int().min(-100000).max(100000).optional(),
+  reason:z.enum(["count_correction","damage","write_off"]).optional(), // adjust: signed quantity correction
   note: z.string().trim().max(300).optional(),
 });
 
@@ -127,16 +136,21 @@ export async function PATCH(req: Request) {
     if (input.action === "adjust") {
       if (typeof input.delta !== "number" || input.delta === 0)
         return json({ error: "Provide a non-zero quantity adjustment" }, 400);
+      if(!input.reason||!input.note||input.note.length<3)return json({error:"Adjustment reason and evidence are required"},400);
+      if(input.delta>0&&input.reason!=="count_correction")return json({error:"Damage and write-off must reduce stock"},400);
       const newQty = batch.qty + input.delta;
       if (newQty < 0)
         return json({ error: `Adjustment would make stock negative (current ${batch.qty})` }, 400);
-      const changed = await db.productBatch.updateMany({
+      const changed = await db.$transaction(async tx=>{
+        await tx.$queryRaw`SELECT set_config('dhara.stock_kind',${input.reason!},true),set_config('dhara.stock_reference',${actor.id},true)`;
+        return tx.productBatch.updateMany({
         where: { id: batch.id, qty: batch.qty, status: batch.status },
         data: {
           qty: { increment: input.delta },
-          ...(newQty === 0 ? { status: "depleted" } : batch.status === "depleted" && newQty > 0 ? { status: "active" } : {}),
+          ...(["recalled","quarantined"].includes(batch.status)?{}:newQty === 0 ? { status: "depleted" } : batch.status === "depleted" && newQty > 0 ? { status: "active" } : {}),
           note: input.note ?? batch.note,
         },
+      });
       });
       if (changed.count !== 1) return json({error:"Stock changed; refresh and retry adjustment"},409);
       const updated = await db.productBatch.findUniqueOrThrow({where:{id:batch.id}});

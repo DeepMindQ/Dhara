@@ -545,3 +545,65 @@ model OrderEvent {
  createdAt DateTime @default(now())
  @@index([orderId,createdAt])
 }
+
+model StockMovement {
+ id String @id @default(dbgenerated("gen_random_uuid()::text"))
+ batchId String
+ batchCode String
+ productId String
+ packId String
+ kind String
+ delta Int
+ quantityAfter Int
+ statusAfter String
+ reference String?
+ note String?
+ createdAt DateTime @default(now())
+ @@index([batchId,createdAt])
+ @@index([createdAt])
+}
+model Supplier {
+ id String @id @default(cuid())
+ name String @unique
+ contact String?
+ active Boolean @default(true)
+ createdAt DateTime @default(now())
+ receipts StockReceipt[]
+}
+model StockReceipt {
+ id String @id @default(cuid())
+ batchId String @unique
+ supplierId String
+ supplier Supplier @relation(fields:[supplierId],references:[id])
+ reference String
+ receivedQty Int
+ unitCostPaise Int
+ receivedAt DateTime
+ createdBy String
+ createdAt DateTime @default(now())
+ @@index([supplierId,receivedAt])
+}
+model ReorderRule {
+ id String @id @default(cuid())
+ productId String
+ packId String
+ minimum Int
+ @@unique([productId,packId])
+}
+model OrderItemCost {
+ itemId String @id
+ orderId String
+ productId String?
+ qty Int
+ unitCostPaise Int
+ @@index([orderId])
+}
+model ReplacementCost {
+ id String @id @default(cuid())
+ returnId String
+ orderId String
+ batchId String
+ qty Int
+ unitCostPaise Int?
+ @@index([orderId])
+}

@@ -103,7 +103,8 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     const product = await db.product.findFirst({ where: { OR: [{ id }, { slug: id }] } });
     if (!product) return json({ error: "Product not found" }, 404);
     const inOrders = await db.orderItem.count({ where: { productId: product.id } });
-    if (inOrders > 0) {
+    const hasBatches=await db.productBatch.count({where:{productId:product.id}});
+    if (inOrders > 0 || hasBatches>0) {
       // keep order history intact — deactivate instead of hard delete
       await db.product.update({ where: { id: product.id }, data: { isActive: false } });
       await audit(actor, "product.deactivate", "product", product.id, {

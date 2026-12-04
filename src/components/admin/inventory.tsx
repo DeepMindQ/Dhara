@@ -147,11 +147,14 @@ export function InventoryTab() {
   const rowDelta = (b: BatchRow) => Math.max(1, Number(delta[b.id] ?? "1") || 1);
 
   const adjust = async (b: BatchRow, amount: number) => {
+    const reason=window.prompt(amount<0?"Reason: count_correction, damage or write_off":"Reason: count_correction","count_correction");
+    if(!reason)return;
+    const note=window.prompt("Enter stock count / damage evidence");if(!note||note.trim().length<3)return;
     setBusyId(b.id);
     const { ok, data } = await api<{ error?: string; batch?: { qty: number } }>("/api/admin/batches", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ batchId: b.id, action: "adjust", delta: amount }),
+      body: JSON.stringify({ batchId: b.id, action: "adjust", delta: amount,reason,note }),
     });
     setBusyId(null);
     if (ok) {
@@ -362,7 +365,7 @@ export function InventoryTab() {
                               Reactivate
                             </Button>
                           )}
-                          {(b.status === "recalled" || expanded === b.id) && (
+                          {(true) && (
                             <Button
                               size="sm"
                               variant="ghost"
@@ -491,6 +494,9 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
   const [packId, setPackId] = React.useState("");
   const [batchCode, setBatchCode] = React.useState("");
   const [qty, setQty] = React.useState("0");
+  const [suppliers,setSuppliers]=React.useState<{id:string;name:string}[]>([]);
+  const [supplier,setSupplier]=React.useState("");const [cost,setCost]=React.useState("");const [reference,setReference]=React.useState("");
+  React.useEffect(()=>{void api<{suppliers:{id:string;name:string}[]}>("/api/admin/inventory-intelligence").then(({ok,data})=>{if(ok)setSuppliers(data.suppliers)}).catch(()=>{});},[]);
   const [mfgDate, setMfgDate] = React.useState("");
   const [bestBefore, setBestBefore] = React.useState("");
   const [note, setNote] = React.useState("");
@@ -525,6 +531,7 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
         mfgDate,
         bestBefore,
         qty: Number(qty || 0),
+        ...(supplier?{receipt:{supplierId:supplier,reference,unitCostPaise:Math.round(Number(cost)*100)}}:{}),
         note: note.trim() || undefined,
       }),
     });
@@ -629,9 +636,10 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
               />
             </div>
           </div>
+          <div className="space-y-2 rounded-xl border p-3"><Label>Purchase receipt (optional for legacy stock)</Label><select aria-label="Supplier" className="w-full rounded border bg-background p-2 text-sm" value={supplier} onChange={e=>setSupplier(e.target.value)}><option value="">No verified purchase receipt</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>{supplier&&<><Label>Invoice / production reference</Label><Input value={reference} onChange={e=>setReference(e.target.value)}/><Label>Actual acquisition or production cost per unit (₹, excluding recoverable tax)</Label><Input type="number" min="0" step="0.01" value={cost} onChange={e=>setCost(e.target.value)}/></>}</div>
           <Button
             className="w-full rounded-full bg-leaf-dark text-cream"
-            disabled={busy || !productId || !packId || batchCode.trim().length < 2}
+            disabled={busy || !productId || !packId || batchCode.trim().length < 2 || (!!supplier&&(!cost.trim()||reference.trim().length<2||!/^\d+(\.\d{1,2})?$/.test(cost)))}
             onClick={() => void save()}
           >
             {busy ? "Creating…" : "Create batch"}

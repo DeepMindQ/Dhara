@@ -70,6 +70,7 @@ export async function planAndReserveBatches(
   lines: { productId: string; packId: string; qty: number }[],
   minShelfDays: number
 ): Promise<LineAllocation[]> {
+  await tx.$queryRaw`SELECT set_config('dhara.stock_kind','allocated',true)`;
   const allocations: LineAllocation[] = [];
   for (const line of lines) {
     // Resolve id-or-slug to the product's database id (matches checkout input).
@@ -128,6 +129,7 @@ export async function releaseBatches(
   tx: Tx,
   items: { batchId: string | null; qty: number }[]
 ): Promise<void> {
+  await tx.$queryRaw`SELECT set_config('dhara.stock_kind','released',true)`;
   for (const item of items) {
     if (!item.batchId || item.qty <= 0) continue;
     await tx.productBatch.update({
