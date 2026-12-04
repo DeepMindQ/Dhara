@@ -14,6 +14,7 @@ export async function GET() {
 }
 
 const schema = z.object({
+  merchantFeedApproved:z.boolean().optional(),
   companyName: z.string().trim().min(2).max(80).optional(),
   companyAddress: z.string().trim().min(2).max(200).optional(),
   companyPhone: z.string().trim().max(20).optional(),

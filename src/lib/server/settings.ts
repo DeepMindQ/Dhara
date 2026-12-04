@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 
 export type StoreSettings = {
+  merchantFeedApproved: boolean;
   companyName: string;
   companyAddress: string;
   companyPhone: string;
@@ -34,6 +35,7 @@ export type StoreSettings = {
 const KEY = "store";
 
 export const DEFAULT_SETTINGS: StoreSettings = {
+  merchantFeedApproved: false,
   companyName: "Dhara Naturals",
   companyAddress: "Farm-direct · Andhra Pradesh & Telangana, India",
   companyPhone: "+91 90000 00000",
