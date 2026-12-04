@@ -1,4 +1,3 @@
-import {paise} from "./money";
 import {DAY,istDate,type salesRange} from "./sales-intelligence";
 export type FinanceEvent={date:Date;amountPaise:number;kind:"collection"|"refund"|"bank"|"expense"};
 export type FinanceException={orderNo:string;kind:"manual_due"|"unreconciled"|"refund_pending"|"missing_collection_date"|"missing_fee"|"missing_refund_date";amountPaise:number;since:Date|null};
@@ -12,5 +11,4 @@ export function financeInsights(events:FinanceEvent[],exceptions:FinanceExceptio
  const queues=kinds.map(kind=>{const rows=exceptions.filter(e=>e.kind===kind);const bands=Object.fromEntries(ageing.map(a=>[a,0]));for(const r of rows){const days=r.since?Math.max(0,Math.floor((+now-+r.since)/DAY)):null;bands[days===null?"Unknown date":days<7?"0–6 days":days<=14?"7–14 days":days<=30?"15–30 days":"31+ days"]+=r.amountPaise;}return {kind,count:rows.length,amountPaise:rows.reduce((n,r)=>n+r.amountPaise,0),bands};});
  return {totals:{...totals,netCollections:totals.collection-totals.refund},trend:[...buckets.values()].map(b=>({date:b.date,collection:b.collection/100,refund:b.refund/100,bank:b.bank/100,expense:b.expense/100})),queues,ageing,exceptions:exceptions.map(e=>({...e,since:e.since?.toISOString()??null})),asOf:now.toISOString()};
 }
-export const financePaise=paise;
 export type FinanceInsights=ReturnType<typeof financeInsights>;

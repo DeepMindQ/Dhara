@@ -4,7 +4,7 @@ export type Movement={kind:string;delta:number;createdAt:Date};
 const DAY=86400000;
 export const expiryBand=(d:number|null)=>d===null?"Unknown":d<0?"Expired":d<7?"0–6 days":d<30?"7–29 days":d<60?"30–59 days":"60+ days";
 export function replenishment(stock:number,minimum:number,delivered30:number,targetDays:number){const target=Math.max(minimum,Math.ceil(Math.max(0,delivered30)*targetDays/30));return {target,proposed:Math.max(0,target-stock)};}
-export function inventoryInsights(batches:Batch[],receipts:Receipt[],movements:Movement[],products:{id:string;category:string}[],suppliers:{id:string;name:string}[],now:Date,canCost:boolean){
+export function inventoryInsights(batches:readonly Batch[],receipts:readonly Receipt[],movements:readonly Movement[],products:readonly {id:string;category:string}[],suppliers:readonly {id:string;name:string}[],now:Date,canCost:boolean){
  const categories=new Map(products.map(p=>[p.id,p.category])),costs=new Map(receipts.map(r=>[r.batchId,r])),names=new Map(suppliers.map(s=>[s.id,s.name]));
  const bands=["Expired","0–6 days","7–29 days","30–59 days","60+ days","Unknown"];
  const rows=new Map<string,{category:string;units:number;knownUnits:number;unknownUnits:number;knownCost:number;expiry:Record<string,number>;age:Record<string,number>}>();
