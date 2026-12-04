@@ -29,7 +29,7 @@ const REPORTS = [
 
 type Report = { columns: string[]; rows: Record<string, string | number>[]; summary: string; count: number };
 
-export function ReportsTab() {
+export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
   const [type, setType] = React.useState<string>("sales");
   const [granularity, setGranularity] = React.useState("month");
   const [from, setFrom] = React.useState("");
@@ -84,7 +84,7 @@ export function ReportsTab() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {REPORTS.map(([k, label]) => (
+            {REPORTS.filter(([k])=>!restricted||!["customers","payments","settlements","gst","returns_refunds"].includes(k)).map(([k, label]) => (
               <SelectItem key={k} value={k}>
                 {label}
               </SelectItem>
@@ -114,6 +114,7 @@ export function ReportsTab() {
             Export CSV
           </a>
         </Button>
+        <Button asChild size="sm" variant="outline"><a href={`/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}&format=xlsx`} download><Download className="mr-1 h-4 w-4"/>Export Excel (.xlsx)</a></Button>
       </div>
 
       {report && (

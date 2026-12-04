@@ -243,6 +243,14 @@ try {
   const liveAnalytics=await request("/api/admin/stats",ops);assert.equal(liveAnalytics.status,200);const analytics=await liveAnalytics.json();assert.ok(Array.isArray(analytics.channelSeries)&&Array.isArray(analytics.collectionSeries));
   const reportResponse=await request("/api/admin/reports?type=categories",finance);assert.equal(reportResponse.status,200);assert.ok((await reportResponse.json()).rows.some(r=>r.category==="oils"));
   assert.equal((await request("/api/admin/reports?from=2026-02-30",finance)).status,400);
+  const crm=await request("/api/admin/customers/"+a.user.id,ops);assert.equal(crm.status,200);const customer360=await crm.json();assert.equal(customer360.customer.id,a.user.id);assert.ok(customer360.metrics.orders>0);assert.ok(customer360.orders.every(o=>!o.payments));assert.equal((await request("/api/admin/customers/"+a.user.id,b)).status,401);
+  assert.equal((await request("/api/admin/users",superUser,"PATCH",{id:staffRow.id,resetMfa:true})).status,400);
+  const epoch=(await db.user.findUniqueOrThrow({where:{id:staffRow.id}})).sessionEpoch;
+  assert.equal((await request("/api/admin/users",superUser,"PATCH",{id:staffRow.id,resetMfa:true,reason:"CI identity verified"})).status,200);
+  assert.equal((await db.user.findUniqueOrThrow({where:{id:staffRow.id}})).sessionEpoch,epoch+1);
+  const xlsx=await request("/api/admin/reports?type=sales&format=xlsx",finance);assert.equal(xlsx.status,200);assert.ok(xlsx.headers.get("content-type").includes("spreadsheetml"));assert.equal(Buffer.from(await xlsx.arrayBuffer()).readUInt32LE(0),0x04034b50);
+  assert.equal((await request("/api/admin/reports?type=payments&format=xlsx",ops)).status,403);
+  console.log("D7/D9 smoke passed: CRM detail isolation, staff MFA reset revocation, real XLSX and finance export restrictions");
   console.log("M7 smoke passed: live product page, 404, employee creation and deactivation, permission boundaries, chart and category report data");
   console.log("D5/D6 smoke passed: supplier receipt, stock movement, reorder threshold, finance isolation, exact expense and reversal");
   console.log("D2/D3 smoke passed: scoped period, filter validation and channel filters");

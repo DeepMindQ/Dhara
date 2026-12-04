@@ -9,6 +9,8 @@ import { packAvailability } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
 import {validateTaxDocument,type TaxDocumentInput} from "@/lib/server/tax-document";
 import {paise} from "@/lib/money";
+import {reportWorkbook} from "@/lib/server/xlsx";
+import {audit} from "@/lib/server/audit";
 
 type Row = Record<string, string | number | undefined>;
 
@@ -23,13 +25,15 @@ const toCsv = (columns: string[], rows: Row[]) => {
 
 export async function GET(req: Request) {
   return guarded(async () => {
-    await requireRole("reports", "view");
+    const actor=await requireRole("reports", "view");
     const url = new URL(req.url);
     const type = url.searchParams.get("type") ?? "sales";
     const from = url.searchParams.get("from");
     const to = url.searchParams.get("to");
     const format = url.searchParams.get("format") ?? "json";
     const granularity = url.searchParams.get("granularity") ?? "month";
+    if(!["json","csv","xlsx"].includes(format))return json({error:"Unsupported report format"},400);
+    if(["customers","payments","settlements","gst","returns_refunds"].includes(type)&&!["SUPER_ADMIN","FINANCE"].includes(actor.role))return json({error:"Restricted financial/customer report"},403);
 
     const valid=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(+new Date(d))&&new Date(d).toISOString().slice(0,10)===d;
     if((from&&!valid(from))||(to&&!valid(to))||(from&&to&&from>to))return json({error:"Invalid reporting dates"},400);
@@ -279,7 +283,14 @@ export async function GET(req: Request) {
       return json({ error: "Unknown report type" }, 400);
     }
 
+    if(format==="xlsx"){
+      if(rows.length>50000)return json({error:"Select a narrower report range"},400);
+      const workbook=reportWorkbook(columns,rows,[["Report",type],["From (IST)",from??"All time"],["To (IST)",to??"All time"],["Generated at (UTC)",new Date().toISOString()],["Rows",rows.length],["Summary",summary],["Currency","INR where applicable"]]);
+      await audit(actor,"report.export","report",type,{after:{format,from,to,rows:rows.length}});
+      return new Response(new Uint8Array(workbook),{headers:{"content-type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","content-disposition":`attachment; filename="dhara-${type}-${new Date().toISOString().slice(0,10)}.xlsx"`,"cache-control":"private, no-store"}});
+    }
     if (format === "csv") {
+      await audit(actor,"report.export","report",type,{after:{format,from,to,rows:rows.length}});
       return new Response(toCsv(columns, rows), {
         headers: {
           "content-type": "text/csv; charset=utf-8",
