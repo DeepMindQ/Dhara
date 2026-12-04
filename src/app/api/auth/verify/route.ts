@@ -29,6 +29,9 @@ export async function POST(req: Request) {
     if (action === "verify") {
       const parsed = codeSchema.safeParse(await req.json().catch(() => null));
       if (!parsed.success) return json({ error: "Enter the 6-digit code" }, 400);
+      const candidate = await db.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
+      if (!candidate || !candidate.isActive || candidate.role !== "CUSTOMER" || candidate.isVerified)
+        return json({ error: "That code is wrong or has expired" }, 400);
       const ok = await verifyOtp(parsed.data.email, "signup", parsed.data.code);
       if (!ok) return json({ error: "That code is wrong or has expired" }, 400);
       const user = await db.user.update({
@@ -49,7 +52,7 @@ export async function POST(req: Request) {
       );
       if (!body.success) return json({ error: "Email required" }, 400);
       const user = await db.user.findUnique({ where: { email: body.data.email.toLowerCase() } });
-      if (!user) return json({ ok: true }); // don't leak account existence
+      if (!user || !user.isActive || user.role !== "CUSTOMER" || user.isVerified) return json({ ok: true });
       const otp = await issueOtp(user.email, "signup", user.id);
       return json({
         ok: true,
@@ -64,7 +67,7 @@ export async function POST(req: Request) {
       );
       if (!body.success) return json({ error: "Enter your email" }, 400);
       const user = await db.user.findUnique({ where: { email: body.data.email.toLowerCase() } });
-      if (!user) return json({ ok: true }); // don't leak account existence
+      if (!user || !user.isActive || user.role !== "CUSTOMER" || !user.isVerified) return json({ ok: true });
       const otp = await issueOtp(user.email, "reset", user.id);
       return json({
         ok: true,
@@ -82,6 +85,9 @@ export async function POST(req: Request) {
         })
         .safeParse(await req.json().catch(() => null));
       if (!body.success) return json({ error: "Please check the form" }, 400);
+      const candidate = await db.user.findUnique({ where: { email: body.data.email.toLowerCase() } });
+      if (!candidate || !candidate.isActive || candidate.role !== "CUSTOMER" || !candidate.isVerified)
+        return json({ error: "That code is wrong or has expired" }, 400);
       const ok = await verifyOtp(body.data.email, "reset", body.data.code);
       if (!ok) return json({ error: "That code is wrong or has expired" }, 400);
       const user = await db.user.update({
