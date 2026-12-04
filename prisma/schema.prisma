@@ -37,6 +37,7 @@ model User {
   tickets         SupportTicket[]
   returnRequests  ReturnRequest[]
   otps            OtpCode[]
+  attachments     PrivateAttachment[]
 }
 
 // One-time codes for signup verification and password resets.
@@ -441,4 +442,16 @@ model EmailLog {
   @@index([toEmail, createdAt])
   @@index([templateKey])
   @@index([createdAt])
+}
+
+model PrivateAttachment {
+  id        String   @id @default(cuid())
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  purpose   String
+  mime      String
+  byteSize  Int
+  content   Bytes
+  createdAt DateTime @default(now())
+  @@index([ownerId, createdAt])
 }

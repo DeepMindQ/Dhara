@@ -5,9 +5,7 @@ import { json, guarded, requireUser } from "@/lib/server/auth";
 import { notify } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
-import { mkdir, writeFile } from "node:fs/promises";
-import { randomBytes } from "node:crypto";
-import path from "node:path";
+import { ownedPhotoRefs, readUploadBody, storePhoto } from "@/lib/server/attachments";
 
 const returnSchema = z.object({
   orderId: z.string().min(1),
@@ -93,7 +91,7 @@ export async function POST(req: Request) {
     }
 
     // store uploaded photos (photo upload happens via ?upload first)
-    const photos = await savePhotoRefs(user.id, input.photos);
+    const photos = await ownedPhotoRefs(user.id, "returns", input.photos);
 
     const returnNo = `RET-${Date.now().toString(36).toUpperCase().slice(-6)}`;
     const request = await db.returnRequest.create({
@@ -133,31 +131,12 @@ export async function POST(req: Request) {
   });
 }
 
-/** Receives base64 photos ahead of the request (field `photo`, data URL). */
+/** Backward-compatible private upload endpoint for the existing return dialog. */
 export async function PUT(req: Request) {
-  return guarded(async () => {
-    const user = await requireUser();
-    const body = z
-      .object({ photo: z.string().startsWith("data:image/").max(6_000_000) })
-      .safeParse(await req.json().catch(() => null));
-    if (!body.success) return json({ error: "Send a photo under 4 MB" }, 400);
-    const match = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(body.data.photo);
-    if (!match) return json({ error: "Unsupported image" }, 400);
-    const [, mime, b64] = match;
-    const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
-    const dir = path.join(process.cwd(), "public", "uploads", "returns");
-    await mkdir(dir, { recursive: true });
-    const name = `${user.id.slice(-6)}-${randomBytes(6).toString("hex")}.${ext}`;
-    await writeFile(path.join(dir, name), Buffer.from(b64, "base64"));
-    return json({ url: `/uploads/returns/${name}` }, 201);
+  return guarded(async()=>{
+    const user=await requireUser();
+    const body=z.object({photo:z.string().max(7_000_000)}).safeParse(await readUploadBody(req));
+    if (!body.success) return json({error:"Invalid photo"},400);
+    return json(await storePhoto(user,"returns",body.data.photo),201);
   });
-}
-
-async function savePhotoRefs(userId: string, urls: string[]): Promise<string[]> {
-  const safe: string[] = [];
-  for (const u of urls) {
-    if (/^\/uploads\/returns\/[a-z0-9-]+\.[a-z]+$/.test(u) && u.includes(userId.slice(-6)))
-      safe.push(u);
-  }
-  return safe.slice(0, 8);
 }

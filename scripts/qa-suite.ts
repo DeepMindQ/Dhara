@@ -802,7 +802,15 @@ async function main() {
     const png1x1 =
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
     const up = await call(buyer1, "POST", "/api/uploads", { purpose: "returns", photo: png1x1 });
-    check("valid PNG upload accepted (201, local dev storage)", up.status === 201 && typeof up.data?.url === "string", `${up.status} ${j(up.data)}`);
+    check("valid PNG upload accepted (201, private DB storage)", up.status === 201 && typeof up.data?.url === "string", `${up.status} ${j(up.data)}`);
+    if (up.status === 201) {
+      const stranger = new Jar();
+      await call(stranger,"POST","/api/auth/login",{email:"qa.buyer2@example.com",password:"Buyer2@2026"});
+      const foreign = await call(stranger,"GET",up.data.url);
+      check("foreign customer cannot read private image",foreign.status === 404);
+      const unauth = await call(new Jar(),"GET",up.data.url);
+      check("anonymous cannot read private image",unauth.status === 401);
+    }
     const badMime = await call(buyer1, "POST", "/api/uploads", { purpose: "returns", photo: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" });
     check("GIF rejected (400)", badMime.status === 400, `${badMime.status}`);
     const forged = await call(buyer1, "POST", "/api/uploads", { purpose: "returns", photo: "data:image/png;base64,aGVsbG8gcWE=" });

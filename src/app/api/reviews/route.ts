@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { getSessionUser, json, guarded } from "@/lib/server/auth";
 import { z } from "zod";
+import { ownedPhotoRefs } from "@/lib/server/attachments";
 
 /** GET /api/reviews?slug=groundnut-oil — approved reviews for a product. */
 export async function GET(req: Request) {
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
     return json({
       reviews: reviews.map((r) => ({
         ...r,
-        photos: r.photos ? (JSON.parse(r.photos) as string[]) : [],
+        photos: [], // Customer evidence remains private; public photo publishing requires explicit consent.
       })),
     });
   });
@@ -60,6 +61,7 @@ export async function POST(req: Request) {
     });
     if (!product) return json({ error: "Unknown product" }, 400);
 
+    const photos = await ownedPhotoRefs(user.id, "reviews", input.photos);
     const review = await db.review.create({
       data: {
         productId: product.id,
@@ -70,7 +72,7 @@ export async function POST(req: Request) {
         title: input.title,
         body: input.body,
         photos:
-          input.photos.length > 0 ? JSON.stringify(input.photos.slice(0, 4)) : null,
+          photos.length > 0 ? JSON.stringify(photos) : null,
         verified: false, // becomes verified once an admin approves
         approved: true,
       },
@@ -85,7 +87,7 @@ export async function POST(req: Request) {
           rating: review.rating,
           title: review.title,
           body: review.body,
-          photos: input.photos.slice(0, 4),
+          photos: [],
           verified: review.verified,
           createdAt: review.createdAt,
         },
