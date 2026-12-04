@@ -263,7 +263,7 @@ function AdminLogin({ onLogin }: { onLogin: (me: Me) => void }) {
           </Button>
         </form>
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          Staff account recovery is handled by the business owner. Customer password reset cannot reset staff accounts.
+          Staff account recovery is handled by the business owner. Customer password reset cannot reset staff accounts. <Link className="underline" href="/admin/setup">First-time owner setup</Link>
         </p>
       </div>
     </div>

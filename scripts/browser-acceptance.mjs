@@ -9,7 +9,8 @@ if(!/^postgresql:\/\/[^@]+@(?:127\.0\.0\.1|localhost):543\d\/dhara_browser(?:\?[
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE??"playwright");
 const dir="qa/browser",base="http://localhost:3132",db=new PrismaClient(),results=[],errors=[],accessibility=[];
 await mkdir(dir,{recursive:true});
-const child=spawn(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","-p","3132"],{stdio:"inherit",env:{...process.env,NODE_ENV:"production",SITE_URL:base}});
+const setupKey=randomBytes(32).toString("hex");
+const child=spawn(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","-p","3132"],{stdio:"inherit",env:{...process.env,NODE_ENV:"production",SITE_URL:base,OWNER_SETUP_KEY_SHA256:createHash("sha256").update(setupKey).digest("hex")}});
 let browser;
 const password="Browser-CI-Strong-2026!";
 const key=Buffer.from("01234567890123456789");
@@ -29,6 +30,7 @@ async function customerLogin(page,user){await page.goto(base);await page.getByRo
 async function checkAxe(page,name){try{const {default:AxeBuilder}=await import(process.env.AXE_MODULE);const report=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();accessibility.push({name,violations:report.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))});}catch(e){accessibility.push({name,error:String(e)});}}
 try{
  await ready();
+ await step("00-first-owner installation key and concurrent setup",async()=>{const url=base+"/api/admin/setup";const payload={mode:"installation",token:setupKey,name:"Installation QA",email:"installation-qa@example.invalid",password,confirmation:password};const post=(data)=>fetch(url,{method:"POST",headers:{"content-type":"application/json","origin":base},body:JSON.stringify(data)});assert.equal((await post({...payload,token:"incorrect-key-0000000000"})).status,403);assert.equal((await post({...payload,confirmation:"wrong"})).status,400);const rs=await Promise.all([post(payload),post({...payload,email:"installation-second@example.invalid"})]);assert.deepEqual(rs.map(r=>r.status).sort(),[201,409]);assert.equal(await db.user.count({where:{role:"SUPER_ADMIN"}}),1);assert.equal((await post({...payload,email:"installation-third@example.invalid"})).status,409);assert.equal((await fetch(url).then(r=>r.json())).installationAvailable,false);},undefined);
  // Real database fixtures; no seed script, no simulated backend or intercepted API responses.
  const owner=await actor("SUPER_ADMIN"),ops=await actor("OPERATIONS"),finance=await actor("FINANCE"),support=await actor("SUPPORT"),buyer=await actor("CUSTOMER");
  const other=await db.user.create({data:{name:"Other QA buyer",email:"other@example.invalid",role:"CUSTOMER",isVerified:true,passwordHash:hash()}});

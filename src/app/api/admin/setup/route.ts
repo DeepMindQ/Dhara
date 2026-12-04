@@ -11,9 +11,13 @@ import { env } from "@/lib/env";
 import { z } from "zod";
 
 const KEY = "provision-super-admin";
+const LOCK="initial-owner-provisioned";
+const installationHash=()=>/^[a-f0-9]{64}$/.test(process.env.OWNER_SETUP_KEY_SHA256??"")?process.env.OWNER_SETUP_KEY_SHA256!:null;
 
 const schema = z.object({
-  token: z.string().min(20),
+  token: z.string().min(20).max(256),
+  mode:z.enum(["token","installation"]).default("token"),
+  confirmation:z.string().max(72).optional(),
   name: z.string().trim().min(2).max(80),
   email: z.string().trim().email(),
   password: z
@@ -33,50 +37,37 @@ export async function POST(req: Request) {
       const issue = parsed.error.issues[0];
       return json({ error: issue ? `${issue.message}` : "Invalid details" }, 400);
     }
-    const { token, name, email, password } = parsed.data;
+    const { token, name, email, password, mode,confirmation } = parsed.data;
+    if(mode==="installation"&&confirmation!==password)return json({error:"Passwords do not match"},400);
 
-    const row = await db.setting.findUnique({ where: { key: KEY } });
-    if (!row) return json({ error: "No provisioning token — run scripts/provision-super-admin.ts" }, 404);
-    let stored: { tokenHash: string; expiresAt: string; force: boolean };
-    try {
-      stored = JSON.parse(row.value);
-    } catch {
-      return json({ error: "Corrupt provisioning token" }, 400);
-    }
-    const provided = createHash("sha256").update(token).digest("hex");
-    const a = Buffer.from(provided);
-    const b = Buffer.from(stored.tokenHash);
-    if (a.length !== b.length || !timingSafeEqual(a, b))
-      return json({ error: "Invalid provisioning token" }, 403);
-    if (!Number.isFinite(new Date(stored.expiresAt).getTime()) || new Date(stored.expiresAt).getTime() < Date.now())
-      return json({ error: "This provisioning link has expired — generate a new one" }, 410);
-
-    const cleanEmail = email.toLowerCase();
-    const existingSuper = await db.user.findFirst({ where: { role: "SUPER_ADMIN" } });
-    if (existingSuper && !stored.force)
-      return json({ error: "A super admin already exists — use the recovery flow (see scripts/provision-super-admin.ts)" }, 409);
-    const emailTaken = await db.user.findUnique({ where: { email: cleanEmail } });
-    if (emailTaken)
-      return json({ error: "An account with this email already exists" }, 409);
-
-    const { hashPassword } = await import("@/lib/server/auth");
-
-    const user = await db.$transaction(async tx => {
-      const consumed = await tx.setting.deleteMany({ where: { key: KEY, value: row.value } });
-      if (consumed.count !== 1) throw json({ error: "Provisioning token already consumed or replaced" }, 409);
-      if (!stored.force && await tx.user.findFirst({ where: { role: "SUPER_ADMIN" } })) throw json({ error: "A super admin already exists" }, 409);
-      return tx.user.create({
-      data: {
-        name,
-        email: cleanEmail,
-        passwordHash: hashPassword(password),
-        role: "SUPER_ADMIN",
-        isVerified: true,
-      },
+    const cleanEmail=email.toLowerCase();
+    const provided=Buffer.from(createHash("sha256").update(token).digest("hex"));
+    const matches=(expected:string)=>{const b=Buffer.from(expected);return provided.length===b.length&&timingSafeEqual(provided,b);};
+    const {hashPassword}=await import("@/lib/server/auth");
+    const user=await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${KEY}))`;
+      const existing=await tx.user.findFirst({where:{role:"SUPER_ADMIN"}});
+      if(mode==="installation"){
+        const hash=installationHash();
+        if(existing||await tx.setting.findUnique({where:{key:LOCK}}))throw json({error:"Initial setup is permanently closed"},409);
+        if(!hash||!matches(hash))throw json({error:"Invalid installation key"},403);
+      }else{
+        const row=await tx.setting.findUnique({where:{key:KEY}});
+        if(!row)throw json({error:"No valid provisioning link"},404);
+        let stored:{tokenHash:string;expiresAt:string;force:boolean};
+        try{stored=JSON.parse(row.value);}catch{throw json({error:"Invalid provisioning link"},400);}
+        if(typeof stored.tokenHash!=="string"||!matches(stored.tokenHash))throw json({error:"Invalid provisioning token"},403);
+        if(!Number.isFinite(+new Date(stored.expiresAt))||+new Date(stored.expiresAt)<=Date.now())throw json({error:"Provisioning link expired"},410);
+        if(existing&&!stored.force)throw json({error:"Super Admin already exists"},409);
+        const used=await tx.setting.deleteMany({where:{key:KEY,value:row.value}});
+        if(used.count!==1)throw json({error:"Provisioning token already consumed or replaced"},409);
+      }
+      if(await tx.user.findUnique({where:{email:cleanEmail}}))throw json({error:"An account with this email already exists"},409);
+      const user=await tx.user.create({data:{name,email:cleanEmail,passwordHash:hashPassword(password),role:"SUPER_ADMIN",isVerified:true}});
+      await tx.setting.upsert({where:{key:LOCK},create:{key:LOCK,value:"true"},update:{value:"true"}});
+      if(mode==="installation")await tx.setting.deleteMany({where:{key:KEY}});
+      return user;
     });
-
-    });
-    // Token consumption and user creation committed together.
 
     const settings = await getSettings();
     await audit(
@@ -116,6 +107,7 @@ export async function GET() {
     const hasSuperAdmin = await db.user.findFirst({ where: { role: "SUPER_ADMIN" } });
     return json({
       valid,
+      installationAvailable:Boolean(installationHash()&&!hasSuperAdmin&&!(await db.setting.findUnique({where:{key:LOCK}}))),
       hasSuperAdmin: Boolean(hasSuperAdmin),
       environment: env.appEnv,
     });
