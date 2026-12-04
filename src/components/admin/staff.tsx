@@ -21,6 +21,7 @@ type Staff = {
   totpEnabled:boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  lockedUntil?:string|null;actions30?:number;lastActionAt?:string|null;
 };
 
 const ROLE_SCOPE: Record<string, string> = {
@@ -34,6 +35,11 @@ export function StaffTab({ meId }: { meId: string }) {
   const [rows, setRows] = React.useState<Staff[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error,setError]=React.useState(false);
+  const [permissions,setPermissions]=React.useState<{module:string;roles:Record<string,string>}[]>([]);
+  const [roleFilter,setRoleFilter]=React.useState("");
+  const [stateFilter,setStateFilter]=React.useState("");
+  const [recovery,setRecovery]=React.useState<Staff|null>(null);
+  const [newPassword,setNewPassword]=React.useState("");const [confirmPassword,setConfirmPassword]=React.useState("");const [reason,setReason]=React.useState("");
   const [query,setQuery]=React.useState("");
   const [open, setOpen] = React.useState(false);
   const [form, setForm] = React.useState({ name: "", email: "", password: "", role: "OPERATIONS" });
@@ -41,7 +47,7 @@ export function StaffTab({ meId }: { meId: string }) {
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    try{const {ok,data}=await api<{staff:Staff[]}>("/api/admin/users");if(!ok)throw Error();setRows(data.staff??[]);setError(false);}catch{setError(true);}finally{setLoading(false);}
+    try{const {ok,data}=await api<{staff:Staff[];permissions:{module:string;roles:Record<string,string>}[]}>("/api/admin/users");if(!ok)throw Error();setRows(data.staff??[]);setPermissions(data.permissions??[]);setError(false);}catch{setError(true);}finally{setLoading(false);}
   }, []);
 
   React.useEffect(() => {
@@ -65,6 +71,7 @@ export function StaffTab({ meId }: { meId: string }) {
   };
 
   const patch = async (s: Staff, body: Record<string, unknown>, msg: string) => {
+    if(!body.reason&&(body.role||body.isActive!==undefined)){const why=window.prompt("Record the reason for this access change (min 8 characters)");if(!why||why.trim().length<8)return;body={...body,reason:why.trim()};}
     if (!window.confirm(`${msg} for ${s.name}?`)) return;
     const { ok, data } = await api<{ error?: string }>("/api/admin/users", {
       method: "PATCH",
@@ -77,12 +84,15 @@ export function StaffTab({ meId }: { meId: string }) {
     } else toast.error(data.error ?? "Failed");
   };
 
+  const visible=rows.filter(s=>(s.name+" "+s.email+" "+s.role).toLowerCase().includes(query.toLowerCase())&&(!roleFilter||s.role===roleFilter)&&(!stateFilter||(stateFilter==="active"?s.isActive:stateFilter==="disabled"?!s.isActive:stateFilter==="mfa"?s.isActive&&!s.totpEnabled:Boolean(s.lockedUntil&&new Date(s.lockedUntil)>new Date()))));
+  const strong=newPassword.length>=12&&newPassword.length<=72&&/[A-Z]/.test(newPassword)&&/[a-z]/.test(newPassword)&&/[0-9]/.test(newPassword)&&/[^A-Za-z0-9]/.test(newPassword);
+  async function recover(){if(!recovery||!strong||newPassword!==confirmPassword||reason.trim().length<8)return;setBusy(true);try{const {ok,data}=await api<{error?:string}>("/api/admin/users",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({id:recovery.id,resetPassword:newPassword,reason})});if(!ok)throw Error(data.error??"Recovery failed");toast.success("Password changed; existing sessions revoked. MFA unchanged.");setRecovery(null);setNewPassword("");setConfirmPassword("");setReason("");void load();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-3">{[["Employee accounts",rows.length],["Active employees",rows.filter(s=>s.isActive).length],["Awaiting MFA enrollment",rows.filter(s=>s.isActive&&!s.totpEnabled).length]].map(([label,value])=><div key={label} className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="text-2xl font-semibold">{value}</p></div>)}</div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[["Employee accounts",rows.length],["Active employees",rows.filter(s=>s.isActive).length],["Awaiting MFA enrollment",rows.filter(s=>s.isActive&&!s.totpEnabled).length],["Suspended",rows.filter(s=>!s.isActive).length],["Login locked",rows.filter(s=>s.lockedUntil&&new Date(s.lockedUntil)>new Date()).length]].map(([label,value])=><div key={label} className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="text-2xl font-semibold">{value}</p></div>)}</div>
       <p className="text-sm text-muted-foreground">Create employee login accounts, assign responsibilities and manage access. Staff must enrol in two-factor authentication before entering the production workspace.</p>
       <div className="flex flex-wrap items-center justify-between gap-2"><Input className="max-w-xs" placeholder="Find employee by name or email" value={query} onChange={e=>setQuery(e.target.value)}/>
-        <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setOpen(true)}>
+        <select aria-label="Filter employee role" className="rounded border bg-card p-2 text-sm" value={roleFilter} onChange={e=>setRoleFilter(e.target.value)}><option value="">All roles</option>{Object.keys(ROLE_SCOPE).map(r=><option key={r}>{r}</option>)}</select><select aria-label="Filter employee state" className="rounded border bg-card p-2 text-sm" value={stateFilter} onChange={e=>setStateFilter(e.target.value)}>{[["","All states"],["active","Active"],["disabled","Suspended"],["mfa","MFA outstanding"],["locked","Locked"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setOpen(true)}>
           <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
           Create employee
         </Button>
@@ -102,10 +112,10 @@ export function StaffTab({ meId }: { meId: string }) {
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 ? (
+              {visible.length === 0 ? (
                 <EmptyRow colSpan={5} text="No staff accounts." />
               ) : (
-                rows.filter(s=>(s.name+" "+s.email+" "+s.role).toLowerCase().includes(query.toLowerCase())).map((s) => (
+                visible.map((s) => (
                   <tr key={s.id} className="border-b border-border/40 last:border-0">
                     <td className="px-4 py-2.5">
                       <p className="font-semibold text-forest">
@@ -134,7 +144,7 @@ export function StaffTab({ meId }: { meId: string }) {
                       <p className="mt-1 text-[0.68rem] text-muted-foreground">{ROLE_SCOPE[s.role]}</p>
                     </td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                      {s.lastLoginAt ? fmtDay(s.lastLoginAt) : "never"}
+                      {s.lastLoginAt ? fmtDay(s.lastLoginAt) : "never"}<p className="mt-1">{s.actions30??0} audited actions / 30d</p>{s.lastActionAt&&<p>Last recorded action: {fmtDay(s.lastActionAt)}</p>}
                     </td>
                     <td className="px-4 py-2.5">
                       <span
@@ -147,7 +157,7 @@ export function StaffTab({ meId }: { meId: string }) {
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex flex-wrap justify-end gap-1">
-                        {s.id!==meId&&<details className="text-xs"><summary className="cursor-pointer rounded border px-2 py-1">Security</summary><div className="mt-1 flex flex-col gap-1">{[["revokeSessions","Revoke all sessions"],["unlock","Unlock login"],["resetMfa","Reset MFA enrollment"]].map(([key,label])=><Button key={key} size="sm" variant="outline" onClick={()=>{const reason=window.prompt("Identity verified? Record reason (min 8 characters)");if(reason&&reason.trim().length>=8)void patch(s,{[key]:true,reason},label);}}>{label}</Button>)}</div></details>}
+                        {s.id!==meId&&<Button size="sm" variant="outline" onClick={()=>{setRecovery(s);setNewPassword("");setConfirmPassword("");setReason("");}}>Reset password</Button>}{s.id!==meId&&<Button size="sm" variant="outline" onClick={()=>{const name=window.prompt("Employee display name",s.name);if(name?.trim()&&name.trim()!==s.name)void patch(s,{name:name.trim()},"Update employee name");}}>Edit name</Button>}{s.id!==meId&&<details className="text-xs"><summary className="cursor-pointer rounded border px-2 py-1">Security</summary><div className="mt-1 flex flex-col gap-1">{[["revokeSessions","Revoke all sessions"],["unlock","Unlock login"],["resetMfa","Reset MFA enrollment"]].map(([key,label])=><Button key={key} size="sm" variant="outline" onClick={()=>{const reason=window.prompt("Identity verified? Record reason (min 8 characters)");if(reason&&reason.trim().length>=8)void patch(s,{[key]:true,reason},label);}}>{label}</Button>)}</div></details>}
                         <Button
                           size="sm"
                           variant="outline"
@@ -187,6 +197,8 @@ export function StaffTab({ meId }: { meId: string }) {
         staff member's next request.
       </p>
 
+      {permissions.length>0&&<section className="rounded-lg border bg-card p-3"><h2 className="font-semibold">Role permission matrix</h2><p className="text-xs text-muted-foreground">Server-enforced module access. Individual routes may impose stricter finance, owner or evidence controls.</p><div className="overflow-x-auto"><table className="mt-2 w-full min-w-[620px] text-xs"><thead><tr>{["Module",...Object.keys(ROLE_SCOPE)].map(r=><th key={r} className="border-b p-2 text-left">{r}</th>)}</tr></thead><tbody>{permissions.map(p=><tr key={p.module}><th className="border-b p-2 text-left capitalize">{p.module}</th>{Object.keys(ROLE_SCOPE).map(r=><td key={r} className={"border-b p-2 "+(p.roles[r]==="Manage"?"text-emerald-700":p.roles[r]==="None"?"text-muted-foreground":"")}>{p.roles[r]}</td>)}</tr>)}</tbody></table></div></section>}
+      {recovery&&<Dialog open onOpenChange={o=>{if(!o&&!busy){setRecovery(null);setNewPassword("");setConfirmPassword("");setReason("");}}}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Reset employee password</DialogTitle></DialogHeader><p className="text-sm">Verify the identity of {recovery.name} before proceeding. Share the replacement password privately. Existing sessions will be revoked; MFA remains required and unchanged.</p><Label htmlFor="recovery-password">New password (12+ characters)</Label><Input id="recovery-password" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><Label htmlFor="recovery-confirm">Confirm password</Label><Input id="recovery-confirm" type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/><Label htmlFor="recovery-reason">Verified recovery reason</Label><Input id="recovery-reason" value={reason} onChange={e=>setReason(e.target.value)}/><Button disabled={busy||!strong||newPassword!==confirmPassword||reason.trim().length<8} onClick={()=>void recover()}>Reset password & revoke sessions</Button></DialogContent></Dialog>}
       {open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
           <DialogContent className="max-w-md rounded-2xl bg-background">
