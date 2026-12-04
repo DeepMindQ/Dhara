@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
+import {publicUrl,seoRobots} from "@/lib/seo";
 import { DEFAULT_SETTINGS, getSettings } from "@/lib/server/settings";
 
 export const revalidate = 300;
@@ -25,7 +26,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const meta = POLICIES.find((p) => p.slug === slug);
-  return { title: meta ? `${meta.title} · Dhara Naturals` : "Policies · Dhara Naturals" };
+  if (!meta) notFound();
+  const description = `${meta.title} for Dhara Naturals online store.`;
+  const url = publicUrl(`/policies/${meta.slug}`);
+  return {title:meta.title, description, alternates:{canonical:url}, robots:seoRobots(), openGraph:{title:meta.title+" | Dhara Naturals",description,url},twitter:{card:"summary",title:meta.title,description}};
 }
 
 export default async function PolicyPage({

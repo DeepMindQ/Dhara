@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
+import { indexingAllowed, publicUrl } from "@/lib/seo";
 import { BASE_PATH } from "@/lib/asset";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
@@ -10,7 +11,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const PREVIEW = process.env.NEXT_PUBLIC_BACKEND !== "1";
+const PREVIEW = !indexingAllowed();
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? (process.env.NODE_ENV === "production" ? "https://dharanatural.com" : "http://localhost:3000")),
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s · Dhara Naturals",
   },
   description:
-    "Not just oil — a legacy of purity. Ganuga-pressed (wooden ghani) groundnut, coconut, sesame and mustard oils, bilona ghee, raw multi-floral honey and sugar-free jaggery — extracted slowly, crafted naturally, delivered pure from the farms of Andhra Pradesh.",
+    "Explore Dhara Naturals wood-pressed groundnut, coconut, sesame and mustard oils, bilona ghee, honey, jaggery and farm staples. Compare pack sizes and product information.",
   applicationName: "Dhara Naturals",
   category: "food",
   keywords: [
@@ -37,7 +38,6 @@ export const metadata: Metadata = {
     "raw honey",
     "jaggery powder",
     "unrefined oils India",
-    "organic India",
   ],
   alternates: {
     canonical: process.env.SITE_URL??(process.env.NODE_ENV==="production"?"https://dharanatural.com":"http://localhost:3000"),
@@ -63,10 +63,10 @@ export const metadata: Metadata = {
     siteName: "Dhara Naturals",
     locale: "en_IN",
     type: "website",
-    url: `${BASE_PATH}/`,
+    url: publicUrl("/"),
     images: [
       {
-        url: `${BASE_PATH}/og-image.png`,
+        url: publicUrl("/og-image.png"),
         width: 1200,
         height: 630,
         alt: "Dhara Naturals — wood-pressed oils, bilona ghee, raw honey, farm-direct",
@@ -78,7 +78,7 @@ export const metadata: Metadata = {
     title: "Dhara Naturals — గానుగ నూనె · Wood-Pressed & Pure",
     description:
       "Ganuga-pressed oils, bilona ghee, raw honey — sun-dried, single-origin, delivered pure.",
-    images: [`${BASE_PATH}/og-image.png`],
+    images: [publicUrl("/og-image.png")],
   },
 };
 
