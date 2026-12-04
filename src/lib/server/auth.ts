@@ -4,7 +4,7 @@
 // session epochs for server-side revocation, 2FA-aware sessions for staff,
 // DB-persisted brute-force lockouts.
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 
@@ -198,10 +198,15 @@ export const json = (data: unknown, status = 200) =>
 /** Catches the Response thrown by guards and returns it as the route result. */
 export async function guarded(fn: () => Promise<Response>): Promise<Response> {
   try {
+    const h = await headers();
+    const origin = h.get("origin");
+    if (h.get("sec-fetch-site") === "cross-site" || (origin && origin !== new URL(env.siteUrl).origin && (env.isProduction || origin !== "http://" + h.get("host")))) {
+      return json({ error: "Cross-origin request rejected" }, 403);
+    }
     return await fn();
   } catch (e) {
     if (e instanceof Response) return e;
-    console.error(e);
+    console.error("Request failed", e instanceof Error ? e.name : "UnknownError");
     return json({ error: "Server error" }, 500);
   }
 }

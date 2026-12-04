@@ -123,7 +123,6 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
-          {PREVIEW && <div role="status" className="bg-espresso-deep px-4 py-2 text-center text-xs font-semibold text-cream">DEVELOPMENT PREVIEW — catalogue and prices are illustrative. No real orders, accounts or payments.</div>}
           {children}
           <Toaster position="bottom-center" richColors />
         </ThemeProvider>

@@ -10,7 +10,7 @@ import {
   isLocked,
   clearLoginFailures,
 } from "@/lib/server/auth";
-import { decryptSecret, verifyTotp } from "@/lib/server/totp";
+import { consumeLoginTotp } from "@/lib/server/totp";
 import { z } from "zod";
 
 const schema = z.object({
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
     if (needs2fa && user.totpSecret) {
       if (!parsed.data.totpCode)
         return json({ requires2fa: true, email: user.email });
-      if (!verifyTotp(decryptSecret(user.totpSecret), parsed.data.totpCode)) {
+      if (!await consumeLoginTotp(user.id, user.totpSecret, user.sessionEpoch, parsed.data.totpCode)) {
         await registerFailedLogin(user.id);
         return json({ error: "Wrong two-factor code", requires2fa: true }, 401);
       }

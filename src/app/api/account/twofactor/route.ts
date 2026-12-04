@@ -65,7 +65,7 @@ export async function POST(req: Request) {
         await registerFailedLogin(user.id);
         return json({ error: "Wrong code — check your authenticator and try again" }, 400);
       }
-      const enabled = await db.user.updateMany({ where: { id: user.id, totpEnabled: false, totpSecret: row.totpSecret, sessionEpoch: row.sessionEpoch }, data: { totpEnabled: true, sessionEpoch: { increment: 1 } } });
+      const enabled = await db.user.updateMany({ where: { id: user.id, totpEnabled: false, totpSecret: row.totpSecret, sessionEpoch: row.sessionEpoch }, data: { totpEnabled: true, totpLastStep: -1, sessionEpoch: { increment: 1 } } });
       if (enabled.count !== 1) return json({ error: "Setup changed; sign in again" }, 409);
       await clearLoginFailures(user.id);
       await audit(user, "admin.2fa.enable", "user", user.id);
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
         return json({ error: "Wrong code — check your authenticator and try again" }, 400);
       await db.user.update({
         where: { id: user.id },
-        data: { totpEnabled: false, totpSecret: null, sessionEpoch: { increment: 1 } },
+        data: { totpEnabled: false, totpSecret: null, totpLastStep: -1, sessionEpoch: { increment: 1 } },
       });
       await audit(user, "admin.2fa.disable", "user", user.id);
       const res = json({ ok: true, enabled: false });

@@ -4,6 +4,7 @@
 // SESSION_SECRET (see encryptSecret/decryptSecret below).
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
+import { db } from "@/lib/db";
 
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
@@ -95,4 +96,18 @@ export function decryptSecret(stored: string): string {
   const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(ivB64!, "base64"));
   decipher.setAuthTag(Buffer.from(tagB64!, "base64"));
   return Buffer.concat([decipher.update(Buffer.from(dataB64!, "base64")), decipher.final()]).toString("utf8");
+}
+
+/** Consume a login TOTP step once, across all server processes. */
+export async function consumeLoginTotp(userId: string, encrypted: string, epoch: number, code: string): Promise<boolean> {
+  const secret = decryptSecret(encrypted);
+  const now = Math.floor(Date.now() / 30000);
+  if (!/^\d{6}$/.test(code)) return false;
+  let match = -1;
+  for (let step = now-1; step <= now+1; step++) {
+    if (timingSafeEqual(Buffer.from(totpCode(secret, step*30000)),Buffer.from(code))) match = Math.max(match,step);
+  }
+  if (match < 0) return false;
+  const updated = await db.user.updateMany({where:{id:userId,isActive:true,totpEnabled:true,totpSecret:encrypted,sessionEpoch:epoch,totpLastStep:{lt:match}},data:{totpLastStep:match}});
+  return updated.count === 1;
 }

@@ -24,6 +24,7 @@ model User {
   loginAttempts   Int       @default(0)
   lockedUntil     DateTime?
   // TOTP two-factor authentication (staff roles)
+  totpLastStep    Int       @default(-1)
   totpEnabled     Boolean   @default(false)
   totpSecret      String? // encrypted with key derived from SESSION_SECRET
   sessionEpoch    Int       @default(0) // bump = revoke all existing sessions

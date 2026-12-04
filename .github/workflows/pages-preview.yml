@@ -36,7 +36,8 @@ jobs:
         run: |
           test -s out/index.html
           test -f out/.nojekyll
-          grep -q 'DEVELOPMENT PREVIEW' out/index.html
+          ! grep -q 'DEVELOPMENT PREVIEW — catalogue' out/index.html
+          grep -q 'noindex' out/index.html
           test ! -d out/api
           printf '%s\n' "${{ github.event.workflow_run.head_sha }}" > out/revision.txt
       - uses: actions/upload-pages-artifact@v3
