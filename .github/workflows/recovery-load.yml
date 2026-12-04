@@ -1,0 +1,74 @@
+name: Recovery and concurrent commerce
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dhara-recovery-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dhara_ci
+          POSTGRES_PASSWORD: dhara_ci
+          POSTGRES_DB: dhara_recovery
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U dhara_ci -d dhara_recovery"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_recovery
+      DIRECT_DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_recovery
+      SESSION_SECRET: ci-only-not-a-production-secret-000000000000
+      APP_ENV: production
+      ALLOW_DEMO_SEED: 'false'
+      ALLOW_PAYMENT_SIMULATION: 'false'
+      RAZORPAY_MODE: 'off'
+      NEXT_TELEMETRY_DISABLED: '1'
+      SITE_URL: http://127.0.0.1:3133
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.4'
+      - run: bun install --frozen-lockfile
+      - run: bun run db:deploy
+      - run: bun run build
+      - name: Concurrent commerce and security tests
+        run: node scripts/recovery-load.mjs source
+      - name: Full PostgreSQL logical backup and isolated restore
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          docker exec "$PG_CONTAINER" pg_dump -U dhara_ci -d dhara_recovery -Fc --no-owner --no-acl > /tmp/dhara-ci.dump
+          test -s /tmp/dhara-ci.dump
+          docker exec "$PG_CONTAINER" createdb -U dhara_ci dhara_recovered
+          docker exec -i "$PG_CONTAINER" pg_restore -U dhara_ci -d dhara_recovered --no-owner --no-acl --exit-on-error < /tmp/dhara-ci.dump
+          printf '{"backupRestoreSeconds":%s,"backupBytes":%s}\n' "$(( $(date +%s) - start ))" "$(wc -c < /tmp/dhara-ci.dump)" > qa/recovery/restore-timing.json
+          rm -f /tmp/dhara-ci.dump
+      - name: Compare every restored table and test live application writes
+        env:
+          DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_recovered
+          DIRECT_DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_recovered
+        run: |
+          bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+          node scripts/recovery-load.mjs restored
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recovery-and-load-evidence
+          path: qa/recovery/
+          if-no-files-found: warn
+          retention-days: 14

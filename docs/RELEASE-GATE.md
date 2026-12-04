@@ -14,3 +14,5 @@ D7/D9 increment: customer details, exact captured-minus-completed-refund metrics
 M7 campaign register: unique existing coupon per campaign, IST date-window, order value and actual collections/discounts/spend, archive state; no traffic or conversion claims. Customer communication preference defaults off, explicit grant/withdrawal event and deletion-request withdrawal. No bulk marketing send or tracking cookies installed. Actual analytics instrumentation and consent-managed third-party integration outstanding.
 
 M8 increment: build dependencies placed in npm production set, Node-only admin bootstrap, production seed prohibited, database health probe, separate npm install/build/start and assigned-port/scheduler HTTP CI workflow. Provider account, external DB, npm resolution and actual hosting acceptance remain gates. See docs/GODADDY-DEPLOYMENT.md.
+
+M9.4 increment: transactional address default management, private no-store JSON responses, independent disposable database load and restore workflow. Actual provider performance/restore and merchant-approved recovery objectives remain unverified.

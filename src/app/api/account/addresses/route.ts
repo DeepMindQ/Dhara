@@ -33,13 +33,14 @@ export async function POST(req: Request) {
     const parsed = addressSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: "Please check the address fields" }, 400);
     const data = parsed.data;
-    if (data.isDefault) {
-      await db.address.updateMany({ where: { userId: user.id }, data: { isDefault: false } });
-    } else {
-      const count = await db.address.count({ where: { userId: user.id } });
-      if (count === 0) data.isDefault = true;
-    }
-    const address = await db.address.create({
+    const address=await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id"=${user.id} FOR UPDATE`;
+      const count=await tx.address.count({where:{userId:user.id}});
+      if(count>=50)throw json({error:"Address book limit reached"},409);
+      const existingDefault=await tx.address.findFirst({where:{userId:user.id,isDefault:true}});
+      const isDefault=data.isDefault||!existingDefault;
+      if(isDefault)await tx.address.updateMany({where:{userId:user.id,isDefault:true},data:{isDefault:false}});
+      return tx.address.create({
       data: {
         userId: user.id,
         label: data.label,
@@ -50,8 +51,9 @@ export async function POST(req: Request) {
         city: data.city,
         state: data.state || null,
         pincode: data.pincode,
-        isDefault: data.isDefault,
+        isDefault,
       },
+    });
     });
     await audit(user, "address.create", "address", address.id);
     return json({ address }, 201);

@@ -193,7 +193,7 @@ export function clearSessionCookie(response: Response) {
 }
 
 export const json = (data: unknown, status = 200) =>
-  Response.json(data, { status });
+  Response.json(data, { status,headers:{"cache-control":"private, no-store"} });
 
 /** Catches the Response thrown by guards and returns it as the route result. */
 export async function guarded(fn: () => Promise<Response>): Promise<Response> {
@@ -205,7 +205,7 @@ export async function guarded(fn: () => Promise<Response>): Promise<Response> {
     }
     return await fn();
   } catch (e) {
-    if (e instanceof Response) return e;
+    if (e instanceof Response) {e.headers.set("cache-control","private, no-store");return e;}
     console.error("Request failed", e instanceof Error ? e.name : "UnknownError");
     return json({ error: "Server error" }, 500);
   }
