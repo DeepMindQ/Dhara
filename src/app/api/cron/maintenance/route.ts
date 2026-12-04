@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { sweepAbandonedPayments } from "@/lib/server/payments";
 import { env } from "@/lib/env";
 import { json } from "@/lib/server/auth";
+import {processDuePriceRevisions} from "@/lib/server/price-revisions";
 import { processEmailOutbox } from "@/lib/server/outbox";
 
 export async function GET(req: Request) {
@@ -34,10 +35,12 @@ export async function GET(req: Request) {
     where: { expiresAt: { lt: new Date(Date.now() - 86400 * 1000) } },
   });
 
+  const priceRevisions=await processDuePriceRevisions();
   const email=await processEmailOutbox();
   return json({
     ok: true,
     email,
+    priceRevisions,
     abandonedOrders: abandoned,
     batchesMarkedDepleted: expiredBatches.count,
     staleOtpsDeleted: expiredOtps.count,
