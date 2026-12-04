@@ -81,6 +81,7 @@ export async function PATCH(req: Request) {
       data: {
         ...(input.role ? { role: input.role } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        sessionEpoch: { increment: 1 },
       },
     });
     await audit(actor, "staff.update", "user", user.id, {

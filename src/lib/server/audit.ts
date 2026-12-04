@@ -33,9 +33,10 @@ export async function audit(
 /** Compact snapshot for audit diffs (drops noisy fields). */
 export function snap(o: Record<string, unknown> | null | undefined) {
   if (!o) return undefined;
-  const { id, createdAt, passwordHash, ...rest } = o as Record<string, unknown>;
+  const { id, createdAt, passwordHash, totpSecret, ...rest } = o as Record<string, unknown>;
   void id;
   void createdAt;
   void passwordHash;
+  void totpSecret;
   return rest;
 }

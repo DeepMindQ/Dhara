@@ -40,6 +40,9 @@ describe("baseline authentication", () => {
     expect(verifySessionToken(body + "." + (sig[0] === "A" ? "B" : "A") + sig.slice(1))).toBeNull();
     expect(verifySessionToken("garbage.token")).toBeNull();
     expect(verifySessionToken("garbage")).toBeNull();
+    expect(verifySessionToken(token + ".extra")).toBeNull();
+    const staff = verifySessionToken(signSession("staff-test", "FINANCE", 1));
+    expect(staff!.exp - Date.now()).toBeLessThanOrEqual(8 * 3600 * 1000);
   });
 });
 

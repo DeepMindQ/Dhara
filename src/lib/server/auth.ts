@@ -9,6 +9,9 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 
 const SESSION_TTL_DAYS = 30;
+const STAFF_TTL_MS = 8 * 3600 * 1000;
+export const staffMfaRequired = env.isProduction || env.appEnv === "production";
+export const isStaffRole = (role: string) => ["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"].includes(role);
 export const SESSION_COOKIE = env.isProduction ? "__Host-dhara_session" : "dhara_session";
 
 function secret(): string {
@@ -47,7 +50,7 @@ export function signSession(uid: string, role: string, epoch: number, mfa = fals
     role,
     epoch,
     mfa: mfa || undefined,
-    exp: Date.now() + SESSION_TTL_DAYS * 24 * 3600 * 1000,
+    exp: Date.now() + (isStaffRole(role) ? STAFF_TTL_MS : SESSION_TTL_DAYS * 24 * 3600 * 1000),
   };
   const body = b64u(JSON.stringify(payload));
   const sig = createHmac("sha256", secret()).update(body).digest("base64url");
@@ -55,8 +58,8 @@ export function signSession(uid: string, role: string, epoch: number, mfa = fals
 }
 
 export function verifySessionToken(token: string): SessionPayload | null {
-  const [body, sig] = token.split(".");
-  if (!body || !sig) return null;
+  const [body, sig, extra] = token.split(".");
+  if (!body || !sig || extra !== undefined) return null;
   const expected = createHmac("sha256", secret()).update(body).digest("base64url");
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
@@ -65,7 +68,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
     const payload = JSON.parse(
       Buffer.from(body, "base64url").toString("utf8")
     ) as SessionPayload;
-    if (typeof payload.uid !== "string" || typeof payload.exp !== "number") return null;
+    if (typeof payload.uid !== "string" || typeof payload.role !== "string" || !Number.isSafeInteger(payload.epoch) || !Number.isFinite(payload.exp)) return null;
     if (payload.exp < Date.now()) return null;
     return payload;
   } catch {
@@ -116,7 +119,7 @@ export type SessionUser = {
   createdAt: Date;
 };
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+export async function getSessionUser(allowEnrollment = false): Promise<SessionUser | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -125,9 +128,10 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const user = await db.user.findUnique({ where: { id: payload.uid } });
   if (!user || !user.isActive || (user.role === "CUSTOMER" && !user.isVerified)) return null;
   // Epoch mismatch = token issued before logout-all/password change.
-  if (user.sessionEpoch !== payload.epoch) return null;
+  if (user.sessionEpoch !== payload.epoch || user.role !== payload.role) return null;
   // Staff with 2FA enabled must hold an mfa-verified session.
-  const staff = ["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"].includes(user.role);
+  const staff = isStaffRole(user.role);
+  if (staff && staffMfaRequired && !user.totpEnabled && !allowEnrollment) return null;
   if (staff && user.totpEnabled && (!user.totpSecret || payload.mfa !== true)) return null;
   return {
     id: user.id,
@@ -140,8 +144,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 }
 
 /** Route-handler guard: any logged-in user (buyer or staff). */
-export async function requireUser(): Promise<SessionUser> {
-  const user = await getSessionUser();
+export async function requireUser(allowEnrollment = false): Promise<SessionUser> {
+  const user = await getSessionUser(allowEnrollment);
   if (!user)
     throw new Response(JSON.stringify({ error: "Please log in" }), {
       status: 401,
@@ -173,7 +177,7 @@ export function setSessionCookie(response: Response, token: string) {
       "Path=/",
       "HttpOnly",
       "SameSite=Lax",
-      `Max-Age=${SESSION_TTL_DAYS * 24 * 3600}`,
+      `Max-Age=${Math.max(0, Math.floor(((verifySessionToken(token)?.exp ?? Date.now()) - Date.now()) / 1000))}`,
       process.env.NODE_ENV === "production" ? "Secure" : "",
     ]
       .filter(Boolean)

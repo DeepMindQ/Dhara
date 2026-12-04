@@ -28,6 +28,7 @@ export async function POST(req: Request) {
     const email = parsed.data.email.toLowerCase();
 
     const user = await db.user.findUnique({ where: { email } });
+    if (user && isLocked(user.lockedUntil)) return json({ error: "Too many failed attempts — this account is locked. Try again later." }, 423);
     if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
       if (user) await registerFailedLogin(user.id);
       return json({ error: "Wrong email or password" }, 401);

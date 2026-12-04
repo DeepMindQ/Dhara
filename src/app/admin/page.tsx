@@ -34,6 +34,7 @@ type Me = {
   email: string;
   role: string;
   modules?: string[];
+  requiresMfaEnrollment?: boolean;
 } | null;
 
 const STAFF_ROLES = ["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"];
@@ -101,9 +102,9 @@ function AdminShell() {
   const [checked, setChecked] = React.useState(false);
 
   const loadMe = React.useCallback(() => {
-    api<{ user: Me; modules?: string[] }>("/api/auth/me")
+    api<{ user: Me; modules?: string[]; requiresMfaEnrollment?: boolean }>("/api/auth/me")
       .then(({ data }) => {
-        setMe(data.user ? { ...data.user, modules: data.modules ?? [] } : null);
+        setMe(data.user ? { ...data.user, modules: data.modules ?? [], requiresMfaEnrollment: data.requiresMfaEnrollment } : null);
         setChecked(true);
       })
       .catch(() => setChecked(true));
@@ -122,6 +123,8 @@ function AdminShell() {
   }
 
   if (!me || !STAFF_ROLES.includes(me.role)) return <AdminLogin onLogin={loadMe} />;
+
+  if (me.requiresMfaEnrollment) return <StaffEnrollment onDone={loadMe} />;
 
   const modules = me.modules ?? [];
   const can = (m: string) => modules.includes(m);
@@ -198,6 +201,8 @@ function AdminShell() {
 function AdminLogin({ onLogin }: { onLogin: (me: Me) => void }) {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [challenge, setChallenge] = React.useState(false);
+  const [totpCode, setTotpCode] = React.useState("");
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
 
@@ -209,9 +214,10 @@ function AdminLogin({ onLogin }: { onLogin: (me: Me) => void }) {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(challenge ? { totpCode } : {}) }),
       });
       const data = await res.json().catch(() => ({}));
+      if (data.requires2fa) { setChallenge(true); setBusy(false); if (!res.ok) setError(data.error ?? "Wrong code"); return; }
       if (!res.ok) {
         setError(data.error ?? "Login failed");
         setBusy(false);
@@ -272,6 +278,7 @@ function AdminLogin({ onLogin }: { onLogin: (me: Me) => void }) {
               required
             />
           </div>
+          {challenge && <div><Label htmlFor="admin-totp">Authenticator code</Label><Input id="admin-totp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={totpCode} onChange={e=>setTotpCode(e.target.value.replace(/\D/g,""))} required /></div>}
           {error && <p className="text-sm text-destructive">{error}</p>}
           <Button
             type="submit"
@@ -283,10 +290,33 @@ function AdminLogin({ onLogin }: { onLogin: (me: Me) => void }) {
           </Button>
         </form>
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          Forgot password? Use “Forgot your password?” on the storefront login — staff accounts use the
-          same flow.
+          Staff account recovery is handled by the business owner. Customer password reset cannot reset staff accounts.
         </p>
       </div>
     </div>
   );
+}
+
+function StaffEnrollment({ onDone }: { onDone: () => void }) {
+  const [secret, setSecret] = React.useState("");
+  const [code, setCode] = React.useState("");
+  const [error, setError] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const act = async () => {
+    setBusy(true); setError("");
+    try {
+      const res = await fetch("/api/account/twofactor?action=" + (secret ? "enable" : "setup"), { method: "POST", headers: {"content-type":"application/json"}, body: JSON.stringify(secret ? {code} : {}) });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error ?? "Setup failed"); return; }
+      if (secret) onDone(); else setSecret(data.secret);
+    } catch { setError("Connection failed"); } finally { setBusy(false); }
+  };
+  return <section className="mx-auto max-w-md space-y-4 rounded-2xl border bg-card p-6">
+    <h1 className="text-xl font-semibold">Secure your staff account</h1>
+    <p>Two-factor authentication is required before accessing the back office. Add the setup key to your authenticator app as a time-based account.</p>
+    {secret && <><p className="break-all rounded-lg bg-secondary p-3 font-mono select-all">{secret}</p><Label htmlFor="mfa-enroll">Six-digit code</Label><Input id="mfa-enroll" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} inputMode="numeric" maxLength={6}/></>}
+    {error && <p role="alert" className="text-destructive">{error}</p>}
+    <Button onClick={()=>void act()} disabled={busy || Boolean(secret && code.length !== 6)}>{secret ? "Verify & enable" : "Start setup"}</Button>
+    <Button variant="outline" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"}); onDone();}}>Sign out</Button>
+  </section>;
 }

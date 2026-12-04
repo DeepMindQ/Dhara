@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     const b = Buffer.from(stored.tokenHash);
     if (a.length !== b.length || !timingSafeEqual(a, b))
       return json({ error: "Invalid provisioning token" }, 403);
-    if (new Date(stored.expiresAt).getTime() < Date.now())
+    if (!Number.isFinite(new Date(stored.expiresAt).getTime()) || new Date(stored.expiresAt).getTime() < Date.now())
       return json({ error: "This provisioning link has expired — generate a new one" }, 410);
 
     const cleanEmail = email.toLowerCase();
@@ -61,7 +61,11 @@ export async function POST(req: Request) {
 
     const { hashPassword } = await import("@/lib/server/auth");
 
-    const user = await db.user.create({
+    const user = await db.$transaction(async tx => {
+      const consumed = await tx.setting.deleteMany({ where: { key: KEY, value: row.value } });
+      if (consumed.count !== 1) throw json({ error: "Provisioning token already consumed or replaced" }, 409);
+      if (!stored.force && await tx.user.findFirst({ where: { role: "SUPER_ADMIN" } })) throw json({ error: "A super admin already exists" }, 409);
+      return tx.user.create({
       data: {
         name,
         email: cleanEmail,
@@ -71,8 +75,8 @@ export async function POST(req: Request) {
       },
     });
 
-    // Token is single-use.
-    await db.setting.delete({ where: { key: KEY } }).catch(() => undefined);
+    });
+    // Token consumption and user creation committed together.
 
     const settings = await getSettings();
     await audit(
