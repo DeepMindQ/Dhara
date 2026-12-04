@@ -6,6 +6,9 @@ import { requireRole } from "@/lib/server/roles";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
 
+const validDate=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(+new Date(s))&&new Date(s).toISOString().slice(0,10)===s;
+const startDate=(s:string)=>new Date(s+"T00:00:00+05:30");
+const endDate=(s:string)=>new Date(+startDate(s)+86400000-1);
 const couponSchema = z.object({
   code: z.string().trim().min(3).max(20).regex(/^[A-Z0-9]+$/),
   kind: z.enum(["flat", "pct"]),
@@ -39,6 +42,7 @@ export async function POST(req: Request) {
       return json({ error: "Coupon needs an uppercase code, value and kind" }, 400);
     }
     const input = parsed.data;
+    if((input.kind==="pct"&&input.value>100)||(input.validFrom&&!validDate(input.validFrom))||(input.validTo&&!validDate(input.validTo))||(input.validFrom&&input.validTo&&input.validFrom>input.validTo))return json({error:"Invalid discount or date range"},400);
     const exists = await db.coupon.findUnique({ where: { code: input.code } });
     if (exists) return json({ error: `Code already exists: ${input.code}` }, 409);
     const coupon = await db.coupon.create({
@@ -49,8 +53,8 @@ export async function POST(req: Request) {
         minSubtotal: input.minSubtotal,
         maxDiscount: input.maxDiscount ?? null,
         maxUses: input.maxUses ?? null,
-        validFrom: input.validFrom ? new Date(input.validFrom) : null,
-        validTo: input.validTo ? new Date(`${input.validTo}T23:59:59`) : null,
+        validFrom: input.validFrom ? startDate(input.validFrom) : null,
+        validTo: input.validTo ? endDate(input.validTo) : null,
         active: input.active,
       },
     });
@@ -77,13 +81,14 @@ export async function PATCH(req: Request) {
     const parsed = patchSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: "Invalid coupon update" }, 400);
     const input = parsed.data;
+    if((coupon.kind==="pct"&&input.value!==undefined&&input.value>100)||(input.validTo&&(!validDate(input.validTo)||(coupon.validFrom&&endDate(input.validTo)<coupon.validFrom))))return json({error:"Invalid discount or date range"},400);
     const updated = await db.coupon.update({
       where: { id },
       data: {
         ...(input.active !== undefined ? { active: input.active } : {}),
         ...(input.value !== undefined ? { value: input.value } : {}),
         ...(input.minSubtotal !== undefined ? { minSubtotal: input.minSubtotal } : {}),
-        ...(input.validTo !== undefined ? { validTo: input.validTo ? new Date(`${input.validTo}T23:59:59`) : null } : {}),
+        ...(input.validTo !== undefined ? { validTo: input.validTo ? endDate(input.validTo) : null } : {}),
       },
     });
     await audit(actor, "coupon.update", "coupon", id, {

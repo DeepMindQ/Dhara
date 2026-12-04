@@ -1,14 +1,12 @@
 import type {Metadata} from "next";
 import Link from "next/link";
 import {notFound} from "next/navigation";
-import {CATALOG} from "@/lib/catalog";
 import {getProducts} from "@/lib/server/catalogue";
 import {JsonLd,productSchema,productUrl} from "@/components/seo/structured-data";
 import {asset} from "@/lib/asset";
 import {formatINR} from "@/lib/format";
 const preview=process.env.PAGES_EXPORT==="1";
-export const revalidate=60;
-export function generateStaticParams(){return preview?CATALOG.map(p=>({slug:p.slug})):[];}
+export const dynamic="force-dynamic";
 async function product(slug:string){const p=(await getProducts()).find(p=>p.slug===slug);if(!p)notFound();return p;}
 type Props={params:Promise<{slug:string}>};
 export async function generateMetadata({params}:Props):Promise<Metadata>{

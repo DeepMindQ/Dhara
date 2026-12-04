@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     const reviews = await db.review.findMany({
       where: {
         approved: true,
-        product: { OR: [{ slug }, { id: slug }] },
+        product: { isActive:true,OR: [{ slug }, { id: slug }] },
       },
       orderBy: { createdAt: "desc" },
       select: {
@@ -48,7 +48,7 @@ const reviewSchema = z.object({
 export async function POST(req: Request) {
   return guarded(async () => {
     const user = await getSessionUser();
-    if (!user)
+    if (!user||user.role!=="CUSTOMER")
       return json({ error: "Please log in to write a review" }, 401);
 
     const parsed = reviewSchema.safeParse(await req.json().catch(() => null));
@@ -59,10 +59,15 @@ export async function POST(req: Request) {
     const product = await db.product.findFirst({
       where: { OR: [{ id: input.productId }, { slug: input.productId }] },
     });
-    if (!product) return json({ error: "Unknown product" }, 400);
+    if (!product||!product.isActive) return json({ error: "Unknown product" }, 400);
 
     const photos = await ownedPhotoRefs(user.id, "reviews", input.photos);
-    const review = await db.review.create({
+    const review = await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id"=${user.id} FOR UPDATE`;
+      if(await tx.review.findFirst({where:{userId:user.id,productId:product.id}}))throw json({error:"You already submitted a review for this product"},409);
+      const purchase=await tx.orderItem.findFirst({where:{productId:product.id,order:{userId:user.id,status:"delivered"},qty:{gt:0}}});
+      if(!purchase||purchase.qty<=purchase.qtyCancelled)return Promise.reject(json({error:"A delivered purchase is required to review this product"},403));
+      return tx.review.create({
       data: {
         productId: product.id,
         userId: user.id,
@@ -73,9 +78,10 @@ export async function POST(req: Request) {
         body: input.body,
         photos:
           photos.length > 0 ? JSON.stringify(photos) : null,
-        verified: false, // becomes verified once an admin approves
-        approved: true,
+        verified: true, // backed by a delivered purchase
+        approved: false, // moderation required
       },
+    });
     });
 
     return json(
@@ -89,6 +95,7 @@ export async function POST(req: Request) {
           body: review.body,
           photos: [],
           verified: review.verified,
+          approved:review.approved,
           createdAt: review.createdAt,
         },
       },

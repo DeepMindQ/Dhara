@@ -142,15 +142,7 @@ function ReviewForm({
           toast.error(data.error ?? "Could not post the review");
           return;
         }
-        add(slug, {
-          author: data.review?.author ?? user.name,
-          city: city.trim() || undefined,
-          rating,
-          date: new Date().toISOString().slice(0, 10),
-          title: title.trim(),
-          body: body.trim(),
-        });
-        toast.success("Thank you! Your review is live.");
+        toast.success("Review submitted for moderation.");
         onDone();
       } catch {
         setPosting(false);
@@ -403,10 +395,10 @@ export function ProductDialog() {
   const pack: Pack | undefined = item.packs[packIdx] ?? item.packs[0];
   const mine = myReviews[item.slug] ?? [];
   const reviews: Review[] = backend
-    ? [...mine, ...serverReviews]
+    ? serverReviews
     : [...mine, ...(REVIEW_SEEDS[item.slug] ?? [])];
   const seeded = backend
-    ? summarize([...mine, ...serverReviews])
+    ? summarize(serverReviews)
     : ratingFor(item.slug, mine);
   const similar: Product[] = products.length
     ? products
