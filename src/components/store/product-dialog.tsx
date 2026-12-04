@@ -411,12 +411,12 @@ export function ProductDialog() {
     ? products
         .filter((p) => p.slug !== item.slug && p.category === item.category)
         .slice(0, 4)
-    : similarFor(item.slug);
+    : similarFor(item.slug).map(p => ({ ...p, id: p.slug }));
   const alsoBought: Product[] = products.length
     ? ((ALSO_BOUGHT[item.slug] ?? [])
         .map((s) => products.find((p) => p.slug === s))
         .filter(Boolean) as Product[])
-    : alsoBoughtFor(item.slug);
+    : alsoBoughtFor(item.slug).map(p => ({ ...p, id: p.slug }));
   const subPrice = pack ? Math.round(pack.price * (1 - SUB_DISCOUNT_PCT / 100)) : 0;
 
   const handleAdd = () => {
