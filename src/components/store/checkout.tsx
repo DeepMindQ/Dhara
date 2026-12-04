@@ -29,12 +29,29 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone, TicketPercent } from "lucide-react";
+import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone, TicketPercent, CreditCard, MapPin } from "lucide-react";
 import { useCart, cartSubtotal } from "@/lib/cart";
 import { formatINR, shippingFor } from "@/lib/format";
 import { COUPONS } from "@/lib/social";
-import { useAuth } from "@/lib/auth";
+import { useAuth, BACKEND_ON } from "@/lib/auth";
 import type { CartItem } from "@/lib/types";
+
+type AddressRow = {
+  id: string;
+  label: string;
+  name: string;
+  phone: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  state: string | null;
+  pincode: string;
+  isDefault: boolean;
+};
+
+// Online payments appear once the Razorpay public key is baked in at build
+// time (RAZORPAY_KEY_ID); until then COD/UPI-on-delivery carry the store.
+const ONLINE_PAY_ON = Boolean(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID);
 
 const formSchema = z.object({
   customerName: z.string().trim().min(2, "Please enter your full name"),
@@ -47,7 +64,8 @@ const formSchema = z.object({
   city: z.string().trim().min(2, "Please enter your city"),
   pincode: z.string().trim().regex(/^\d{6}$/, "Enter a valid 6-digit pincode"),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
-  paymentMethod: z.enum(["cod", "upi"]),
+  paymentMethod: z.enum(["cod", "upi", "razorpay"]),
+  saveAddress: z.boolean().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -57,6 +75,10 @@ type PlacedOrder = {
   total: number;
   itemCount: number;
   phone: string;
+  expectedDelivery?: string;
+  invoiceNo?: string | null;
+  orderId?: string;
+  paymentPending?: boolean;
 };
 
 type StoredOrder = FormValues & {
@@ -83,6 +105,8 @@ export function CheckoutDialog({
     (typeof COUPONS)[keyof typeof COUPONS] | null
   >(null);
   const [couponMsg, setCouponMsg] = React.useState("");
+  const [addresses, setAddresses] = React.useState<AddressRow[]>([]);
+  const [saveAddress, setSaveAddress] = React.useState(true);
 
   const subtotal = cartSubtotal(items);
   const shipping = shippingFor(subtotal);
@@ -120,13 +144,53 @@ export function CheckoutDialog({
         pincode: form.getValues("pincode"),
         notes: form.getValues("notes"),
         paymentMethod: form.getValues("paymentMethod") || "cod",
+        saveAddress: true,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.email]);
 
-  const applyCoupon = () => {
+  // Load saved addresses for one-tap selection (server mode, logged in).
+  React.useEffect(() => {
+    if (!BACKEND_ON || !user) return;
+    fetch("/api/account/addresses")
+      .then((r) => r.json())
+      .then((d) => setAddresses((d.addresses ?? []) as AddressRow[]))
+      .catch(() => {});
+  }, [user]);
+
+  const applyAddress = (a: AddressRow) => {
+    form.setValue("customerName", a.name, { shouldValidate: true });
+    form.setValue("phone", a.phone, { shouldValidate: true });
+    form.setValue("address", `${a.line1}${a.line2 ? `, ${a.line2}` : ""}`, {
+      shouldValidate: true,
+    });
+    form.setValue("city", a.city, { shouldValidate: true });
+    form.setValue("pincode", a.pincode, { shouldValidate: true });
+    toast.info(`${a.label} address applied`);
+  };
+
+  const applyCoupon = async () => {
     const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    if (BACKEND_ON) {
+      // server mode: validate against the live coupon table
+      try {
+        const res = await fetch(`/api/coupons?code=${code}&subtotal=${subtotal}`);
+        const data = await res.json();
+        if (data.valid) {
+          setCoupon({ code, kind: "flat", value: data.discount, minSubtotal: 0, label: code });
+          setCouponMsg(`${code} applied — you save ${formatINR(data.discount)}.`);
+          toast.success(`Coupon ${code} applied!`);
+        } else {
+          setCoupon(null);
+          setCouponMsg(data.error ?? "That code is not valid.");
+        }
+      } catch {
+        setCouponMsg("Could not check the code right now.");
+      }
+      return;
+    }
     const found = COUPONS[code];
     if (!found) {
       setCoupon(null);
@@ -173,8 +237,9 @@ export function CheckoutDialog({
     };
 
     // Server mode: the order is written to the database (prices recomputed
-    // server-side) and lands in the admin dashboard instantly.
-    if (process.env.NEXT_PUBLIC_BACKEND === "1") {
+    // server-side, stock validated and reserved) and lands in the admin
+    // dashboard instantly.
+    if (BACKEND_ON) {
       try {
         const res = await fetch("/api/orders", {
           method: "POST",
@@ -202,7 +267,92 @@ export function CheckoutDialog({
           toast.error(data.error ?? "Could not place the order — please try again");
           return;
         }
-        finish(data.orderNo, data.total);
+
+        // save the address for next time (logged-in buyers)
+        if (user && saveAddress && data.ok) {
+          fetch("/api/account/addresses", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              label: "Home",
+              name: values.customerName,
+              phone: values.phone,
+              line1: values.address,
+              city: values.city,
+              pincode: values.pincode,
+              isDefault: addresses.length === 0,
+            }),
+          }).catch(() => {});
+        }
+
+        // Razorpay flow: order sits in payment_pending until the gateway
+        // callback is verified server-side (HMAC) or the webhook lands.
+        if (values.paymentMethod === "razorpay" && data.orderId) {
+          try {
+            const rz = await fetch("/api/payments/razorpay?action=order", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ orderId: data.orderId }),
+            });
+            const rzData = await rz.json();
+            if (rz.ok && rzData.gatewayOrderId) {
+              await new Promise<void>((resolve) => {
+                const s = document.createElement("script");
+                s.src = "https://checkout.razorpay.com/v1/checkout.js";
+                s.onload = () => resolve();
+                s.onerror = () => resolve();
+                document.body.appendChild(s);
+              });
+              const RazorpayCtor = (window as unknown as { Razorpay?: new (o: Record<string, unknown>) => { open: () => void } }).Razorpay;
+              if (RazorpayCtor) {
+                await new Promise<void>((resolve) => {
+                  const rzp = new RazorpayCtor({
+                    key: rzData.keyId,
+                    order_id: rzData.gatewayOrderId,
+                    amount: rzData.amountPaise,
+                    currency: "INR",
+                    name: "Dhara Naturals",
+                    description: `Order ${data.orderNo}`,
+                    prefill: { name: values.customerName, contact: values.phone, email: values.email || undefined },
+                    theme: { color: "#2f5233" },
+                    modal: { ondismiss: () => resolve() },
+                    handler: async (response: Record<string, string>) => {
+                      await fetch("/api/payments/razorpay", {
+                        method: "PATCH",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify(response),
+                      });
+                      resolve();
+                    },
+                  });
+                  rzp.open();
+                });
+                toast.success("Payment received — order confirmed!");
+              }
+            } else {
+              toast.info(
+                "Order saved. Online payment is not enabled yet — pay on delivery instead."
+              );
+            }
+          } catch {
+            toast.info("Order saved — we could not start online payment. Pay on delivery.");
+          }
+        }
+
+        setPlaced({
+          orderNo: data.orderNo,
+          total: data.total,
+          itemCount: items.reduce((s, i) => s + i.qty, 0),
+          phone: values.phone,
+          expectedDelivery: data.expectedDelivery,
+          orderId: data.orderId,
+        });
+        clear();
+        setCoupon(null);
+        setCouponInput("");
+        setCouponMsg("");
+        toast.success("Order placed!");
+        setSubmitting(false);
         return;
       } catch {
         setSubmitting(false);
@@ -219,7 +369,6 @@ export function CheckoutDialog({
         ...values,
         orderNo,
         total,
-        coupon: coupon?.code,
         items: items.map((i) => ({
           name: i.name,
           packLabel: i.packLabel,
@@ -277,6 +426,14 @@ export function CheckoutDialog({
                 <span className="font-medium text-muted-foreground">Items</span>
                 <span className="font-semibold tabular-nums text-forest">{placed.itemCount}</span>
               </div>
+              {placed.expectedDelivery && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium text-muted-foreground">Expected delivery</span>
+                  <span className="font-semibold text-forest">
+                    {new Date(placed.expectedDelivery).toDateString()}
+                  </span>
+                </div>
+              )}
               <Separator />
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-forest">Amount</span>
@@ -287,8 +444,15 @@ export function CheckoutDialog({
             </div>
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <PackageCheck className="h-4 w-4 text-leaf-dark" aria-hidden="true" />
-              Keep your order number handy for delivery updates.
+              {BACKEND_ON && user
+                ? "Track it any time from My Account — Orders."
+                : "Keep your order number handy for delivery updates."}
             </p>
+            {BACKEND_ON && user && (
+              <Button asChild variant="outline" className="w-full rounded-full border-leaf/40 text-leaf-dark">
+                <a href="/account?tab=orders">Track this order</a>
+              </Button>
+            )}
             <Button
               asChild
               variant="outline"
@@ -351,6 +515,9 @@ export function CheckoutDialog({
                   <span>Total</span>
                   <span className="tabular-nums">{formatINR(total)}</span>
                 </li>
+                <li className="text-[0.6rem] text-muted-foreground">
+                  All prices include GST. Delivery ₹59 below ₹999 — free above.
+                </li>
               </ul>
             )}
 
@@ -398,6 +565,28 @@ export function CheckoutDialog({
                 className="space-y-4"
                 noValidate
               >
+                {/* saved addresses (server mode, logged in) */}
+                {BACKEND_ON && user && addresses.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-forest/70">
+                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> Saved addresses
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {addresses.map((a) => (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => applyAddress(a)}
+                          className="rounded-full border border-border bg-card px-3 py-1.5 text-left text-[0.72rem] leading-tight text-forest/85 transition hover:border-leaf-dark hover:bg-secondary/50"
+                        >
+                          <span className="font-bold">{a.label}{a.isDefault ? " ·" : ""}</span>{" "}
+                          {a.city} — {a.pincode}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-3">
                   <FormField
                     control={form.control}
@@ -554,6 +743,20 @@ export function CheckoutDialog({
                               </span>
                             </span>
                           </label>
+                          {BACKEND_ON && ONLINE_PAY_ON && (
+                            <label className="col-span-2 flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors has-[button[data-state=checked]]:border-leaf-dark has-[button[data-state=checked]]:bg-secondary/50">
+                              <RadioGroupItem value="razorpay" className="mt-0.5" />
+                              <span className="flex flex-col gap-0.5">
+                                <span className="flex items-center gap-1.5 text-sm font-semibold text-forest">
+                                  <CreditCard className="h-4 w-4" aria-hidden="true" />
+                                  Pay online now
+                                </span>
+                                <span className="text-[0.68rem] text-muted-foreground">
+                                  Cards, UPI, net banking — secured by Razorpay
+                                </span>
+                              </span>
+                            </label>
+                          )}
                         </RadioGroup>
                       </FormControl>
                       <FormMessage />

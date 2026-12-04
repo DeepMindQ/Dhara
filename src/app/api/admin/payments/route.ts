@@ -1,0 +1,96 @@
+// Payment management + reconciliation (Section 2/4): transaction ledger with
+// gateway references, charges, GST on charges, net settlement, settlement
+// date/reference and reconciliation status.
+import { db } from "@/lib/db";
+import { json, guarded } from "@/lib/server/auth";
+import { requireRole } from "@/lib/server/roles";
+import { audit } from "@/lib/server/audit";
+import { z } from "zod";
+import type { Prisma } from "@prisma/client";
+
+export async function GET(req: Request) {
+  return guarded(async () => {
+    await requireRole("payments", "view");
+    const url = new URL(req.url);
+    const status = url.searchParams.get("status") ?? "";
+    const method = url.searchParams.get("method") ?? "";
+    const q = url.searchParams.get("q")?.trim() ?? "";
+    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
+    const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 20)));
+
+    const where: Prisma.PaymentWhereInput = {
+      ...(status && status !== "all" ? { status } : {}),
+      ...(method && method !== "all" ? { method } : {}),
+      ...(q
+        ? {
+            OR: [
+              { gatewayPaymentId: { contains: q } },
+              { gatewayOrderId: { contains: q } },
+              { order: { orderNo: { contains: q } } },
+              { order: { customerName: { contains: q } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, payments] = await Promise.all([
+      db.payment.count({ where }),
+      db.payment.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: { order: { select: { orderNo: true, customerName: true, status: true } } },
+      }),
+    ]);
+
+    return json({ payments, total, page, pageSize });
+  });
+}
+
+const reconcileSchema = z.object({
+  action: z.literal("reconcile"),
+  charges: z.number().int().min(0).max(1000000),
+  chargesGst: z.number().int().min(0).max(100000).optional(),
+  netSettlement: z.number().int().min(0).max(1000000),
+  settlementDate: z.string().optional(),
+  settlementRef: z.string().trim().max(60).optional(),
+});
+
+export async function PATCH(req: Request) {
+  return guarded(async () => {
+    const actor = await requireRole("payments", "manage");
+    const url = new URL(req.url);
+    const id = url.searchParams.get("id");
+    if (!id) return json({ error: "Payment id required" }, 400);
+    const payment = await db.payment.findUnique({ where: { id }, include: { order: true } });
+    if (!payment) return json({ error: "Payment not found" }, 404);
+    if (payment.status !== "success")
+      return json({ error: "Only successful payments can be reconciled" }, 409);
+
+    const parsed = reconcileSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: "Check the reconciliation fields" }, 400);
+    const input = parsed.data;
+
+    const updated = await db.payment.update({
+      where: { id },
+      data: {
+        charges: input.charges,
+        chargesGst: input.chargesGst ?? Math.round(input.charges * 0.18),
+        netSettlement: input.netSettlement,
+        settlementDate: input.settlementDate ? new Date(input.settlementDate) : new Date(),
+        settlementRef: input.settlementRef || null,
+        reconciled: true,
+      },
+    });
+    await audit(actor, "payment.reconcile", "payment", payment.id, {
+      before: { reconciled: payment.reconciled, netSettlement: payment.netSettlement },
+      after: {
+        charges: input.charges,
+        netSettlement: input.netSettlement,
+        settlementRef: input.settlementRef,
+      },
+    });
+    return json({ payment: updated });
+  });
+}

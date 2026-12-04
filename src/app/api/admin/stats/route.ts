@@ -1,49 +1,111 @@
+// Executive dashboard (Section 2): every KPI computed from live database
+// transactions — no hardcoded metrics.
 import { db } from "@/lib/db";
-import { requireAdmin, json, guarded } from "@/lib/server/auth";
+import { json, guarded } from "@/lib/server/auth";
+import { requireRole } from "@/lib/server/roles";
+import { packsOf } from "@/lib/server/orders";
 
 export async function GET() {
   return guarded(async () => {
-    await requireAdmin();
+    await requireRole("dashboard", "view");
 
-    const [totalOrders, customers, products, reviews, statusGroups, revenueAgg, recent] =
+    const [orders, customers, products, payments, returns, refunds, tickets, coupons] =
       await Promise.all([
-        db.order.count(),
-        db.user.count({ where: { role: "CUSTOMER" } }),
-        db.product.count(),
-        db.review.count(),
-        db.order.groupBy({ by: ["status"], _count: { _all: true } }),
-        db.order.aggregate({
-          _sum: { total: true },
-          where: { status: { not: "cancelled" } },
-        }),
-        db.order.findMany({
-          orderBy: { createdAt: "desc" },
-          take: 8,
-          include: { items: true },
-        }),
+        db.order.findMany({ include: { payments: true } }),
+        db.user.count({ where: { role: "CUSTOMER", isActive: true } }),
+        db.product.findMany({ where: { isActive: true } }),
+        db.payment.findMany(),
+        db.returnRequest.findMany({ include: { refunds: true } }),
+        db.refund.findMany(),
+        db.supportTicket.findMany(),
+        db.coupon.findMany(),
       ]);
 
-    const byStatus: Record<string, number> = {};
-    for (const g of statusGroups) byStatus[g.status] = g._count._all;
+    const paidOrders = orders.filter(
+      (o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status)
+    );
+    const cancelled = orders.filter((o) => o.status === "cancelled");
+    const grossSales = paidOrders.reduce((s, o) => s + o.total, 0);
+    const refundTotal = refunds
+      .filter((r) => r.status !== "failed")
+      .reduce((s, r) => s + r.amount, 0);
+    const netSales = grossSales - refundTotal;
+
+    const lowStockPacks = products.flatMap((p) =>
+      packsOf(p)
+        .filter((pk) => typeof pk.stock === "number" && pk.stock <= 5)
+        .map((pk) => ({ product: p.name, slug: p.slug, pack: pk.label, stock: pk.stock ?? 0 }))
+    );
+
+    const pendingOrders = orders.filter((o) =>
+      ["placed", "confirmed", "processing", "ready"].includes(o.status)
+    ).length;
+    const pendingRefunds = refunds.filter((r) =>
+      ["pending", "approved", "processing"].includes(r.status)
+    );
+    const pendingSettlement = payments
+      .filter((p) => p.status === "success" && !p.reconciled)
+      .reduce((s, p) => s + (p.netSettlement ?? p.amount), 0);
+    const paymentExceptions = payments.filter((p) => p.status === "failed").length;
+
+    // sales by month (last 6)
+    const monthly = new Map<string, number>();
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      monthly.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, 0);
+    }
+    for (const o of paidOrders) {
+      const k = `${o.createdAt.getFullYear()}-${String(o.createdAt.getMonth() + 1).padStart(2, "0")}`;
+      if (monthly.has(k)) monthly.set(k, (monthly.get(k) ?? 0) + o.total);
+    }
+    const salesSeries = Array.from(monthly.entries()).map(([month, total]) => ({
+      month,
+      total,
+    }));
+
+    const statusCounts: Record<string, number> = {};
+    for (const o of orders) statusCounts[o.status] = (statusCounts[o.status] ?? 0) + 1;
+
+    const recent = await db.order.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      include: { items: true },
+    });
 
     return json({
       kpis: {
-        totalOrders,
-        revenue: revenueAgg._sum.total ?? 0,
+        grossSales,
+        netSales,
+        totalOrders: orders.length,
         customers,
-        products,
-        reviews,
-        pending: (byStatus["placed"] ?? 0) + (byStatus["packed"] ?? 0),
+        pendingOrders,
+        refundAmount: refundTotal,
+        activeProducts: products.length,
+        lowStockSkus: lowStockPacks.length,
+        pendingSettlements: pendingSettlement,
+        cancelledOrders: cancelled.length,
+        couponUsage: coupons.reduce((s, c) => s + c.usedCount, 0),
       },
-      byStatus,
-      recent: recent.map((o) => ({
+      salesSeries,
+      statusBreakdown: statusCounts,
+      actionRequired: {
+        newOrders: orders.filter((o) => o.status === "placed").length,
+        lowStock: lowStockPacks.length,
+        returnRequests: returns.filter((r) => r.status === "requested").length,
+        pendingRefunds: pendingRefunds.length,
+        supportTickets: tickets.filter((t) => ["open", "in_progress"].includes(t.status)).length,
+        paymentExceptions,
+      },
+      lowStockList: lowStockPacks.slice(0, 12),
+      recentOrders: recent.map((o) => ({
         id: o.id,
         orderNo: o.orderNo,
-        customerName: o.customerName,
+        customer: o.customerName,
         city: o.city,
+        items: o.items.length,
         total: o.total,
         status: o.status,
-        itemCount: o.items.reduce((n, i) => n + i.qty, 0),
         createdAt: o.createdAt,
       })),
     });

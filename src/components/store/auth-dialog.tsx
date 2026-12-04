@@ -12,18 +12,86 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useAuth } from "@/lib/auth";
+import { useAuth, BACKEND_ON } from "@/lib/auth";
 import { useUI } from "@/lib/ui";
-import { Lock, Mail, Phone, UserRound, LogIn } from "lucide-react";
+import { Lock, Mail, Phone, UserRound, LogIn, ShieldCheck, KeyRound } from "lucide-react";
 
-function fieldError(v: string) {
-  return v.length > 0 ? undefined : "This field is required";
+/** OTP entry with dev-mode hint (no email provider configured server-side). */
+function OtpStep({
+  email,
+  devCode,
+  onVerified,
+  onBack,
+}: {
+  email: string;
+  devCode?: string;
+  onVerified: (code: string) => Promise<boolean>;
+  onBack: () => void;
+}) {
+  const [code, setCode] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-leaf/30 bg-leaf/10 p-3 text-sm">
+        <p className="flex items-center gap-2 font-semibold text-forest">
+          <ShieldCheck className="h-4 w-4 text-leaf-dark" aria-hidden />
+          Verify your email
+        </p>
+        <p className="mt-1 text-forest/80">
+          We sent a 6-digit code to <strong>{email}</strong>.
+        </p>
+        {devCode && (
+          <p className="mt-2 rounded-lg bg-gold/20 px-2 py-1 font-mono text-xs text-forest">
+            Dev mode (no email provider): your code is{" "}
+            <strong className="tracking-widest">{devCode}</strong>
+          </p>
+        )}
+      </div>
+      <form
+        className="space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (code.length !== 6) {
+            setError("Enter the 6-digit code");
+            return;
+          }
+          setBusy(true);
+          const ok = await onVerified(code);
+          setBusy(false);
+          if (!ok) setError("That code is wrong or has expired");
+        }}
+      >
+        <Input
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="6-digit code"
+          className="text-center font-mono text-lg tracking-[0.4em]"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          aria-label="Verification code"
+        />
+        {error && <p className="text-sm text-red-700">{error}</p>}
+        <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
+          {busy ? "Verifying…" : "Verify & continue"}
+        </Button>
+      </form>
+      <button
+        type="button"
+        onClick={onBack}
+        className="w-full text-center text-sm text-forest/70 underline-offset-2 hover:underline"
+      >
+        ← Back
+      </button>
+    </div>
+  );
 }
 
 export function AuthDialog() {
   const open = useUI((s) => s.authOpen);
   const setAuthOpen = useUI((s) => s.setAuthOpen);
-  const { user, login, signup } = useAuth();
+  const { user, login, signup, verifyOtp, resendOtp, forgotPassword, resetPassword } = useAuth();
 
   const [tab, setTab] = React.useState<"login" | "signup">("login");
   const [loginEmail, setLoginEmail] = React.useState("");
@@ -34,6 +102,18 @@ export function AuthDialog() {
   const [suPass, setSuPass] = React.useState("");
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+
+  // OTP step state
+  const [otpEmail, setOtpEmail] = React.useState<string | null>(null);
+  const [otpDev, setOtpDev] = React.useState<string | undefined>(undefined);
+
+  // forgot-password state
+  const [forgotOpen, setForgotOpen] = React.useState(false);
+  const [fpEmail, setFpEmail] = React.useState("");
+  const [fpDev, setFpDev] = React.useState<string | undefined>(undefined);
+  const [fpCode, setFpCode] = React.useState("");
+  const [fpPass, setFpPass] = React.useState("");
+  const [fpStep, setFpStep] = React.useState<"email" | "reset">("email");
 
   // if already logged in, close the dialog
   React.useEffect(() => {
@@ -50,6 +130,14 @@ export function AuthDialog() {
     const res = await login(loginEmail, loginPass);
     setBusy(false);
     if (!res.ok) {
+      if (res.needsVerification) {
+        // account exists but unverified — go straight to OTP step
+        setOtpEmail(loginEmail.trim().toLowerCase());
+        const r = await resendOtp(loginEmail);
+        setOtpDev(r.devCode);
+        setBusy(false);
+        return;
+      }
       setError(res.error ?? "No account found with that email and password");
       return;
     }
@@ -62,143 +150,268 @@ export function AuthDialog() {
   const doSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!suName.trim() || !suEmail.trim() || suPass.length < 6) {
-      setError("Fill your name, email and a password of at least 6 characters");
+      setError("Fill your name, email and a 6+ character password");
       return;
     }
     setBusy(true);
     const res = await signup(suName, suEmail, suPass, suPhone || undefined);
     setBusy(false);
     if (!res.ok) {
-      setError(res.error ?? "An account with this email already exists — try logging in");
+      setError(res.error ?? "Could not create the account");
       return;
     }
     setError("");
-    toast.success(`Welcome to Dhara Naturals, ${suName.split(" ")[0]}!`, {
-      description: "Your orders and subscriptions will be tracked in your account.",
-    });
+    if (res.needsVerification && BACKEND_ON) {
+      setOtpEmail(suEmail.trim().toLowerCase());
+      setOtpDev(res.devCode);
+      toast.info("Account created — one last step: verify your email");
+    } else {
+      toast.success("Welcome to Dhara Naturals!");
+      setAuthOpen(false);
+    }
+  };
+
+  const doForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fpEmail.trim()) {
+      setError("Enter your email");
+      return;
+    }
+    setBusy(true);
+    const res = await forgotPassword(fpEmail);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error ?? "Could not start the reset");
+      return;
+    }
+    setFpDev(res.devCode);
+    setFpStep("reset");
+    setError("");
+  };
+
+  const doReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (fpCode.length !== 6 || fpPass.length < 6) {
+      setError("Enter the 6-digit code and a new 6+ character password");
+      return;
+    }
+    setBusy(true);
+    const res = await resetPassword(fpEmail, fpCode, fpPass);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error ?? "Reset failed");
+      return;
+    }
+    setError("");
+    toast.success("Password updated — you're logged in");
     setAuthOpen(false);
-    setSuPass("");
+    setForgotOpen(false);
+    setFpStep("email");
+    setFpCode("");
+    setFpPass("");
   };
 
   return (
     <Dialog open={open} onOpenChange={setAuthOpen}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-md">
+      <DialogContent className="max-w-md rounded-2xl border-cream/60 bg-linen sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-display text-2xl text-forest">
-            <LogIn className="h-5 w-5 text-leaf-dark" aria-hidden="true" />
-            Your Dhara account
+          <DialogTitle className="font-display text-2xl text-forest">
+            {forgotOpen ? "Reset your password" : "Your Dhara account"}
           </DialogTitle>
-          <DialogDescription>
-            Track orders, manage monthly subscriptions and see your reviews.
-            Checkout stays simple — no account needed to buy.
+          <DialogDescription className="text-forest/70">
+            {forgotOpen
+              ? "We'll send a one-time code to your email."
+              : "Order history, addresses, returns and refunds — all in one place."}
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs value={tab} onValueChange={(v) => { setTab(v as typeof tab); setError(""); }}>
-          <TabsList className="w-full rounded-full bg-secondary/70 p-1">
-            <TabsTrigger value="login" className="rounded-full data-[state=active]:bg-card">
-              Log in
-            </TabsTrigger>
-            <TabsTrigger value="signup" className="rounded-full data-[state=active]:bg-card">
-              Create account
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="login" className="mt-4">
-            <form onSubmit={doLogin} className="space-y-3">
+        {otpEmail ? (
+          <OtpStep
+            email={otpEmail}
+            devCode={otpDev}
+            onVerified={async (code) => {
+              const res = await verifyOtp(otpEmail, code);
+              if (res.ok) {
+                toast.success("Email verified — welcome to Dhara Naturals!");
+                setAuthOpen(false);
+                setOtpEmail(null);
+                setOtpDev(undefined);
+                return true;
+              }
+              return false;
+            }}
+            onBack={() => {
+              setOtpEmail(null);
+              setOtpDev(undefined);
+            }}
+          />
+        ) : forgotOpen ? (
+          fpStep === "email" ? (
+            <form className="space-y-3" onSubmit={doForgot}>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
                 <Input
                   type="email"
-                  placeholder="Email address"
-                  className="h-11 rounded-full pl-10"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="Your account email"
+                  className="pl-9"
+                  value={fpEmail}
+                  onChange={(e) => setFpEmail(e.target.value)}
+                  aria-label="Email address"
                 />
               </div>
+              {error && <p className="text-sm text-red-700">{error}</p>}
+              <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
+                {busy ? "Sending…" : "Send reset code"}
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotOpen(false);
+                  setError("");
+                }}
+                className="w-full text-center text-sm text-forest/70 underline-offset-2 hover:underline"
+              >
+                ← Back to login
+              </button>
+            </form>
+          ) : (
+            <form className="space-y-3" onSubmit={doReset}>
+              {fpDev && (
+                <p className="rounded-lg bg-gold/20 px-2 py-1 font-mono text-xs text-forest">
+                  Dev mode: your code is{" "}
+                  <strong className="tracking-widest">{fpDev}</strong>
+                </p>
+              )}
+              <Input
+                inputMode="numeric"
+                placeholder="6-digit code"
+                className="text-center font-mono text-lg tracking-[0.4em]"
+                value={fpCode}
+                onChange={(e) => setFpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                aria-label="Reset code"
+              />
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
                 <Input
                   type="password"
-                  placeholder="Password"
-                  className="h-11 rounded-full pl-10"
-                  value={loginPass}
-                  onChange={(e) => setLoginPass(e.target.value)}
+                  placeholder="New password (min 6 characters)"
+                  className="pl-9"
+                  value={fpPass}
+                  onChange={(e) => setFpPass(e.target.value)}
+                  aria-label="New password"
                 />
               </div>
-              {error && (
-                <p className="text-[0.72rem] font-semibold text-destructive">{error}</p>
-              )}
-              <Button
-                type="submit"
-                disabled={busy}
-                className="h-11 w-full rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_22px_-10px_rgba(46,91,60,0.55)]"
-              >
-                {busy ? "Logging in…" : "Log in"}
+              {error && <p className="text-sm text-red-700">{error}</p>}
+              <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
+                {busy ? "Updating…" : "Set new password"}
               </Button>
             </form>
-          </TabsContent>
+          )
+        ) : (
+          <Tabs value={tab} onValueChange={(v) => setTab(v as "login" | "signup")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="login">Log in</TabsTrigger>
+              <TabsTrigger value="signup">Create account</TabsTrigger>
+            </TabsList>
 
-          <TabsContent value="signup" className="mt-4">
-            <form onSubmit={doSignup} className="space-y-3">
-              <div className="relative">
-                <UserRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input
-                  placeholder="Full name"
-                  className="h-11 rounded-full pl-10"
-                  value={suName}
-                  onChange={(e) => setSuName(e.target.value)}
-                />
-              </div>
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input
-                  type="email"
-                  placeholder="Email address"
-                  className="h-11 rounded-full pl-10"
-                  value={suEmail}
-                  onChange={(e) => setSuEmail(e.target.value)}
-                />
-              </div>
-              <div className="relative">
-                <Phone className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input
-                  inputMode="numeric"
-                  placeholder="Mobile (optional)"
-                  className="h-11 rounded-full pl-10"
-                  value={suPhone}
-                  onChange={(e) => setSuPhone(e.target.value)}
-                />
-              </div>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input
-                  type="password"
-                  placeholder="Password (min 6 characters)"
-                  className="h-11 rounded-full pl-10"
-                  value={suPass}
-                  onChange={(e) => setSuPass(e.target.value)}
-                />
-              </div>
-              {error && (
-                <p className="text-[0.72rem] font-semibold text-destructive">{error}</p>
-              )}
-              <Button
-                type="submit"
-                disabled={busy}
-                className="btn-sheen h-11 w-full rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 font-bold"
-              >
-                {busy ? "Creating…" : "Create my account"}
-              </Button>
-            </form>
-          </TabsContent>
-        </Tabs>
+            <TabsContent value="login" className="mt-4">
+              <form className="space-y-3" onSubmit={doLogin}>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
+                  <Input
+                    type="email"
+                    placeholder="Email address"
+                    className="pl-9"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    aria-label="Email address"
+                  />
+                </div>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
+                  <Input
+                    type="password"
+                    placeholder="Password"
+                    className="pl-9"
+                    value={loginPass}
+                    onChange={(e) => setLoginPass(e.target.value)}
+                    aria-label="Password"
+                  />
+                </div>
+                {error && <p className="text-sm text-red-700">{error}</p>}
+                <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
+                  <LogIn className="mr-1.5 h-4 w-4" aria-hidden />
+                  {busy ? "Logging in…" : "Log in"}
+                </Button>
+                {BACKEND_ON && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotOpen(true);
+                      setError("");
+                      setFpStep("email");
+                    }}
+                    className="w-full text-center text-sm text-forest/70 underline-offset-2 hover:underline"
+                  >
+                    Forgot your password?
+                  </button>
+                )}
+              </form>
+            </TabsContent>
 
-        <p className="text-center text-[0.66rem] leading-relaxed text-muted-foreground">
-          {process.env.NEXT_PUBLIC_BACKEND === "1"
-            ? "Secure account — password protected, orders and reviews stay linked to your email."
-            : "Your account lives on this device — enough for a demo storefront with no server. Connect it to a real backend anytime."}
-        </p>
+            <TabsContent value="signup" className="mt-4">
+              <form className="space-y-3" onSubmit={doSignup}>
+                <div className="relative">
+                  <UserRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
+                  <Input
+                    placeholder="Full name"
+                    className="pl-9"
+                    value={suName}
+                    onChange={(e) => setSuName(e.target.value)}
+                    aria-label="Full name"
+                  />
+                </div>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
+                  <Input
+                    type="email"
+                    placeholder="Email address"
+                    className="pl-9"
+                    value={suEmail}
+                    onChange={(e) => setSuEmail(e.target.value)}
+                    aria-label="Email address"
+                  />
+                </div>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
+                  <Input
+                    type="tel"
+                    placeholder="Mobile (optional)"
+                    className="pl-9"
+                    value={suPhone}
+                    onChange={(e) => setSuPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    aria-label="Mobile number"
+                  />
+                </div>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
+                  <Input
+                    type="password"
+                    placeholder="Password (min 6 characters)"
+                    className="pl-9"
+                    value={suPass}
+                    onChange={(e) => setSuPass(e.target.value)}
+                    aria-label="Password"
+                  />
+                </div>
+                {error && <p className="text-sm text-red-700">{error}</p>}
+                <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
+                  Create my account
+                </Button>
+              </form>
+            </TabsContent>
+          </Tabs>
+        )}
       </DialogContent>
     </Dialog>
   );

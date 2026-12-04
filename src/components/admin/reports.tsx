@@ -1,0 +1,158 @@
+"use client";
+
+// Reports & analytics (Section 6): date-filtered report types with sorting
+// and CSV/Excel export. Every number from real transactions.
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { EmptyRow, Loading, api } from "./shared";
+import { Download, FileBarChart } from "lucide-react";
+
+const REPORTS = [
+  ["sales", "Sales (daily / weekly / monthly)"],
+  ["products", "Product-wise sales"],
+  ["categories", "Category-wise sales"],
+  ["order_status", "Order status report"],
+  ["inventory", "Inventory report"],
+  ["low_stock", "Low-stock report"],
+  ["customers", "Customer purchase report"],
+  ["payments", "Payment transaction report"],
+  ["settlements", "Settlement report"],
+  ["cancellations", "Cancellation report"],
+  ["returns_refunds", "Returns & refunds report"],
+  ["gst", "GST & tax report"],
+  ["coupons", "Discount & coupon report"],
+] as const;
+
+type Report = { columns: string[]; rows: Record<string, string | number>[]; summary: string; count: number };
+
+export function ReportsTab() {
+  const [type, setType] = React.useState<string>("sales");
+  const [granularity, setGranularity] = React.useState("month");
+  const [from, setFrom] = React.useState("");
+  const [to, setTo] = React.useState("");
+  const [report, setReport] = React.useState<Report | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [sort, setSort] = React.useState<{ col: string; dir: 1 | -1 } | null>(null);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    const url = `/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}`;
+    const { data } = await api<Report>(url);
+    setReport(data);
+    setSort(null);
+    setLoading(false);
+  }, [type, granularity, from, to]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const rows = React.useMemo(() => {
+    if (!report) return [];
+    if (!sort) return report.rows;
+    return [...report.rows].sort((a, b) => {
+      const av = a[sort.col];
+      const bv = b[sort.col];
+      const an = typeof av === "number";
+      const bn = typeof bv === "number";
+      const cmp = an && bn ? av - bv : String(av).localeCompare(String(bv));
+      return cmp * sort.dir;
+    });
+  }, [report, sort]);
+
+  const header = (col: string) => (
+    <th
+      key={col}
+      className="cursor-pointer select-none px-4 py-2.5 text-left hover:text-forest"
+      onClick={() =>
+        setSort((s) => (s?.col === col ? { col, dir: s.dir === 1 ? -1 : 1 } : { col, dir: 1 }))
+      }
+      aria-label={`Sort by ${col}`}
+    >
+      {col.replace(/_/g, " ")}
+      {sort?.col === col ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
+    </th>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={type} onValueChange={setType}>
+          <SelectTrigger className="h-9 w-72 rounded-full bg-card text-sm" aria-label="Report type">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {REPORTS.map(([k, label]) => (
+              <SelectItem key={k} value={k}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {type === "sales" && (
+          <Select value={granularity} onValueChange={setGranularity}>
+            <SelectTrigger className="h-9 w-32 rounded-full bg-card text-sm" aria-label="Granularity">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="day">Daily</SelectItem>
+              <SelectItem value="week">Weekly</SelectItem>
+              <SelectItem value="month">Monthly</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-36 rounded-full bg-card text-sm" aria-label="From date" />
+        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-36 rounded-full bg-card text-sm" aria-label="To date" />
+        <Button asChild size="sm" className="rounded-full bg-leaf-dark text-cream">
+          <a
+            href={`/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}&format=csv`}
+            download
+          >
+            <Download className="mr-1 h-3.5 w-3.5" aria-hidden />
+            Export CSV
+          </a>
+        </Button>
+      </div>
+
+      {report && (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <FileBarChart className="h-3.5 w-3.5" aria-hidden />
+          {report.summary} · {report.count} rows · click a column to sort
+        </p>
+      )}
+
+      {loading ? (
+        <Loading />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+          <table className="w-full min-w-[520px] text-sm">
+            <thead>
+              <tr className="border-b border-border/70 bg-secondary/40 text-xs uppercase tracking-wide text-muted-foreground">
+                {report?.columns.map(header)}
+              </tr>
+            </thead>
+            <tbody>
+              {!report || rows.length === 0 ? (
+                <EmptyRow colSpan={report?.columns.length ?? 1} text="No data for this range." />
+              ) : (
+                rows.map((r, i) => (
+                  <tr key={i} className="border-b border-border/40 last:border-0">
+                    {report.columns.map((c) => (
+                      <td key={c} className="px-4 py-2 text-forest/85">
+                        {typeof r[c] === "number" && /amount|revenue|spent|total|value|price|charges|settlement|discount|net|refund|taxable|cgst|sgst|tax/.test(c)
+                          ? `₹${(r[c] as number).toLocaleString("en-IN")}`
+                          : String(r[c] ?? "")}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -7,21 +7,72 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Roles: CUSTOMER (buyer) | SUPER_ADMIN | OPERATIONS | FINANCE | SUPPORT (admin staff)
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  phone        String?
-  passwordHash String
-  role         String   @default("CUSTOMER") // CUSTOMER | ADMIN
-  createdAt    DateTime @default(now())
-  orders       Order[]
-  reviews      Review[]
+  id               String    @id @default(cuid())
+  name             String
+  email            String    @unique
+  phone            String?
+  passwordHash     String
+  role             String    @default("CUSTOMER")
+  isActive         Boolean   @default(true) // false = blocked by admin
+  isVerified       Boolean   @default(false) // OTP verified
+  deleteRequestAt  DateTime? // buyer requested account deletion
+  lastLoginAt      DateTime?
+  createdAt        DateTime  @default(now())
+  orders           Order[]
+  reviews          Review[]
+  addresses        Address[]
+  wishlist         WishlistItem[]
+  notifications    Notification[]
+  tickets          SupportTicket[]
+  returnRequests   ReturnRequest[]
+  otps             OtpCode[]
+}
+
+// One-time codes for signup verification and password resets.
+model OtpCode {
+  id        String    @id @default(cuid())
+  email     String
+  codeHash  String
+  purpose   String // signup | reset
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String?
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String   @default("Home") // Home | Office | Other
+  name      String
+  phone     String
+  line1     String
+  line2     String?
+  city      String
+  state     String?
+  pincode   String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
 }
 
 model Product {
-  id          String       @id @default(cuid())
-  slug        String       @unique
+  id          String        @id @default(cuid())
+  slug        String        @unique
   name        String
   tagline     String?
   description String?
@@ -29,50 +80,204 @@ model Product {
   material    String?
   source      String?
   image       String
-  unit        String       @default("L")
-  featured    Boolean      @default(false)
-  sortOrder   Int          @default(0)
-  packs       String // JSON array: [{id,label,sub,price,perUnit}]
-  specs       String? // JSON object: kitchen-intelligence specs
-  createdAt   DateTime     @default(now())
+  unit        String        @default("L")
+  featured    Boolean       @default(false)
+  isActive    Boolean       @default(true)
+  sortOrder   Int           @default(0)
+  taxRate     Int           @default(0) // percent, tax-inclusive pricing
+  packs       String // JSON: [{id,label,sub,price,perUnit,sku?,mrp?,stock?}]
+  specs       String? // JSON: kitchen-intelligence specs
+  createdAt   DateTime      @default(now())
   orderItems  OrderItem[]
   reviews     Review[]
+  wishlist    WishlistItem[]
 }
 
+// Fulfillment lifecycle:
+//   payment_pending → placed → confirmed → processing → ready → shipped →
+//   out_for_delivery → delivered
+// Exceptional: payment_failed, cancelled, delivery_failed, returned_to_origin,
+//   partially_delivered, returned (return completed)
 model Order {
-  id            String      @id @default(cuid())
-  orderNo       String      @unique
-  userId        String?
-  user          User?       @relation(fields: [userId], references: [id])
-  customerName  String
-  phone         String
-  email         String?
-  address       String
-  city          String
-  pincode       String
-  notes         String?
-  paymentMethod String
-  couponCode    String?
-  subtotal      Int
-  shipping      Int
-  discount      Int         @default(0)
-  total         Int
-  status        String      @default("placed") // placed | packed | shipped | delivered | cancelled
-  createdAt     DateTime    @default(now())
-  items         OrderItem[]
+  id              String    @id @default(cuid())
+  orderNo         String    @unique
+  userId          String?
+  user            User?     @relation(fields: [userId], references: [id])
+  customerName    String
+  phone           String
+  email           String?
+  address         String
+  city            String
+  pincode         String
+  notes           String?
+  paymentMethod   String // cod | upi (on delivery) | razorpay
+  couponCode      String?
+  subtotal        Int // tax-inclusive
+  shipping        Int
+  discount        Int       @default(0)
+  taxTotal        Int       @default(0) // GST included in subtotal (CGST+SGST)
+  total          Int
+  status          String    @default("placed")
+  trackingNumber  String?
+  courier         String?
+  expectedDelivery DateTime?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  invoiceNo       String?   @unique
+  invoiceAt       DateTime?
+  createdAt       DateTime  @default(now())
+  items           OrderItem[]
+  payments        Payment[]
+  returnRequests  ReturnRequest[]
+  refunds         Refund[]
 }
 
 model OrderItem {
+  id           String   @id @default(cuid())
+  orderId      String
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String?
+  product      Product? @relation(fields: [productId], references: [id])
+  name         String
+  packLabel    String
+  sku          String?
+  mrp          Int?
+  taxRate      Int      @default(0)
+  unitPrice    Int
+  qty          Int
+  qtyCancelled Int      @default(0)
+  qtyReturned  Int      @default(0)
+  lineTotal    Int
+}
+
+// Payment/transaction ledger (COD rows + gateway rows for reconciliation).
+model Payment {
+  id              String    @id @default(cuid())
+  orderId         String
+  order           Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method          String // cod | upi | razorpay
+  gateway         String? // razorpay
+  gatewayOrderId  String?
+  gatewayPaymentId String? @unique
+  amount          Int
+  status          String // created | pending | success | failed | refunded
+  failureReason   String?
+  // reconciliation (admin)
+  charges         Int? // gateway processing charges
+  chargesGst      Int? // GST on charges
+  netSettlement   Int?
+  settlementDate  DateTime?
+  settlementRef   String?
+  reconciled      Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  refunds         Refund[]
+}
+
+model ReturnRequest {
+  id          String    @id @default(cuid())
+  returnNo    String    @unique
+  orderId     String
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id])
+  type        String // return | replacement
+  reason      String
+  comment     String?
+  photos      String? // JSON array of upload paths
+  items       String // JSON: [{name,packLabel,qty}]
+  status      String // requested | approved | rejected | picked_up | completed
+  refundable  Int       @default(0)
+  adminNote   String?
+  createdAt   DateTime  @default(now())
+  processedAt DateTime?
+  refunds     Refund[]
+}
+
+model Refund {
+  id          String    @id @default(cuid())
+  refundNo    String    @unique
+  paymentId   String?
+  payment     Payment?  @relation(fields: [paymentId], references: [id])
+  returnId    String?
+  returnReq   ReturnRequest? @relation(fields: [returnId], references: [id])
+  orderId     String
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount      Int
+  status      String // pending | approved | processing | completed | failed
+  method      String? // original | upi | bank
+  reference   String? // bank UTR / gateway refund id
+  note        String?
+  createdAt   DateTime  @default(now())
+  processedAt DateTime?
+}
+
+model Coupon {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  kind         String // flat | pct
+  value        Int
+  minSubtotal  Int      @default(0)
+  maxDiscount  Int?
+  maxUses      Int?
+  usedCount    Int      @default(0)
+  validFrom    DateTime?
+  validTo      DateTime?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+}
+
+model Notification {
   id        String   @id @default(cuid())
-  orderId   String
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId String?
-  product   Product? @relation(fields: [productId], references: [id])
-  name      String
-  packLabel String
-  unitPrice Int
-  qty       Int
-  lineTotal Int
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // order | shipment | delivery | cancellation | refund | return | account | ticket | system
+  title     String
+  body      String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model SupportTicket {
+  id         String          @id @default(cuid())
+  ticketNo   String          @unique
+  userId     String?
+  user       User?           @relation(fields: [userId], references: [id])
+  name       String
+  email      String
+  category   String // order | payment | delivery | return | product | other
+  subject    String
+  orderNo    String?
+  status     String          @default("open") // open | in_progress | resolved | closed
+  priority   String          @default("normal") // low | normal | high
+  assignedTo String? // admin user id
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  messages   TicketMessage[]
+}
+
+model TicketMessage {
+  id         String        @id @default(cuid())
+  ticketId   String
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender     String // customer | admin
+  authorName String
+  body       String
+  createdAt  DateTime      @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actorName String
+  actorRole String
+  action    String // e.g. order.status, product.update, refund.process
+  entity    String
+  entityId  String
+  before    String? // JSON snapshot
+  after     String? // JSON snapshot
+  ip        String?
+  createdAt DateTime @default(now())
 }
 
 model Review {
@@ -86,7 +291,13 @@ model Review {
   rating    Int // 1..5
   title     String
   body      String
+  photos    String? // JSON array of upload paths
   verified  Boolean  @default(false)
   approved  Boolean  @default(true)
   createdAt DateTime @default(now())
+}
+
+model Setting {
+  key   String @id
+  value String // JSON
 }

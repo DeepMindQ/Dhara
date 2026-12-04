@@ -1,0 +1,256 @@
+"use client";
+
+// Promotions & coupons (Section 2): create coupons with validity, usage
+// limits, minimum order value and discounts; toggle/deactivate.
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Toolbar, EmptyRow, Loading, api, rupees, fmtDay } from "./shared";
+import { Plus, TicketPercent, Trash2 } from "lucide-react";
+
+type Coupon = {
+  id: string;
+  code: string;
+  kind: "flat" | "pct";
+  value: number;
+  minSubtotal: number;
+  maxDiscount: number | null;
+  maxUses: number | null;
+  usedCount: number;
+  validFrom: string | null;
+  validTo: string | null;
+  active: boolean;
+  createdAt: string;
+};
+
+export function CouponsTab() {
+  const [rows, setRows] = React.useState<Coupon[]>([]);
+  const [q, setQ] = React.useState("");
+  const [loading, setLoading] = React.useState(true);
+  const [open, setOpen] = React.useState(false);
+  const [form, setForm] = React.useState({
+    code: "",
+    kind: "flat" as "flat" | "pct",
+    value: 50,
+    minSubtotal: 499,
+    maxDiscount: "",
+    maxUses: "",
+    validTo: "",
+  });
+  const [busy, setBusy] = React.useState(false);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    const { data } = await api<{ coupons: Coupon[] }>(`/api/admin/coupons?q=${encodeURIComponent(q)}`);
+    setRows(data.coupons ?? []);
+    setLoading(false);
+  }, [q]);
+
+  React.useEffect(() => {
+    const t = window.setTimeout(() => void load(), q ? 300 : 0);
+    return () => window.clearTimeout(t);
+  }, [load, q]);
+
+  const create = async () => {
+    setBusy(true);
+    const { ok, data } = await api<{ error?: string }>("/api/admin/coupons", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        code: form.code.toUpperCase(),
+        kind: form.kind,
+        value: Number(form.value),
+        minSubtotal: Number(form.minSubtotal || 0),
+        maxDiscount: form.maxDiscount ? Number(form.maxDiscount) : undefined,
+        maxUses: form.maxUses ? Number(form.maxUses) : undefined,
+        validTo: form.validTo || undefined,
+        active: true,
+      }),
+    });
+    setBusy(false);
+    if (ok) {
+      toast.success(`Coupon ${form.code.toUpperCase()} is live`);
+      setOpen(false);
+      void load();
+    } else toast.error(data.error ?? "Could not create the coupon");
+  };
+
+  return (
+    <div className="space-y-3">
+      <Toolbar
+        q={q}
+        setQ={setQ}
+        placeholder="Search coupon code…"
+        extra={
+          <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setOpen(true)}>
+            <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
+            New coupon
+          </Button>
+        }
+      />
+      {loading ? (
+        <Loading />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead>
+              <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="px-4 py-2.5">Code</th>
+                <th className="px-4 py-2.5">Discount</th>
+                <th className="px-4 py-2.5 text-right">Min order</th>
+                <th className="px-4 py-2.5 text-right">Uses</th>
+                <th className="px-4 py-2.5">Valid till</th>
+                <th className="px-4 py-2.5">State</th>
+                <th className="px-4 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <EmptyRow colSpan={7} text="No coupons yet." />
+              ) : (
+                rows.map((c) => (
+                  <tr key={c.id} className="border-b border-border/40 last:border-0">
+                    <td className="px-4 py-2.5">
+                      <span className="flex items-center gap-1.5 font-mono font-bold text-forest">
+                        <TicketPercent className="h-3.5 w-3.5 text-gold-dark" aria-hidden />
+                        {c.code}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-forest/85">
+                      {c.kind === "flat" ? rupees(c.value) : `${c.value}%`}
+                      {c.maxDiscount ? <span className="text-xs text-muted-foreground"> ≤ {rupees(c.maxDiscount)}</span> : null}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-forest/85">
+                      {c.minSubtotal ? rupees(c.minSubtotal) : "—"}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-forest/85">
+                      {c.usedCount}
+                      {c.maxUses ? ` / ${c.maxUses}` : ""}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                      {c.validTo ? fmtDay(c.validTo) : "no expiry"}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                          c.active ? "bg-leaf/15 text-leaf-dark" : "bg-espresso/10 text-forest/60"
+                        }`}
+                      >
+                        {c.active ? "active" : "off"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 rounded-full"
+                          onClick={async () => {
+                            const { ok, data } = await api<{ error?: string }>(`/api/admin/coupons?id=${c.id}`, {
+                              method: "PATCH",
+                              headers: { "content-type": "application/json" },
+                              body: JSON.stringify({ active: !c.active }),
+                            });
+                            if (ok) {
+                              toast.success(c.active ? "Coupon paused" : "Coupon re-activated");
+                              void load();
+                            } else toast.error(data.error ?? "Failed");
+                          }}
+                        >
+                          {c.active ? "Pause" : "Activate"}
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-destructive"
+                          aria-label={`Delete ${c.code}`}
+                          onClick={async () => {
+                            if (!window.confirm(`Delete coupon ${c.code}? (used coupons get deactivated instead)`)) return;
+                            const { ok, data } = await api<{ error?: string; deleted?: boolean; deactivated?: boolean }>(
+                              `/api/admin/coupons?id=${c.id}`,
+                              { method: "DELETE" }
+                            );
+                            if (ok) {
+                              toast.success(data.deactivated ? "Deactivated (has usage)" : "Coupon deleted");
+                              void load();
+                            } else toast.error(data.error ?? "Failed");
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
+          <DialogContent className="max-w-md rounded-2xl bg-background">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg text-forest">New coupon</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Code (A–Z, 0–9)</Label>
+                  <Input
+                    className="mt-1 bg-card font-mono uppercase"
+                    value={form.code}
+                    onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })}
+                    placeholder="FESTIVE10"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Kind</Label>
+                  <Select value={form.kind} onValueChange={(v) => setForm({ ...form, kind: v as "flat" | "pct" })}>
+                    <SelectTrigger className="mt-1 bg-card">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="flat">Flat ₹ off</SelectItem>
+                      <SelectItem value="pct">Percent off</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs text-muted-foreground">{form.kind === "flat" ? "Value (₹)" : "Value (%)"}</Label>
+                  <Input className="mt-1 bg-card" type="number" value={form.value} onChange={(e) => setForm({ ...form, value: Number(e.target.value) })} />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Min order (₹)</Label>
+                  <Input className="mt-1 bg-card" type="number" value={form.minSubtotal} onChange={(e) => setForm({ ...form, minSubtotal: Number(e.target.value) })} />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Max discount (₹, optional)</Label>
+                  <Input className="mt-1 bg-card" type="number" value={form.maxDiscount} onChange={(e) => setForm({ ...form, maxDiscount: e.target.value })} />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Max uses (optional)</Label>
+                  <Input className="mt-1 bg-card" type="number" value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Valid till (optional)</Label>
+                <Input className="mt-1 bg-card" type="date" value={form.validTo} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
+              </div>
+              <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || form.code.length < 3} onClick={create}>
+                {busy ? "Creating…" : "Create coupon"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,54 @@
+// Profile management + account deletion request (Section 1).
+import { db } from "@/lib/db";
+import { json, guarded, requireUser } from "@/lib/server/auth";
+import { audit } from "@/lib/server/audit";
+import { z } from "zod";
+
+const schema = z.object({
+  name: z.string().trim().min(2).max(80),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/).optional().or(z.literal("")),
+});
+
+export async function PATCH(req: Request) {
+  return guarded(async () => {
+    const user = await requireUser();
+    const parsed = schema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: "Please check the form" }, 400);
+    const before = await db.user.findUnique({ where: { id: user.id } });
+    const updated = await db.user.update({
+      where: { id: user.id },
+      data: { name: parsed.data.name, phone: parsed.data.phone || null },
+    });
+    await audit(user, "user.profile.update", "user", user.id, {
+      before: { name: before?.name, phone: before?.phone },
+      after: { name: updated.name, phone: updated.phone },
+    });
+    return json({ ok: true, user: { name: updated.name, phone: updated.phone } });
+  });
+}
+
+export async function POST(req: Request) {
+  return guarded(async () => {
+    const user = await requireUser();
+    const url = new URL(req.url);
+    if (url.searchParams.get("action") === "delete-request") {
+      const body = z
+        .object({ reason: z.string().trim().min(5).max(500) })
+        .safeParse(await req.json().catch(() => null));
+      if (!body.success) return json({ error: "Tell us why you're leaving (5+ characters)" }, 400);
+      await db.user.update({
+        where: { id: user.id },
+        data: { deleteRequestAt: new Date() },
+      });
+      await audit(user, "user.delete.request", "user", user.id, {
+        after: { reason: body.data.reason },
+      });
+      return json({ ok: true });
+    }
+    if (url.searchParams.get("action") === "delete-cancel") {
+      await db.user.update({ where: { id: user.id }, data: { deleteRequestAt: null } });
+      return json({ ok: true });
+    }
+    return json({ error: "Unknown action" }, 400);
+  });
+}

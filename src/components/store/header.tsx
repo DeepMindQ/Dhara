@@ -22,7 +22,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCart, cartCount } from "@/lib/cart";
-import { useAuth, initialsOf } from "@/lib/auth";
+import { useAuth, BACKEND_ON, initialsOf } from "@/lib/auth";
+import { useRouter } from "next/navigation";
 import { useUI } from "@/lib/ui";
 import { SearchBox } from "./search";
 
@@ -36,6 +37,7 @@ const NAV = [
 ];
 
 export function Header() {
+  const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
   const items = useCart((s) => s.items);
@@ -118,7 +120,10 @@ export function Header() {
             {mounted && user ? (
               <Button
                 size="sm"
-                onClick={() => setAccountOpen(true)}
+                onClick={() => {
+                  if (BACKEND_ON) router.push("/account");
+                  else setAccountOpen(true);
+                }}
                 className="relative h-10 gap-2 rounded-full border border-leaf/40 bg-leaf/10 px-3.5 text-sm font-bold text-forest shadow-[0_8px_20px_-10px_rgba(59,44,24,0.35)] transition-all hover:-translate-y-0.5 hover:border-leaf/70 hover:bg-leaf/15"
                 aria-label={`Open account for ${user.name}`}
               >

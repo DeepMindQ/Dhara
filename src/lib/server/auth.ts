@@ -89,7 +89,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const payload = verifySessionToken(token);
   if (!payload) return null;
   const user = await db.user.findUnique({ where: { id: payload.uid } });
-  if (!user) return null;
+  if (!user || !user.isActive) return null;
   return {
     id: user.id,
     name: user.name,
@@ -100,10 +100,24 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   };
 }
 
+/** Route-handler guard: any logged-in user (buyer or staff). */
+export async function requireUser(): Promise<SessionUser> {
+  const user = await getSessionUser();
+  if (!user)
+    throw new Response(JSON.stringify({ error: "Please log in" }), {
+      status: 401,
+      headers: { "content-type": "application/json" },
+    });
+  return user;
+}
+
 /** Route-handler guard: returns the admin user or throws a Response. */
 export async function requireAdmin(): Promise<SessionUser> {
   const user = await getSessionUser();
-  if (!user || user.role !== "ADMIN") {
+  if (
+    !user ||
+    !(["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"] as string[]).includes(user.role)
+  ) {
     throw new Response(JSON.stringify({ error: "Admin access required" }), {
       status: 401,
       headers: { "content-type": "application/json" },

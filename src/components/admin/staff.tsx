@@ -1,0 +1,230 @@
+"use client";
+
+// User & role management (Section 2/5) — Super Admin only. Create staff
+// accounts in the four roles; the permission matrix is enforced server-side.
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { EmptyRow, Loading, api, fmtDay } from "./shared";
+import { Plus, ShieldCheck, Ban } from "lucide-react";
+
+type Staff = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+};
+
+const ROLE_SCOPE: Record<string, string> = {
+  SUPER_ADMIN: "everything — settings, users, finance, operations",
+  OPERATIONS: "orders, products, inventory, coupons, support",
+  FINANCE: "payments, refunds, reconciliation, financial reports",
+  SUPPORT: "orders, tickets, customer view",
+};
+
+export function StaffTab({ meId }: { meId: string }) {
+  const [rows, setRows] = React.useState<Staff[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [open, setOpen] = React.useState(false);
+  const [form, setForm] = React.useState({ name: "", email: "", password: "", role: "OPERATIONS" });
+  const [busy, setBusy] = React.useState(false);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    const { data } = await api<{ staff: Staff[] }>("/api/admin/users");
+    setRows(data.staff ?? []);
+    setLoading(false);
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const create = async () => {
+    setBusy(true);
+    const { ok, data } = await api<{ error?: string }>("/api/admin/users", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    setBusy(false);
+    if (ok) {
+      toast.success(`${form.name} can sign in as ${form.role}`);
+      setOpen(false);
+      setForm({ name: "", email: "", password: "", role: "OPERATIONS" });
+      void load();
+    } else toast.error(data.error ?? "Could not create the account");
+  };
+
+  const patch = async (s: Staff, body: Record<string, unknown>, msg: string) => {
+    if (!window.confirm(`${msg} for ${s.name}?`)) return;
+    const { ok, data } = await api<{ error?: string }>("/api/admin/users", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: s.id, ...body }),
+    });
+    if (ok) {
+      toast.success(msg);
+      void load();
+    } else toast.error(data.error ?? "Failed");
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setOpen(true)}>
+          <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
+          New staff account
+        </Button>
+      </div>
+      {loading ? (
+        <Loading />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead>
+              <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="px-4 py-2.5">Staff</th>
+                <th className="px-4 py-2.5">Role & scope</th>
+                <th className="px-4 py-2.5">Last login</th>
+                <th className="px-4 py-2.5">State</th>
+                <th className="px-4 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <EmptyRow colSpan={5} text="No staff accounts." />
+              ) : (
+                rows.map((s) => (
+                  <tr key={s.id} className="border-b border-border/40 last:border-0">
+                    <td className="px-4 py-2.5">
+                      <p className="font-semibold text-forest">
+                        {s.name}
+                        {s.id === meId && <span className="ml-2 rounded-full bg-leaf/15 px-2 py-0.5 text-[0.65rem] font-bold text-leaf-dark">you</span>}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{s.email}</p>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Select
+                        value={s.role}
+                        onValueChange={(v) => void patch(s, { role: v }, "Change role")}
+                        disabled={s.id === meId}
+                      >
+                        <SelectTrigger className="h-8 w-44 rounded-full bg-card text-xs" aria-label={`Role for ${s.name}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.keys(ROLE_SCOPE).map((r) => (
+                            <SelectItem key={r} value={r}>
+                              {r}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="mt-1 text-[0.68rem] text-muted-foreground">{ROLE_SCOPE[s.role]}</p>
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                      {s.lastLoginAt ? fmtDay(s.lastLoginAt) : "never"}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                          s.isActive ? "bg-leaf/15 text-leaf-dark" : "bg-destructive/10 text-destructive"
+                        }`}
+                      >
+                        {s.isActive ? "active" : "disabled"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex justify-end">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 rounded-full"
+                          disabled={s.id === meId}
+                          onClick={() =>
+                            void patch(
+                              s,
+                              { isActive: !s.isActive },
+                              s.isActive ? "Disable account" : "Re-enable account"
+                            )
+                          }
+                        >
+                          {s.isActive ? (
+                            <>
+                              <Ban className="mr-1 h-3 w-3" aria-hidden />
+                              Disable
+                            </>
+                          ) : (
+                            <>
+                              <ShieldCheck className="mr-1 h-3 w-3" aria-hidden />
+                              Enable
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Module-level permissions are enforced in every admin API route — role changes take effect on the
+        staff member's next request.
+      </p>
+
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
+          <DialogContent className="max-w-md rounded-2xl bg-background">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg text-forest">New staff account</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2.5">
+              <div>
+                <Label className="text-xs text-muted-foreground">Name</Label>
+                <Input className="mt-1 bg-card" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Email (login)</Label>
+                <Input className="mt-1 bg-card" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Password (min 8)</Label>
+                <Input className="mt-1 bg-card" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Role</Label>
+                <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
+                  <SelectTrigger className="mt-1 bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.keys(ROLE_SCOPE).map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {r}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="mt-1 text-[0.68rem] text-muted-foreground">{ROLE_SCOPE[form.role]}</p>
+              </div>
+              <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || form.password.length < 8 || !form.email.includes("@")} onClick={create}>
+                {busy ? "Creating…" : "Create account"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}

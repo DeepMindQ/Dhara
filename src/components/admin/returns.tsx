@@ -1,0 +1,413 @@
+"use client";
+
+// Returns & refunds management (Section 2): approve/reject/pickup/complete
+// return requests (auto-creating refund rows) and process refunds to
+// completed with bank reference. Finance-gated via the API.
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { StatusChip, Toolbar, Pager, EmptyRow, Loading, api, rupees, fmtDate } from "./shared";
+
+type ReturnRow = {
+  id: string;
+  returnNo: string;
+  type: string;
+  reason: string;
+  comment: string | null;
+  status: string;
+  refundable: number;
+  adminNote: string | null;
+  createdAt: string;
+  processedAt: string | null;
+  photos: string[];
+  items: { name: string; packLabel: string; qty: number }[];
+  order: { orderNo: string; total: number; customerName: string; city: string };
+  user: { name: string; email: string; phone: string } | null;
+  refunds: { id: string; refundNo: string; amount: number; status: string; reference: string | null }[];
+};
+
+type RefundRow = {
+  id: string;
+  refundNo: string;
+  amount: number;
+  status: string;
+  method: string | null;
+  reference: string | null;
+  note: string | null;
+  createdAt: string;
+  processedAt: string | null;
+  order: { orderNo: string; customerName: string; paymentMethod: string };
+  returnReq: { returnNo: string; type: string } | null;
+};
+
+export function ReturnsTab() {
+  const [rows, setRows] = React.useState<ReturnRow[]>([]);
+  const [total, setTotal] = React.useState(0);
+  const [status, setStatus] = React.useState("all");
+  const [q, setQ] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const [loading, setLoading] = React.useState(true);
+  const [open, setOpen] = React.useState<ReturnRow | null>(null);
+  const [note, setNote] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const pageSize = 20;
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    const { data } = await api<{ requests: ReturnRow[]; total: number }>(
+      `/api/admin/returns?q=${encodeURIComponent(q)}&status=${status}&page=${page}&pageSize=${pageSize}`
+    );
+    setRows(data.requests ?? []);
+    setTotal(data.total ?? 0);
+    setLoading(false);
+  }, [status, q, page]);
+
+  React.useEffect(() => {
+    const t = window.setTimeout(() => void load(), q ? 300 : 0);
+    return () => window.clearTimeout(t);
+  }, [load, q]);
+
+  const act = async (r: ReturnRow, next: string, extra?: Record<string, unknown>) => {
+    if (
+      ["approved", "rejected", "completed"].includes(next) &&
+      !window.confirm(`Mark ${r.returnNo} as ${next}?${next === "approved" || next === "completed" ? " A refund row will be created for returns." : ""}`)
+    )
+      return;
+    setBusy(true);
+    const { ok, data } = await api<{ error?: string; refund?: unknown }>(`/api/admin/returns?id=${r.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: next, adminNote: note || undefined, ...extra }),
+    });
+    setBusy(false);
+    if (ok) {
+      toast.success(`${r.returnNo} → ${next}`);
+      setOpen(null);
+      setNote("");
+      void load();
+    } else toast.error(data.error ?? "Failed");
+  };
+
+  return (
+    <div className="space-y-3">
+      <Toolbar
+        q={q}
+        setQ={setQ}
+        placeholder="Search return no, order, customer…"
+        statuses={["requested", "approved", "rejected", "picked_up", "completed", "cancelled"]}
+        status={status}
+        setStatus={setStatus}
+      />
+      {loading ? (
+        <Loading />
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-2.5">Request</th>
+                  <th className="px-4 py-2.5">Order</th>
+                  <th className="px-4 py-2.5">Customer</th>
+                  <th className="px-4 py-2.5">Type / reason</th>
+                  <th className="px-4 py-2.5 text-right">Refund est.</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Raised</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <EmptyRow colSpan={7} text="No return requests match." />
+                ) : (
+                  rows.map((r) => (
+                    <tr
+                      key={r.id}
+                      onClick={() => {
+                        setOpen(r);
+                        setNote(r.adminNote ?? "");
+                      }}
+                      className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
+                    >
+                      <td className="px-4 py-2.5 font-semibold text-forest">{r.returnNo}</td>
+                      <td className="px-4 py-2.5 text-forest/85">{r.order.orderNo}</td>
+                      <td className="px-4 py-2.5 text-forest/85">{r.order.customerName}</td>
+                      <td className="px-4 py-2.5 text-xs text-forest/75">
+                        {r.type} · {r.reason}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-forest">
+                        {r.refundable ? rupees(r.refundable) : "—"}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusChip status={r.status} />
+                      </td>
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground">{fmtDate(r.createdAt)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} />
+        </>
+      )}
+
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(null)}>
+          <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-2xl bg-background">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 font-display text-xl text-forest">
+                {open.returnNo} <StatusChip status={open.status} />
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 text-sm">
+              <div className="rounded-xl border border-border/70 bg-secondary/30 p-3 text-forest/85">
+                <p>
+                  <strong>{open.type === "return" ? "Return for refund" : "Replacement"}</strong> · order{" "}
+                  {open.order.orderNo} ({rupees(open.order.total)})
+                </p>
+                <p className="mt-1">{open.reason}</p>
+                {open.comment && <p className="mt-1 text-muted-foreground">“{open.comment}”</p>}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {open.user ? `${open.user.name} · ${open.user.email} · ${open.user.phone}` : open.order.customerName}
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold text-forest">Items</p>
+                <ul className="mt-1 space-y-0.5 text-forest/85">
+                  {open.items.map((i, idx) => (
+                    <li key={idx}>
+                      {i.name} ({i.packLabel}) × {i.qty}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {open.photos.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {open.photos.map((p) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={p} src={p} alt="Return evidence" className="h-20 w-20 rounded-lg object-cover" />
+                  ))}
+                </div>
+              )}
+              {open.refunds.length > 0 && (
+                <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
+                  <p className="font-semibold text-forest">Refunds</p>
+                  {open.refunds.map((f) => (
+                    <p key={f.id} className="mt-0.5 text-forest/85">
+                      {f.refundNo} · {rupees(f.amount)} · <StatusChip status={f.status} />
+                      {f.reference && <span className="ml-1 text-xs text-muted-foreground">ref {f.reference}</span>}
+                    </p>
+                  ))}
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    Process refunds to completion in the Refunds module (Finance role).
+                  </p>
+                </div>
+              )}
+              <div>
+                <Label htmlFor="ret-note" className="text-xs text-muted-foreground">
+                  Note to the buyer (sent as a notification)
+                </Label>
+                <Input id="ret-note" className="mt-1 bg-card" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. pickup scheduled tomorrow" />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {open.status === "requested" && (
+                  <>
+                    <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act(open, "approved")}>
+                      Approve
+                    </Button>
+                    <Button size="sm" variant="outline" className="rounded-full border-destructive/30 text-destructive" disabled={busy} onClick={() => void act(open, "rejected")}>
+                      Reject
+                    </Button>
+                  </>
+                )}
+                {open.status === "approved" && (
+                  <>
+                    <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act(open, "picked_up")}>
+                      Mark picked up
+                    </Button>
+                    <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act(open, "completed")}>
+                      Complete
+                    </Button>
+                  </>
+                )}
+                {open.status === "picked_up" && (
+                  <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act(open, "completed")}>
+                    Complete {open.type === "return" ? "& create refund" : "replacement"}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+export function RefundsTab() {
+  const [rows, setRows] = React.useState<RefundRow[]>([]);
+  const [total, setTotal] = React.useState(0);
+  const [status, setStatus] = React.useState("all");
+  const [page, setPage] = React.useState(1);
+  const [loading, setLoading] = React.useState(true);
+  const [open, setOpen] = React.useState<RefundRow | null>(null);
+  const [reference, setReference] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const pageSize = 20;
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    const { data } = await api<{ refunds: RefundRow[]; total: number }>(
+      `/api/admin/refunds?status=${status}&page=${page}&pageSize=${pageSize}`
+    );
+    setRows(data.refunds ?? []);
+    setTotal(data.total ?? 0);
+    setLoading(false);
+  }, [status, page]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const setRefundStatus = async (r: RefundRow, next: string) => {
+    setBusy(true);
+    const { ok, data } = await api<{ error?: string }>(`/api/admin/refunds?id=${r.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: next, reference: reference || undefined }),
+    });
+    setBusy(false);
+    if (ok) {
+      toast.success(`${r.refundNo} → ${next}`);
+      setOpen(null);
+      setReference("");
+      void load();
+    } else toast.error(data.error ?? "Failed");
+  };
+
+  return (
+    <div className="space-y-3">
+      <Toolbar
+        q=""
+        setQ={() => {}}
+        placeholder=""
+        statuses={["pending", "approved", "processing", "completed", "failed"]}
+        status={status}
+        setStatus={setStatus}
+      />
+      {loading ? (
+        <Loading />
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-2.5">Refund</th>
+                  <th className="px-4 py-2.5">Order</th>
+                  <th className="px-4 py-2.5">Source</th>
+                  <th className="px-4 py-2.5 text-right">Amount</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Reference</th>
+                  <th className="px-4 py-2.5">Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <EmptyRow colSpan={7} text="No refunds match." />
+                ) : (
+                  rows.map((r) => (
+                    <tr
+                      key={r.id}
+                      onClick={() => {
+                        setOpen(r);
+                        setReference(r.reference ?? "");
+                      }}
+                      className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
+                    >
+                      <td className="px-4 py-2.5 font-semibold text-forest">{r.refundNo}</td>
+                      <td className="px-4 py-2.5 text-forest/85">{r.order.orderNo}</td>
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                        {r.returnReq ? `${r.returnReq.returnNo} (${r.returnReq.type})` : r.order.paymentMethod}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-forest">
+                        {rupees(r.amount)}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusChip status={r.status} />
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{r.reference ?? "—"}</td>
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground">{fmtDate(r.createdAt)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} />
+        </>
+      )}
+
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(null)}>
+          <DialogContent className="max-w-md rounded-2xl bg-background">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 font-display text-lg text-forest">
+                {open.refundNo} <StatusChip status={open.status} />
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 text-sm text-forest/85">
+              <p>
+                {rupees(open.amount)} to {open.order.customerName} · order {open.order.orderNo} ·{" "}
+                {open.method ?? "original payment method"}
+              </p>
+              <div>
+                <Label htmlFor="ref-utr" className="text-xs text-muted-foreground">
+                  Bank / gateway reference (UTR, refund id…)
+                </Label>
+                <Input id="ref-utr" className="mt-1 bg-card" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="UTR…" />
+              </div>
+              {open.status !== "completed" && (
+                <div className="flex flex-wrap gap-2">
+                  {open.status === "pending" && (
+                    <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void setRefundStatus(open, "approved")}>
+                      Approve
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void setRefundStatus(open, "processing")}>
+                    Mark processing
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="rounded-full bg-leaf-dark text-cream"
+                    disabled={busy || reference.trim().length < 4}
+                    onClick={() =>
+                      void (async () => {
+                        if (!window.confirm(`Complete refund ${open.refundNo} of ${rupees(open.amount)}? The buyer gets a notification.`))
+                          return;
+                        await setRefundStatus(open, "completed");
+                      })()
+                    }
+                  >
+                    Complete refund
+                  </Button>
+                  <Button size="sm" variant="outline" className="rounded-full border-destructive/30 text-destructive" disabled={busy} onClick={() => void setRefundStatus(open, "failed")}>
+                    Mark failed
+                  </Button>
+                </div>
+              )}
+              {open.status === "completed" && (
+                <p className="rounded-lg bg-leaf/10 px-3 py-2 text-xs text-leaf-dark">
+                  Completed {open.processedAt ? fmtDate(open.processedAt) : ""} — the payment row is now marked refunded.
+                </p>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}

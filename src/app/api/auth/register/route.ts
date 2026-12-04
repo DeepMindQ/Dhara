@@ -1,38 +1,57 @@
+// Registration with OTP verification (Section 1). In dev (no SMTP provider)
+// the code is returned so the flow is fully testable.
 import { db } from "@/lib/db";
-import { hashPassword, signSession, setSessionCookie, json, guarded } from "@/lib/server/auth";
+import { hashPassword, json, guarded, setSessionCookie, signSession } from "@/lib/server/auth";
+import { issueOtp, otpDevMode } from "@/lib/server/otp";
+import { notify } from "@/lib/server/notify";
+import { audit } from "@/lib/server/audit";
+import { z } from "zod";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const schema = z.object({
+  name: z.string().trim().min(2).max(80),
+  email: z.string().trim().email(),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/).optional().or(z.literal("")),
+  password: z.string().min(6).max(72),
+});
 
 export async function POST(req: Request) {
   return guarded(async () => {
-    const body = await req.json().catch(() => null);
-    const name = String(body?.name ?? "").trim();
-    const email = String(body?.email ?? "").trim().toLowerCase();
-    const password = String(body?.password ?? "");
-    const phone = body?.phone ? String(body.phone).trim() : null;
+    const parsed = schema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success)
+      return json({ error: "Please check the form and try again" }, 400);
+    const { name, email, phone, password } = parsed.data;
+    const cleanEmail = email.toLowerCase();
 
-    if (name.length < 2) return json({ error: "Please enter your full name" }, 400);
-    if (!EMAIL_RE.test(email)) return json({ error: "Enter a valid email address" }, 400);
-    if (password.length < 6)
-      return json({ error: "Password must be at least 6 characters" }, 400);
-    if (phone && !/^[6-9]\d{9}$/.test(phone))
-      return json({ error: "Enter a valid 10-digit Indian mobile number" }, 400);
-
-    const existing = await db.user.findUnique({ where: { email } });
-    if (existing) return json({ error: "An account with this email already exists" }, 409);
+    const existing = await db.user.findUnique({ where: { email: cleanEmail } });
+    if (existing)
+      return json({ error: "An account with this email already exists — please log in" }, 409);
 
     const user = await db.user.create({
       data: {
         name,
-        email,
-        phone,
+        email: cleanEmail,
+        phone: phone || null,
         passwordHash: hashPassword(password),
         role: "CUSTOMER",
+        isVerified: false,
       },
     });
 
+    const otp = await issueOtp(cleanEmail, "signup", user.id);
+    await notify(user.id, "account", "Welcome to Dhara Naturals",
+      "Verify your email to activate your account and start ordering.");
+    await audit(null, "user.register", "user", user.id, { after: { email: cleanEmail } });
+
+    // Auto-session so the OTP step continues inside a logged-in context,
+    // but account features stay gated on verification.
     const res = json(
-      { user: { id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role } },
+      {
+        ok: true,
+        needsVerification: true,
+        email: cleanEmail,
+        devCode: otpDevMode() ? otp.devCode : undefined,
+        expiresInSeconds: otp.expiresInSeconds,
+      },
       201
     );
     setSessionCookie(res, signSession(user.id, user.role));

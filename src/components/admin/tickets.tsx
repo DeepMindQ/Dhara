@@ -1,0 +1,238 @@
+"use client";
+
+// Support ticket management (Section 2): queue with status filters, thread
+// view with replies, assignment and resolution tracking.
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { StatusChip, Toolbar, Pager, EmptyRow, Loading, api, fmtDate } from "./shared";
+import { Send, UserCheck } from "lucide-react";
+
+type Ticket = {
+  id: string;
+  ticketNo: string;
+  subject: string;
+  category: string;
+  status: string;
+  priority: string;
+  orderNo: string | null;
+  name: string;
+  email: string;
+  assignedTo: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type TicketThread = Ticket & {
+  messages: { id: string; sender: string; authorName: string; body: string; createdAt: string }[];
+  user: { name: string; email: string; phone: string } | null;
+};
+
+export function TicketsTab() {
+  const [rows, setRows] = React.useState<Ticket[]>([]);
+  const [total, setTotal] = React.useState(0);
+  const [status, setStatus] = React.useState("all");
+  const [q, setQ] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const [loading, setLoading] = React.useState(true);
+  const [thread, setThread] = React.useState<TicketThread | null>(null);
+  const [reply, setReply] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const pageSize = 20;
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    const { data } = await api<{ tickets: Ticket[]; total: number }>(
+      `/api/admin/tickets?q=${encodeURIComponent(q)}&status=${status}&page=${page}&pageSize=${pageSize}`
+    );
+    setRows(data.tickets ?? []);
+    setTotal(data.total ?? 0);
+    setLoading(false);
+  }, [q, status, page]);
+
+  React.useEffect(() => {
+    const t = window.setTimeout(() => void load(), q ? 300 : 0);
+    return () => window.clearTimeout(t);
+  }, [load, q]);
+
+  const openThread = async (t: Ticket) => {
+    const { data } = await api<{ ticket: TicketThread }>(`/api/admin/tickets?ticket=${t.ticketNo}`);
+    setThread(data.ticket ?? null);
+  };
+
+  const act = async (body: Record<string, unknown>, msg: string) => {
+    if (!thread) return;
+    setBusy(true);
+    const { ok, data } = await api<{ error?: string }>("/api/admin/tickets", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ticketNo: thread.ticketNo, ...body }),
+    });
+    setBusy(false);
+    if (ok) {
+      toast.success(msg);
+      setReply("");
+      void openThread(thread);
+      void load();
+    } else toast.error(data.error ?? "Failed");
+  };
+
+  return (
+    <div className="space-y-3">
+      <Toolbar
+        q={q}
+        setQ={setQ}
+        placeholder="Search ticket no, subject, customer…"
+        statuses={["open", "in_progress", "resolved", "closed"]}
+        status={status}
+        setStatus={setStatus}
+      />
+      {loading ? (
+        <Loading />
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-2.5">Ticket</th>
+                  <th className="px-4 py-2.5">Subject</th>
+                  <th className="px-4 py-2.5">Customer</th>
+                  <th className="px-4 py-2.5">Category</th>
+                  <th className="px-4 py-2.5">Priority</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <EmptyRow colSpan={7} text="No tickets match." />
+                ) : (
+                  rows.map((t) => (
+                    <tr
+                      key={t.id}
+                      onClick={() => void openThread(t)}
+                      className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
+                    >
+                      <td className="px-4 py-2.5 font-semibold text-forest">{t.ticketNo}</td>
+                      <td className="px-4 py-2.5 text-forest/85">{t.subject}</td>
+                      <td className="px-4 py-2.5 text-xs text-forest/75">
+                        {t.name}
+                        <br />
+                        {t.email}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                        {t.category}
+                        {t.orderNo ? ` · ${t.orderNo}` : ""}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            t.priority === "high" ? "bg-destructive/10 text-destructive" : "bg-espresso/10 text-forest"
+                          }`}
+                        >
+                          {t.priority}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusChip status={t.status} />
+                      </td>
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground">{fmtDate(t.updatedAt)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} />
+        </>
+      )}
+
+      {thread && (
+        <Dialog open onOpenChange={(o) => !o && setThread(null)}>
+          <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-2xl bg-background">
+            <DialogHeader>
+              <DialogTitle className="flex flex-wrap items-center gap-2 font-display text-lg text-forest">
+                {thread.ticketNo} <StatusChip status={thread.status} />
+                <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${thread.priority === "high" ? "bg-destructive/10 text-destructive" : "bg-espresso/10 text-forest"}`}>
+                  {thread.priority}
+                </span>
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 text-sm">
+              <p className="text-forest/85">
+                <strong>{thread.subject}</strong> · {thread.category}
+                {thread.orderNo ? ` · order ${thread.orderNo}` : ""}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {thread.name} · {thread.email}
+                {thread.user?.phone ? ` · ${thread.user.phone}` : ""}
+              </p>
+              <div className="space-y-2">
+                {thread.messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`rounded-xl p-3 ${m.sender === "admin" ? "bg-leaf/10 text-forest" : "bg-secondary/40 text-forest/85"}`}
+                  >
+                    <p className="text-xs font-semibold text-forest/70">
+                      {m.authorName} · {fmtDate(m.createdAt)}
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
+                  </div>
+                ))}
+              </div>
+
+              {!["resolved", "closed"].includes(thread.status) && (
+                <>
+                  <div className="flex gap-2">
+                    <Textarea
+                      className="bg-card"
+                      rows={2}
+                      value={reply}
+                      onChange={(e) => setReply(e.target.value)}
+                      placeholder="Reply to the customer…"
+                      aria-label="Reply"
+                    />
+                    <Button
+                      className="shrink-0 rounded-full bg-leaf-dark text-cream"
+                      disabled={busy || !reply.trim()}
+                      onClick={() => void act({ action: "reply", message: reply }, "Reply sent — buyer notified")}
+                      aria-label="Send reply"
+                    >
+                      <Send className="h-4 w-4" aria-hidden />
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act({ action: "assign" }, "Ticket assigned to you")}>
+                      <UserCheck className="mr-1 h-3.5 w-3.5" aria-hidden />
+                      Assign to me
+                    </Button>
+                    <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act({ action: "status", status: "in_progress" }, "Marked in progress")}>
+                      In progress
+                    </Button>
+                    <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act({ action: "status", status: "resolved" }, "Ticket resolved — buyer notified")}>
+                      Resolve
+                    </Button>
+                    <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act({ action: "priority", priority: thread.priority === "high" ? "normal" : "high" }, "Priority updated")}>
+                      {thread.priority === "high" ? "Set normal priority" : "Set high priority"}
+                    </Button>
+                  </div>
+                </>
+              )}
+              {thread.status === "resolved" && (
+                <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act({ action: "status", status: "closed" }, "Ticket closed")}>
+                  Close ticket
+                </Button>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+void Input;

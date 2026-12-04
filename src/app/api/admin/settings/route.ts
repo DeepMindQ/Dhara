@@ -1,0 +1,53 @@
+// System settings (Section 2): company information, GSTIN, shipping and
+// business policies. Super Admin only.
+import { json, guarded } from "@/lib/server/auth";
+import { requireRole } from "@/lib/server/roles";
+import { audit } from "@/lib/server/audit";
+import { getSettings, saveSettings, type StoreSettings } from "@/lib/server/settings";
+import { z } from "zod";
+
+export async function GET() {
+  return guarded(async () => {
+    await requireRole("settings", "view");
+    return json({ settings: await getSettings() });
+  });
+}
+
+const schema = z.object({
+  companyName: z.string().trim().min(2).max(80).optional(),
+  companyAddress: z.string().trim().min(2).max(200).optional(),
+  companyPhone: z.string().trim().max(20).optional(),
+  companyEmail: z.string().trim().email().optional(),
+  gstin: z.string().trim().max(20).optional(),
+  cin: z.string().trim().max(30).optional(),
+  fssai: z.string().trim().max(30).optional(),
+  freeShippingThreshold: z.number().int().min(0).max(100000).optional(),
+  shippingFee: z.number().int().min(0).max(1000).optional(),
+  codEnabled: z.boolean().optional(),
+  deliverySlaDays: z.number().int().min(1).max(30).optional(),
+  returnWindowDays: z.number().int().min(1).max(30).optional(),
+  supportEmail: z.string().trim().email().optional(),
+  whatsappNumber: z.string().trim().max(15).optional(),
+  policies: z
+    .object({
+      returns: z.string().trim().max(1000).optional(),
+      shipping: z.string().trim().max(1000).optional(),
+      privacy: z.string().trim().max(1000).optional(),
+    })
+    .optional(),
+});
+
+export async function PATCH(req: Request) {
+  return guarded(async () => {
+    const actor = await requireRole("settings", "manage");
+    const parsed = schema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: "Check the settings values" }, 400);
+    const before = await getSettings();
+    const after = await saveSettings(parsed.data as Partial<StoreSettings>);
+    await audit(actor, "settings.update", "settings", "store", {
+      before: { ...before, policies: "..." },
+      after: { ...after, policies: "..." },
+    });
+    return json({ settings: after });
+  });
+}

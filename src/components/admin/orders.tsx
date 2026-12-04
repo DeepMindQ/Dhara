@@ -1,0 +1,466 @@
+"use client";
+
+// Order management (Section 2/3): searchable, filterable, paginated order
+// table with a full detail dialog — lifecycle transitions, tracking entry,
+// admin cancellation, invoices, payments, returns and refunds per order.
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Truck, FileText, Ban, Package } from "lucide-react";
+import { StatusChip, Toolbar, Pager, EmptyRow, Loading, api, rupees, fmtDate } from "./shared";
+
+type AdminOrder = {
+  id: string;
+  orderNo: string;
+  customerName: string;
+  phone: string;
+  email?: string | null;
+  city: string;
+  pincode: string;
+  address: string;
+  notes?: string | null;
+  couponCode?: string | null;
+  subtotal: number;
+  shipping: number;
+  discount: number;
+  taxTotal: number;
+  total: number;
+  status: string;
+  paymentMethod: string;
+  trackingNumber?: string | null;
+  courier?: string | null;
+  expectedDelivery?: string | null;
+  cancelReason?: string | null;
+  invoiceNo?: string | null;
+  createdAt: string;
+  items: { name: string; packLabel: string; qty: number; unitPrice: number; lineTotal: number; sku?: string | null; qtyReturned: number }[];
+  payments: { id: string; method: string; status: string; gatewayPaymentId?: string | null; gatewayOrderId?: string | null; amount: number; charges?: number | null; netSettlement?: number | null; settlementDate?: string | null; settlementRef?: string | null; reconciled: boolean }[];
+  returnRequests?: { returnNo: string; type: string; status: string; refundable: number }[];
+  refunds?: { refundNo: string; amount: number; status: string }[];
+  user?: { name: string; email: string; phone: string; isActive: boolean } | null;
+};
+
+const ORDER_STATUSES = [
+  "payment_pending",
+  "placed",
+  "confirmed",
+  "processing",
+  "ready",
+  "shipped",
+  "out_for_delivery",
+  "delivered",
+  "payment_failed",
+  "cancelled",
+  "delivery_failed",
+  "returned_to_origin",
+  "partially_delivered",
+  "returned",
+] as const;
+
+export function OrdersTab() {
+  const [rows, setRows] = React.useState<AdminOrder[]>([]);
+  const [total, setTotal] = React.useState(0);
+  const [q, setQ] = React.useState("");
+  const [status, setStatus] = React.useState("all");
+  const [from, setFrom] = React.useState("");
+  const [to, setTo] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const [loading, setLoading] = React.useState(true);
+  const [openId, setOpenId] = React.useState<string | null>(null);
+  const [detail, setDetail] = React.useState<AdminOrder | null>(null);
+  const [transitions, setTransitions] = React.useState<string[]>([]);
+  const pageSize = 20;
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    const url = `/api/admin/orders?q=${encodeURIComponent(q)}&status=${status}&from=${from}&to=${to}&page=${page}&pageSize=${pageSize}`;
+    const { data } = await api<{ orders: AdminOrder[]; total: number }>(url);
+    setRows(data.orders ?? []);
+    setTotal(data.total ?? 0);
+    setLoading(false);
+  }, [q, status, from, to, page]);
+
+  React.useEffect(() => {
+    const t = window.setTimeout(() => void load(), q ? 300 : 0);
+    return () => window.clearTimeout(t);
+  }, [load, q]);
+
+  React.useEffect(() => {
+    if (!openId) return setDetail(null);
+    void (async () => {
+      const { data } = await api<{ order: AdminOrder; transitions: string[] }>(`/api/admin/orders/${openId}`);
+      setDetail(data.order ?? null);
+      setTransitions(data.transitions ?? []);
+    })();
+  }, [openId]);
+
+  const openDetail = (o: AdminOrder) => setOpenId(o.id);
+
+  return (
+    <div className="space-y-3">
+      <Toolbar
+        q={q}
+        setQ={setQ}
+        placeholder="Search order no, customer, phone, invoice…"
+        statuses={ORDER_STATUSES}
+        status={status}
+        setStatus={setStatus}
+        from={from}
+        setFrom={setFrom}
+        to={to}
+        setTo={setTo}
+        extra={
+          <Button size="sm" variant="outline" className="rounded-full" onClick={() => void load()}>
+            Refresh
+          </Button>
+        }
+      />
+
+      {loading ? (
+        <Loading />
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead>
+                <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-2.5">Order</th>
+                  <th className="px-4 py-2.5">Customer</th>
+                  <th className="px-4 py-2.5">Items</th>
+                  <th className="px-4 py-2.5 text-right">Total</th>
+                  <th className="px-4 py-2.5">Payment</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Placed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <EmptyRow colSpan={7} text="No orders match these filters." />
+                ) : (
+                  rows.map((o) => (
+                    <tr
+                      key={o.id}
+                      onClick={() => openDetail(o)}
+                      className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
+                    >
+                      <td className="px-4 py-2.5 font-semibold text-forest">{o.orderNo}</td>
+                      <td className="px-4 py-2.5">
+                        <span className="text-forest/90">{o.customerName}</span>
+                        <span className="ml-1 text-xs text-muted-foreground">· {o.city}</span>
+                      </td>
+                      <td className="px-4 py-2.5 tabular-nums text-forest/80">{o.items.length}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-forest">
+                        {rupees(o.total)}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusChip status={o.payments[0]?.status ?? "pending"} />
+                        <span className="ml-1.5 text-xs uppercase text-muted-foreground">{o.paymentMethod}</span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusChip status={o.status} />
+                      </td>
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground">{fmtDate(o.createdAt)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} />
+        </>
+      )}
+
+      {detail && (
+        <OrderDetail
+          order={detail}
+          transitions={transitions}
+          onClose={() => setOpenId(null)}
+          onChanged={() => {
+            void load();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function OrderDetail({
+  order,
+  transitions,
+  onClose,
+  onChanged,
+}: {
+  order: AdminOrder;
+  transitions: string[];
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const [busy, setBusy] = React.useState(false);
+  const [tracking, setTracking] = React.useState(order.trackingNumber ?? "");
+  const [courier, setCourier] = React.useState(order.courier ?? "");
+  const [eta, setEta] = React.useState(order.expectedDelivery?.slice(0, 10) ?? "");
+  const [cancelOpen, setCancelOpen] = React.useState(false);
+  const [cancelReason, setCancelReason] = React.useState("");
+
+  const patch = async (body: Record<string, unknown>, okMsg: string) => {
+    setBusy(true);
+    const { ok, data } = await api<{ error?: string }>(`/api/admin/orders/${order.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    setBusy(false);
+    if (ok) {
+      toast.success(okMsg);
+      onClose();
+      onChanged();
+    } else {
+      toast.error(data.error ?? "Update failed");
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl bg-background">
+        <DialogHeader>
+          <DialogTitle className="flex flex-wrap items-center gap-2 font-display text-xl text-forest">
+            {order.orderNo}
+            <StatusChip status={order.status} />
+            {order.invoiceNo && (
+              <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-bold text-forest/70">
+                {order.invoiceNo}
+              </span>
+            )}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 text-sm">
+          {/* customer + delivery */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
+              <p className="font-semibold text-forest">Customer</p>
+              <p className="mt-1 text-forest/85">
+                {order.customerName} · {order.phone}
+                {order.email && (
+                  <>
+                    <br />
+                    {order.email}
+                  </>
+                )}
+              </p>
+              {order.user && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  account {order.user.isActive ? "active" : "BLOCKED"} · joined via dashboard
+                </p>
+              )}
+            </div>
+            <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
+              <p className="font-semibold text-forest">Deliver to</p>
+              <p className="mt-1 text-forest/85">
+                {order.address}
+                <br />
+                {order.city} — {order.pincode}
+              </p>
+              {order.notes && <p className="mt-1 text-xs text-muted-foreground">note: {order.notes}</p>}
+            </div>
+          </div>
+
+          {/* items */}
+          <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
+            <p className="font-semibold text-forest">Items</p>
+            <ul className="mt-1.5 space-y-1">
+              {order.items.map((i, idx) => (
+                <li key={idx} className="flex justify-between gap-2 text-forest/85">
+                  <span>
+                    {i.name} <span className="text-muted-foreground">({i.packLabel}{i.sku ? ` · ${i.sku}` : ""})</span> × {i.qty}
+                    {i.qtyReturned > 0 && (
+                      <span className="ml-1 text-xs text-destructive">({i.qtyReturned} returned)</span>
+                    )}
+                  </span>
+                  <span className="tabular-nums">{rupees(i.lineTotal)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-2 space-y-0.5 border-t border-border/60 pt-2 text-forest/80">
+              <div className="flex justify-between"><span>Subtotal (tax incl.)</span><span>{rupees(order.subtotal)}</span></div>
+              {order.shipping > 0 && <div className="flex justify-between"><span>Shipping</span><span>{rupees(order.shipping)}</span></div>}
+              {order.discount > 0 && (
+                <div className="flex justify-between text-coral">
+                  <span>Discount{order.couponCode ? ` (${order.couponCode})` : ""}</span>
+                  <span>− {rupees(order.discount)}</span>
+                </div>
+              )}
+              {order.taxTotal > 0 && (
+                <div className="flex justify-between text-muted-foreground"><span>of which GST</span><span>{rupees(order.taxTotal)}</span></div>
+              )}
+              <div className="flex justify-between pt-1 font-bold text-forest"><span>Total</span><span>{rupees(order.total)}</span></div>
+            </div>
+          </div>
+
+          {/* payments */}
+          <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
+            <p className="font-semibold text-forest">Payments</p>
+            {order.payments.map((p) => (
+              <div key={p.id} className="mt-1.5 flex flex-wrap items-center gap-2 text-forest/85">
+                <StatusChip status={p.status} />
+                <span className="uppercase text-xs text-muted-foreground">{p.method}</span>
+                <span className="tabular-nums">{rupees(p.amount)}</span>
+                {p.gatewayPaymentId && (
+                  <span className="font-mono text-xs text-muted-foreground">{p.gatewayPaymentId}</span>
+                )}
+                {p.reconciled ? (
+                  <span className="rounded-full bg-leaf/15 px-2 py-0.5 text-xs font-bold text-leaf-dark">reconciled</span>
+                ) : p.status === "success" ? (
+                  <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs font-bold text-gold-dark">settlement pending</span>
+                ) : null}
+              </div>
+            ))}
+          </div>
+
+          {/* returns & refunds on this order */}
+          {(order.returnRequests?.length || order.refunds?.length) && (
+            <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
+              <p className="font-semibold text-forest">Returns / refunds</p>
+              {order.returnRequests?.map((r) => (
+                <p key={r.returnNo} className="mt-1 text-forest/85">
+                  {r.returnNo} · {r.type} · <StatusChip status={r.status} /> · {rupees(r.refundable)}
+                </p>
+              ))}
+              {order.refunds?.map((r) => (
+                <p key={r.refundNo} className="mt-1 text-forest/85">
+                  {r.refundNo} · <StatusChip status={r.status} /> · {rupees(r.amount)}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {order.cancelReason && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-forest/90">
+              Cancelled: {order.cancelReason}
+            </p>
+          )}
+
+          {/* lifecycle transitions */}
+          {transitions.length > 0 && (
+            <div>
+              <p className="mb-1.5 font-semibold text-forest">Move order forward</p>
+              <div className="flex flex-wrap gap-2">
+                {transitions.map((t) => (
+                  <Button
+                    key={t}
+                    size="sm"
+                    disabled={busy}
+                    className={`rounded-full ${
+                      ["cancelled", "payment_failed"].includes(t)
+                        ? "bg-destructive text-white hover:bg-destructive/90"
+                        : "bg-leaf-dark text-cream hover:bg-leaf-dark/90"
+                    }`}
+                    onClick={() =>
+                      void patch(
+                        { status: t },
+                        t === "cancelled" ? "Order cancelled" : `Marked as ${t.replace(/_/g, " ")}`
+                      )
+                    }
+                  >
+                    <Package className="mr-1 h-3.5 w-3.5" aria-hidden />
+                    {t.replace(/_/g, " ")}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* tracking */}
+          <div className="grid gap-2 rounded-xl border border-border/70 bg-secondary/30 p-3 sm:grid-cols-3">
+            <div>
+              <Label className="text-xs text-muted-foreground">Courier</Label>
+              <Input
+                className="mt-1 bg-card"
+                value={courier}
+                onChange={(e) => setCourier(e.target.value)}
+                placeholder="Delhivery"
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">AWB / tracking no.</Label>
+              <Input className="mt-1 bg-card" value={tracking} onChange={(e) => setTracking(e.target.value)} placeholder="1234…" />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Expected delivery</Label>
+              <Input type="date" className="mt-1 bg-card" value={eta} onChange={(e) => setEta(e.target.value)} />
+            </div>
+            <Button
+              size="sm"
+              className="rounded-full bg-leaf-dark text-cream sm:col-span-3"
+              disabled={busy}
+              onClick={() =>
+                void patch(
+                  { trackingNumber: tracking, courier, expectedDelivery: eta ? new Date(eta).toISOString() : "" },
+                  "Tracking saved & buyer notified"
+                )
+              }
+            >
+              <Truck className="mr-1 h-3.5 w-3.5" aria-hidden />
+              Save tracking & notify buyer
+            </Button>
+          </div>
+
+          {/* footer actions */}
+          <div className="flex flex-wrap gap-2">
+            {order.invoiceNo && (
+              <Button asChild variant="outline" className="rounded-full border-leaf/40 text-leaf-dark">
+                <a href={`/api/orders/${order.orderNo}/invoice`} target="_blank" rel="noreferrer">
+                  <FileText className="mr-1 h-3.5 w-3.5" aria-hidden />
+                  Invoice
+                </a>
+              </Button>
+            )}
+            {!["delivered", "cancelled", "returned"].includes(order.status) && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-full border-destructive/30 text-destructive"
+                onClick={() => setCancelOpen(true)}
+              >
+                <Ban className="mr-1 h-3.5 w-3.5" aria-hidden />
+                Cancel order
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {cancelOpen && (
+          <Dialog open onOpenChange={(o) => !o && setCancelOpen(false)}>
+            <DialogContent className="max-w-md rounded-2xl bg-background">
+              <DialogHeader>
+                <DialogTitle className="text-lg text-forest">Cancel order {order.orderNo}?</DialogTitle>
+              </DialogHeader>
+              <Label htmlFor="adm-cancel" className="text-sm text-muted-foreground">
+                Reason (stored on the order + audit log)
+              </Label>
+              <Textarea
+                id="adm-cancel"
+                className="bg-card"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="e.g. stock issue, buyer request…"
+              />
+              <Button
+                className="bg-destructive text-white"
+                disabled={busy || cancelReason.trim().length < 3}
+                onClick={() => void patch({ action: "cancel", cancelReason }, "Order cancelled")}
+              >
+                Yes, cancel & release stock
+              </Button>
+            </DialogContent>
+          </Dialog>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

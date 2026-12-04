@@ -20,11 +20,17 @@ export async function GET(req: Request) {
         rating: true,
         title: true,
         body: true,
+        photos: true,
         verified: true,
         createdAt: true,
       },
     });
-    return json({ reviews });
+    return json({
+      reviews: reviews.map((r) => ({
+        ...r,
+        photos: r.photos ? (JSON.parse(r.photos) as string[]) : [],
+      })),
+    });
   });
 }
 
@@ -34,6 +40,7 @@ const reviewSchema = z.object({
   title: z.string().trim().min(3).max(80),
   body: z.string().trim().min(10).max(800),
   city: z.string().trim().max(40).optional().or(z.literal("")),
+  photos: z.array(z.string()).max(4).default([]),
 });
 
 /** POST /api/reviews — write a review (requires login). */
@@ -62,6 +69,8 @@ export async function POST(req: Request) {
         rating: input.rating,
         title: input.title,
         body: input.body,
+        photos:
+          input.photos.length > 0 ? JSON.stringify(input.photos.slice(0, 4)) : null,
         verified: false, // becomes verified once an admin approves
         approved: true,
       },
@@ -76,6 +85,7 @@ export async function POST(req: Request) {
           rating: review.rating,
           title: review.title,
           body: review.body,
+          photos: input.photos.slice(0, 4),
           verified: review.verified,
           createdAt: review.createdAt,
         },

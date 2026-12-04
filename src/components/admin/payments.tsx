@@ -1,0 +1,220 @@
+"use client";
+
+// Payment management + reconciliation (Section 2/4): transaction ledger with
+// gateway references; reconcile successful payments with charges, GST on
+// charges, net settlement and bank reference.
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { StatusChip, Toolbar, Pager, EmptyRow, Loading, api, rupees, fmtDate } from "./shared";
+
+type PaymentRow = {
+  id: string;
+  method: string;
+  gateway: string | null;
+  gatewayOrderId: string | null;
+  gatewayPaymentId: string | null;
+  amount: number;
+  status: string;
+  failureReason: string | null;
+  charges: number | null;
+  chargesGst: number | null;
+  netSettlement: number | null;
+  settlementDate: string | null;
+  settlementRef: string | null;
+  reconciled: boolean;
+  createdAt: string;
+  order: { orderNo: string; customerName: string; status: string };
+};
+
+export function PaymentsTab() {
+  const [rows, setRows] = React.useState<PaymentRow[]>([]);
+  const [total, setTotal] = React.useState(0);
+  const [status, setStatus] = React.useState("all");
+  const [q, setQ] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const [loading, setLoading] = React.useState(true);
+  const [open, setOpen] = React.useState<PaymentRow | null>(null);
+  const [charges, setCharges] = React.useState("0");
+  const [chargesGst, setChargesGst] = React.useState("");
+  const [net, setNet] = React.useState("0");
+  const [ref, setRef] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const pageSize = 20;
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    const { data } = await api<{ payments: PaymentRow[]; total: number }>(
+      `/api/admin/payments?q=${encodeURIComponent(q)}&status=${status}&page=${page}&pageSize=${pageSize}`
+    );
+    setRows(data.payments ?? []);
+    setTotal(data.total ?? 0);
+    setLoading(false);
+  }, [q, status, page]);
+
+  React.useEffect(() => {
+    const t = window.setTimeout(() => void load(), q ? 300 : 0);
+    return () => window.clearTimeout(t);
+  }, [load, q]);
+
+  const reconcile = async () => {
+    if (!open) return;
+    setBusy(true);
+    const { ok, data } = await api<{ error?: string }>(`/api/admin/payments?id=${open.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "reconcile",
+        charges: Number(charges || 0),
+        chargesGst: chargesGst ? Number(chargesGst) : undefined,
+        netSettlement: Number(net || 0),
+        settlementRef: ref || undefined,
+      }),
+    });
+    setBusy(false);
+    if (ok) {
+      toast.success("Payment reconciled");
+      setOpen(null);
+      void load();
+    } else toast.error(data.error ?? "Reconciliation failed");
+  };
+
+  return (
+    <div className="space-y-3">
+      <Toolbar
+        q={q}
+        setQ={setQ}
+        placeholder="Search payment id, order no, customer…"
+        statuses={["created", "pending", "success", "failed", "refunded"]}
+        status={status}
+        setStatus={setStatus}
+      />
+      {loading ? (
+        <Loading />
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+            <table className="w-full min-w-[680px] text-sm">
+              <thead>
+                <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-2.5">Payment</th>
+                  <th className="px-4 py-2.5">Order</th>
+                  <th className="px-4 py-2.5">Method</th>
+                  <th className="px-4 py-2.5 text-right">Amount</th>
+                  <th className="px-4 py-2.5 text-right">Net settlement</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Reconciled</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <EmptyRow colSpan={7} text="No payments match." />
+                ) : (
+                  rows.map((p) => (
+                    <tr
+                      key={p.id}
+                      onClick={() => {
+                        if (p.status !== "success") return;
+                        setOpen(p);
+                        const c = p.charges ?? 0;
+                        setCharges(String(c));
+                        setChargesGst(p.chargesGst ? String(p.chargesGst) : "");
+                        setNet(String(p.netSettlement ?? p.amount));
+                        setRef(p.settlementRef ?? "");
+                      }}
+                      className={`border-b border-border/40 last:border-0 hover:bg-secondary/30 ${p.status === "success" ? "cursor-pointer" : ""}`}
+                    >
+                      <td className="px-4 py-2.5">
+                        <p className="font-mono text-xs text-forest/80">
+                          {p.gatewayPaymentId ?? p.gatewayOrderId ?? p.id.slice(-8)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{fmtDate(p.createdAt)}</p>
+                      </td>
+                      <td className="px-4 py-2.5 font-semibold text-forest">{p.order.orderNo}</td>
+                      <td className="px-4 py-2.5 text-xs uppercase text-muted-foreground">
+                        {p.method}
+                        {p.gateway ? ` · ${p.gateway}` : ""}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-forest">
+                        {rupees(p.amount)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-forest/85">
+                        {p.netSettlement != null ? rupees(p.netSettlement) : "—"}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusChip status={p.status} />
+                        {p.failureReason && (
+                          <p className="text-xs text-destructive">{p.failureReason}</p>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        {p.status === "success" ? (
+                          p.reconciled ? (
+                            <span className="rounded-full bg-leaf/15 px-2.5 py-0.5 text-xs font-bold text-leaf-dark">yes</span>
+                          ) : (
+                            <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-bold text-gold-dark">pending</span>
+                          )
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} />
+          <p className="text-xs text-muted-foreground">
+            Click a successful payment to reconcile it — enter gateway charges, GST on charges and the bank
+            settlement reference.
+          </p>
+        </>
+      )}
+
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(null)}>
+          <DialogContent className="max-w-md rounded-2xl bg-background">
+            <DialogHeader>
+              <DialogTitle className="font-display text-lg text-forest">
+                Reconcile — {open.order.orderNo}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2.5 text-sm">
+              <p className="rounded-xl border border-border/70 bg-secondary/30 p-3 text-forest/85">
+                Gross {rupees(open.amount)} · {open.method}
+                {open.gatewayPaymentId ? ` · ${open.gatewayPaymentId}` : ""}
+                <br />
+                Customer {open.order.customerName}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Gateway charges (₹)</Label>
+                  <Input className="mt-1 bg-card" type="number" value={charges} onChange={(e) => setCharges(e.target.value)} />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">GST on charges (₹)</Label>
+                  <Input className="mt-1 bg-card" type="number" value={chargesGst} onChange={(e) => setChargesGst(e.target.value)} placeholder="18% auto" />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Net settlement (₹)</Label>
+                  <Input className="mt-1 bg-card" type="number" value={net} onChange={(e) => setNet(e.target.value)} />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Bank reference (UTR)</Label>
+                  <Input className="mt-1 bg-card" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="UTR…" />
+                </div>
+              </div>
+              <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={reconcile}>
+                Save reconciliation
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,114 @@
+// Promotions & coupons (Section 2): creation, validity, usage limits,
+// minimum order value and discounts.
+import { db } from "@/lib/db";
+import { json, guarded } from "@/lib/server/auth";
+import { requireRole } from "@/lib/server/roles";
+import { audit } from "@/lib/server/audit";
+import { z } from "zod";
+
+const couponSchema = z.object({
+  code: z.string().trim().min(3).max(20).regex(/^[A-Z0-9]+$/),
+  kind: z.enum(["flat", "pct"]),
+  value: z.number().int().min(1).max(100000),
+  minSubtotal: z.number().int().min(0).max(1000000).default(0),
+  maxDiscount: z.number().int().min(1).max(100000).optional(),
+  maxUses: z.number().int().min(1).max(100000).optional(),
+  validFrom: z.string().optional(),
+  validTo: z.string().optional(),
+  active: z.boolean().default(true),
+});
+
+export async function GET(req: Request) {
+  return guarded(async () => {
+    await requireRole("coupons", "view");
+    const url = new URL(req.url);
+    const q = url.searchParams.get("q")?.trim() ?? "";
+    const coupons = await db.coupon.findMany({
+      where: q ? { code: { contains: q.toUpperCase() } } : {},
+      orderBy: { createdAt: "desc" },
+    });
+    return json({ coupons });
+  });
+}
+
+export async function POST(req: Request) {
+  return guarded(async () => {
+    const actor = await requireRole("coupons", "manage");
+    const parsed = couponSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return json({ error: "Coupon needs an uppercase code, value and kind" }, 400);
+    }
+    const input = parsed.data;
+    const exists = await db.coupon.findUnique({ where: { code: input.code } });
+    if (exists) return json({ error: `Code already exists: ${input.code}` }, 409);
+    const coupon = await db.coupon.create({
+      data: {
+        code: input.code,
+        kind: input.kind,
+        value: input.value,
+        minSubtotal: input.minSubtotal,
+        maxDiscount: input.maxDiscount ?? null,
+        maxUses: input.maxUses ?? null,
+        validFrom: input.validFrom ? new Date(input.validFrom) : null,
+        validTo: input.validTo ? new Date(`${input.validTo}T23:59:59`) : null,
+        active: input.active,
+      },
+    });
+    await audit(actor, "coupon.create", "coupon", coupon.id, { after: { code: input.code } });
+    return json({ coupon }, 201);
+  });
+}
+
+const patchSchema = z.object({
+  active: z.boolean().optional(),
+  value: z.number().int().min(1).max(100000).optional(),
+  minSubtotal: z.number().int().min(0).max(1000000).optional(),
+  validTo: z.string().optional(),
+});
+
+export async function PATCH(req: Request) {
+  return guarded(async () => {
+    const actor = await requireRole("coupons", "manage");
+    const url = new URL(req.url);
+    const id = url.searchParams.get("id");
+    if (!id) return json({ error: "Coupon id required" }, 400);
+    const coupon = await db.coupon.findUnique({ where: { id } });
+    if (!coupon) return json({ error: "Coupon not found" }, 404);
+    const parsed = patchSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: "Invalid coupon update" }, 400);
+    const input = parsed.data;
+    const updated = await db.coupon.update({
+      where: { id },
+      data: {
+        ...(input.active !== undefined ? { active: input.active } : {}),
+        ...(input.value !== undefined ? { value: input.value } : {}),
+        ...(input.minSubtotal !== undefined ? { minSubtotal: input.minSubtotal } : {}),
+        ...(input.validTo !== undefined ? { validTo: input.validTo ? new Date(`${input.validTo}T23:59:59`) : null } : {}),
+      },
+    });
+    await audit(actor, "coupon.update", "coupon", id, {
+      before: { active: coupon.active, value: coupon.value },
+      after: { active: updated.active, value: updated.value },
+    });
+    return json({ coupon: updated });
+  });
+}
+
+export async function DELETE(req: Request) {
+  return guarded(async () => {
+    const actor = await requireRole("coupons", "manage");
+    const url = new URL(req.url);
+    const id = url.searchParams.get("id");
+    if (!id) return json({ error: "Coupon id required" }, 400);
+    const coupon = await db.coupon.findUnique({ where: { id } });
+    if (!coupon) return json({ error: "Coupon not found" }, 404);
+    if (coupon.usedCount > 0) {
+      await db.coupon.update({ where: { id }, data: { active: false } });
+      await audit(actor, "coupon.deactivate", "coupon", id);
+      return json({ ok: true, deactivated: true });
+    }
+    await db.coupon.delete({ where: { id } });
+    await audit(actor, "coupon.delete", "coupon", id, { before: { code: coupon.code } });
+    return json({ ok: true, deleted: true });
+  });
+}

@@ -1,13 +1,104 @@
+// Product management (Section 2): list with pagination/search + create.
 import { db } from "@/lib/db";
-import { requireAdmin, json, guarded } from "@/lib/server/auth";
+import { json, guarded } from "@/lib/server/auth";
+import { requireRole } from "@/lib/server/roles";
+import { audit } from "@/lib/server/audit";
+import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 
-/** GET /api/admin/products — full catalog for the editor table. */
-export async function GET() {
+export async function GET(req: Request) {
   return guarded(async () => {
-    await requireAdmin();
-    const products = await db.product.findMany({
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    await requireRole("products", "view");
+    const url = new URL(req.url);
+    const q = url.searchParams.get("q")?.trim() ?? "";
+    const category = url.searchParams.get("category") ?? "";
+    const active = url.searchParams.get("active") ?? "";
+    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
+    const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 50)));
+
+    const where: Prisma.ProductWhereInput = {
+      ...(q ? { name: { contains: q } } : {}),
+      ...(category && category !== "all" ? { category } : {}),
+      ...(active === "active" ? { isActive: true } : active === "inactive" ? { isActive: false } : {}),
+    };
+
+    const [total, products, categories] = await Promise.all([
+      db.product.count({ where }),
+      db.product.findMany({
+        where,
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      db.product.groupBy({ by: ["category"], _count: { category: true } }),
+    ]);
+
+    return json({
+      products: products.map((p) => ({ ...p, packs: JSON.parse(p.packs) })),
+      total,
+      page,
+      pageSize,
+      categories: categories.map((c) => ({ name: c.category, count: c._count.category })),
     });
-    return json({ products });
+  });
+}
+
+const packSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().trim().min(1).max(40),
+  sub: z.string().trim().max(20).optional(),
+  price: z.number().int().min(1).max(100000),
+  perUnit: z.string().trim().max(40).optional(),
+  sku: z.string().trim().max(40).optional(),
+  mrp: z.number().int().min(1).max(100000).optional(),
+  stock: z.number().int().min(0).max(100000).optional(),
+});
+
+const createSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9-]+$/).optional(),
+  tagline: z.string().trim().max(120).optional().or(z.literal("")),
+  description: z.string().trim().max(2000).optional().or(z.literal("")),
+  category: z.string().trim().min(2).max(40),
+  material: z.string().trim().max(80).optional().or(z.literal("")),
+  source: z.string().trim().max(80).optional().or(z.literal("")),
+  image: z.string().trim().max(200).default("/products/groundnut-oil.png"),
+  unit: z.string().trim().max(10).default("L"),
+  featured: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+  taxRate: z.number().int().min(0).max(28).default(5),
+  sortOrder: z.number().int().min(0).max(999).default(50),
+  packs: z.array(packSchema).min(1).max(8),
+});
+
+export async function POST(req: Request) {
+  return guarded(async () => {
+    const actor = await requireRole("products", "manage");
+    const parsed = createSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: "Please check the product fields" }, 400);
+    const input = parsed.data;
+    const slug = input.slug ?? input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const exists = await db.product.findUnique({ where: { slug } });
+    if (exists) return json({ error: `Slug already used: ${slug}` }, 409);
+    const product = await db.product.create({
+      data: {
+        slug,
+        name: input.name,
+        tagline: input.tagline || null,
+        description: input.description || null,
+        category: input.category,
+        material: input.material || null,
+        source: input.source || null,
+        image: input.image,
+        unit: input.unit,
+        featured: input.featured,
+        isActive: input.isActive,
+        taxRate: input.taxRate,
+        sortOrder: input.sortOrder,
+        packs: JSON.stringify(input.packs),
+      },
+    });
+    await audit(actor, "product.create", "product", product.id, { after: { name: input.name, slug } });
+    return json({ product: { ...product, packs: input.packs } }, 201);
   });
 }

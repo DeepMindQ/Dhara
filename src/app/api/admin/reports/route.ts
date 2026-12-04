@@ -1,0 +1,289 @@
+// Reports & analytics (Section 6): date filters, search, sorting and CSV
+// export. Every number comes from real database transactions.
+// Abandoned-cart analytics are tracked client-side and land in a later phase.
+import { db } from "@/lib/db";
+import { json, guarded } from "@/lib/server/auth";
+import { requireRole } from "@/lib/server/roles";
+import { packsOf } from "@/lib/server/orders";
+import { getSettings } from "@/lib/server/settings";
+
+type Row = Record<string, string | number | undefined>;
+
+const toCsv = (columns: string[], rows: Row[]) => {
+  const cell = (v: string | number | undefined) => {
+    const s = String(v ?? "");
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [columns.join(","), ...rows.map((r) => columns.map((c) => cell(r[c])).join(","))].join("\n");
+};
+
+export async function GET(req: Request) {
+  return guarded(async () => {
+    await requireRole("reports", "view");
+    const url = new URL(req.url);
+    const type = url.searchParams.get("type") ?? "sales";
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    const format = url.searchParams.get("format") ?? "json";
+    const granularity = url.searchParams.get("granularity") ?? "month";
+
+    const range = {
+      ...(from ? { gte: new Date(from) } : {}),
+      ...(to ? { lte: new Date(`${to}T23:59:59`) } : {}),
+    };
+
+    const orders = await db.order.findMany({
+      where: Object.keys(range).length ? { createdAt: range } : {},
+      include: { items: true, payments: true, refunds: true, returnRequests: true },
+    });
+
+    let columns: string[] = [];
+    let rows: Row[] = [];
+    let summary = "";
+
+    if (type === "sales") {
+      const live = orders.filter((o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status));
+      const bucket = new Map<string, { orders: number; gross: number; refunds: number; net: number }>();
+      for (const o of live) {
+        const k = bucketKey(o.createdAt, granularity);
+        const b = bucket.get(k) ?? { orders: 0, gross: 0, refunds: 0, net: 0 };
+        b.orders += 1;
+        b.gross += o.total;
+        b.net += o.total;
+        bucket.set(k, b);
+      }
+      for (const o of orders) {
+        for (const r of o.refunds) {
+          if (r.status === "completed") {
+            const k = bucketKey(r.processedAt ?? r.createdAt, granularity);
+            const b = bucket.get(k) ?? { orders: 0, gross: 0, refunds: 0, net: 0 };
+            b.refunds += r.amount;
+            b.net -= r.amount;
+            bucket.set(k, b);
+          }
+        }
+      }
+      columns = ["period", "orders", "gross_sales", "refunds", "net_sales"];
+      rows = Array.from(bucket.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([period, v]) => ({
+          period,
+          orders: v.orders,
+          gross_sales: v.gross,
+          refunds: v.refunds,
+          net_sales: v.net,
+        }));
+      summary = `Net ₹${live.reduce((s, o) => s + o.total, 0)} across ${live.length} live orders`;
+    } else if (type === "products" || type === "categories") {
+      const byKey = new Map<string, { units: number; revenue: number; orders: number }>();
+      for (const o of orders) {
+        if (["cancelled", "payment_failed"].includes(o.status)) continue;
+        for (const item of o.items) {
+          const key = type === "products" ? item.name : "category";
+          const name = type === "products" ? item.name : (item as { category?: string }).category ?? "—";
+          void key;
+          const b = byKey.get(name) ?? { units: 0, revenue: 0, orders: 0 };
+          b.units += item.qty;
+          b.revenue += item.lineTotal;
+          b.orders += 1;
+          byKey.set(name, b);
+        }
+      }
+      columns = [type === "products" ? "product" : "category", "units", "orders", "revenue"];
+      rows = Array.from(byKey.entries())
+        .sort((a, b) => b[1].revenue - a[1].revenue)
+        .map(([name, v]) => ({ [type === "products" ? "product" : "category"]: name, ...v }));
+      summary = `${rows.length} ${type} rows`;
+    } else if (type === "order_status") {
+      const counts = new Map<string, number>();
+      for (const o of orders) counts.set(o.status, (counts.get(o.status) ?? 0) + 1);
+      columns = ["status", "orders"];
+      rows = Array.from(counts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([status, n]) => ({ status, orders: n }));
+      summary = `${orders.length} orders in range`;
+    } else if (type === "inventory" || type === "low_stock") {
+      const products = await db.product.findMany({ where: { isActive: true } });
+      columns = ["product", "sku", "pack", "price", "stock"];
+      rows = products
+        .flatMap((p) =>
+          packsOf(p).map((pk) => ({
+            product: p.name,
+            sku: pk.sku ?? `${p.slug}-${pk.id}`,
+            pack: pk.label,
+            price: pk.price,
+            stock: pk.stock ?? "—",
+          }))
+        )
+        .filter((r) => (type === "low_stock" ? typeof r.stock === "number" && (r.stock as number) <= 5 : true))
+        .sort((a, b) => (a.stock as number) - (b.stock as number));
+      summary = `${rows.length} SKUs${type === "low_stock" ? " at or below threshold 5" : ""}`;
+    } else if (type === "customers") {
+      const users = await db.user.findMany({ where: { role: "CUSTOMER" } });
+      const byUser = new Map<string, { orders: number; spent: number }>();
+      for (const o of orders) {
+        if (!o.userId || ["cancelled", "payment_failed"].includes(o.status)) continue;
+        const b = byUser.get(o.userId) ?? { orders: 0, spent: 0 };
+        b.orders += 1;
+        b.spent += o.total;
+        byUser.set(o.userId, b);
+      }
+      columns = ["customer", "email", "orders", "spent", "joined"];
+      rows = users
+        .map((u) => ({
+          customer: u.name,
+          email: u.email,
+          orders: byUser.get(u.id)?.orders ?? 0,
+          spent: byUser.get(u.id)?.spent ?? 0,
+          joined: u.createdAt.toISOString().slice(0, 10),
+        }))
+        .sort((a, b) => b.spent - a.spent);
+      summary = `${rows.length} customers`;
+    } else if (type === "payments" || type === "settlements") {
+      const payments = await db.payment.findMany({
+        where: Object.keys(range).length ? { createdAt: range } : {},
+        include: { order: { select: { orderNo: true } } },
+      });
+      columns =
+        type === "payments"
+          ? ["date", "order_no", "method", "amount", "status", "gateway_ref"]
+          : ["date", "order_no", "amount", "charges", "charges_gst", "net_settlement", "settlement_date", "settlement_ref"];
+      rows = payments
+        .filter((p) => (type === "settlements" ? p.status === "success" : true))
+        .map((p) =>
+          type === "payments"
+            ? {
+                date: p.createdAt.toISOString().slice(0, 10),
+                order_no: p.order.orderNo,
+                method: p.method,
+                amount: p.amount,
+                status: p.status,
+                gateway_ref: p.gatewayPaymentId ?? p.gatewayOrderId ?? "",
+              }
+            : {
+                date: p.createdAt.toISOString().slice(0, 10),
+                order_no: p.order.orderNo,
+                amount: p.amount,
+                charges: p.charges ?? 0,
+                charges_gst: p.chargesGst ?? 0,
+                net_settlement: p.netSettlement ?? p.amount,
+                settlement_date: p.settlementDate?.toISOString().slice(0, 10) ?? "",
+                settlement_ref: p.settlementRef ?? "",
+              }
+        );
+      summary = `${rows.length} ${type} rows`;
+    } else if (type === "cancellations") {
+      columns = ["date", "order_no", "customer", "amount", "reason"];
+      rows = orders
+        .filter((o) => o.status === "cancelled")
+        .map((o) => ({
+          date: o.createdAt.toISOString().slice(0, 10),
+          order_no: o.orderNo,
+          customer: o.customerName,
+          amount: o.total,
+          reason: o.cancelReason ?? "",
+        }));
+      summary = `${rows.length} cancellations`;
+    } else if (type === "returns_refunds") {
+      const [returns, refunds] = await Promise.all([
+        db.returnRequest.findMany({
+          where: Object.keys(range).length ? { createdAt: range } : {},
+          include: { order: { select: { orderNo: true } } },
+        }),
+        db.refund.findMany({
+          where: Object.keys(range).length ? { createdAt: range } : {},
+          include: { order: { select: { orderNo: true } } },
+        }),
+      ]);
+      columns = ["date", "ref", "type", "order_no", "amount", "status"];
+      rows = [
+        ...returns.map((r) => ({
+          date: r.createdAt.toISOString().slice(0, 10),
+          ref: r.returnNo,
+          type: r.type,
+          order_no: r.order.orderNo,
+          amount: r.refundable,
+          status: r.status,
+        })),
+        ...refunds.map((r) => ({
+          date: r.createdAt.toISOString().slice(0, 10),
+          ref: r.refundNo,
+          type: "refund",
+          order_no: r.order.orderNo,
+          amount: r.amount,
+          status: r.status,
+        })),
+      ].sort((a, b) => b.date.localeCompare(a.date));
+      summary = `${returns.length} returns · ${refunds.length} refunds`;
+    } else if (type === "gst") {
+      const settings = await getSettings();
+      const byRate = new Map<number, { taxable: number; tax: number }>();
+      for (const o of orders) {
+        if (["cancelled", "payment_failed"].includes(o.status)) continue;
+        for (const item of o.items) {
+          const b = byRate.get(item.taxRate) ?? { taxable: 0, tax: 0 };
+          b.taxable += item.lineTotal;
+          b.tax += Math.round((item.lineTotal * item.taxRate) / (100 + item.taxRate));
+          byRate.set(item.taxRate, b);
+        }
+      }
+      columns = ["rate_pct", "taxable_value", "cgst", "sgst", "total_tax"];
+      rows = Array.from(byRate.entries()).map(([rate, v]) => ({
+        rate_pct: rate,
+        taxable_value: v.taxable,
+        cgst: Math.round(v.tax / 2),
+        sgst: Math.round(v.tax / 2),
+        total_tax: v.tax,
+      }));
+      summary = settings.gstin
+        ? `GSTIN ${settings.gstin}`
+        : "No GSTIN configured — statutory filing needs the GSTIN in Settings";
+    } else if (type === "coupons") {
+      const coupons = await db.coupon.findMany();
+      const usage = new Map<string, { orders: number; discount: number }>();
+      for (const o of orders) {
+        if (!o.couponCode) continue;
+        const b = usage.get(o.couponCode) ?? { orders: 0, discount: 0 };
+        b.orders += 1;
+        b.discount += o.discount;
+        usage.set(o.couponCode, b);
+      }
+      columns = ["code", "kind", "value", "min_order", "uses", "used_count", "discount_given", "active"];
+      rows = coupons.map((c) => ({
+        code: c.code,
+        kind: c.kind,
+        value: c.value,
+        min_order: c.minSubtotal,
+        uses: usage.get(c.code)?.orders ?? 0,
+        used_count: c.usedCount,
+        discount_given: usage.get(c.code)?.discount ?? 0,
+        active: c.active ? "yes" : "no",
+      }));
+      summary = `${coupons.length} coupons`;
+    } else {
+      return json({ error: "Unknown report type" }, 400);
+    }
+
+    if (format === "csv") {
+      return new Response(toCsv(columns, rows), {
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="dhara-${type}-${new Date().toISOString().slice(0, 10)}.csv"`,
+        },
+      });
+    }
+
+    return json({ type, columns, rows, summary, count: rows.length });
+  });
+}
+
+function bucketKey(d: Date, granularity: string): string {
+  if (granularity === "day") return d.toISOString().slice(0, 10);
+  if (granularity === "week") {
+    const monday = new Date(d);
+    const day = (d.getDay() + 6) % 7;
+    monday.setDate(d.getDate() - day);
+    return monday.toISOString().slice(0, 10);
+  }
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}

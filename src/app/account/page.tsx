@@ -1,0 +1,1701 @@
+"use client";
+
+// Buyer dashboard (Section 1): overview KPIs, order history with the full
+// lifecycle tracker, cancel/return actions, invoices, address book,
+// wishlist, refunds, support tickets, notifications and profile/security.
+// Runs on the server-mode backend; the static export shows a notice.
+import * as React from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { useAuth, BACKEND_ON } from "@/lib/auth";
+import { useCart } from "@/lib/cart";
+import type { Pack, Product } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Package,
+  Truck,
+  BadgeCheck,
+  Heart,
+  RotateCcw,
+  IndianRupee,
+  MapPin,
+  LifeBuoy,
+  UserRound,
+  Bell,
+  LogOut,
+  FileText,
+  Plus,
+  Trash2,
+  Send,
+  ShieldCheck,
+  KeyRound,
+  CircleAlert,
+  Loader2,
+} from "lucide-react";
+
+/* ——— shared helpers ——— */
+
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+const PIPELINE = ["placed", "confirmed", "processing", "ready", "shipped", "out_for_delivery", "delivered"];
+const STATUS_LABEL: Record<string, string> = {
+  payment_pending: "Payment pending",
+  placed: "Placed",
+  confirmed: "Confirmed",
+  processing: "Packing",
+  ready: "Ready",
+  shipped: "Shipped",
+  out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  payment_failed: "Payment failed",
+  cancelled: "Cancelled",
+  delivery_failed: "Delivery failed",
+  returned_to_origin: "Returned to origin",
+  partially_delivered: "Partially delivered",
+  returned: "Returned",
+};
+
+type Order = {
+  id: string;
+  orderNo: string;
+  status: string;
+  total: number;
+  subtotal: number;
+  shipping: number;
+  discount: number;
+  taxTotal: number;
+  couponCode: string | null;
+  paymentMethod: string;
+  createdAt: string;
+  expectedDelivery: string | null;
+  trackingNumber: string | null;
+  courier: string | null;
+  address: string;
+  city: string;
+  pincode: string;
+  invoiceNo: string | null;
+  cancelReason: string | null;
+  items: { id: string; name: string; packLabel: string; qty: number; unitPrice: number; lineTotal: number; qtyReturned: number }[];
+  payments: { id: string; method: string; status: string; gatewayPaymentId: string | null; amount: number }[];
+  returnRequests: { id: string; returnNo: string; status: string; type: string }[];
+  refunds: { id: string; refundNo: string; amount: number; status: string; reference: string | null }[];
+  canCancel?: boolean;
+  canReturn?: boolean;
+};
+
+type AddressRow = {
+  id: string;
+  label: string;
+  name: string;
+  phone: string;
+  line1: string;
+  line2: string | null;
+  city: string;
+  state: string | null;
+  pincode: string;
+  isDefault: boolean;
+};
+
+type WishlistRow = { id: string; product: Product & { packs: Pack[]; isActive: boolean } };
+
+type ReturnRow = {
+  id: string;
+  returnNo: string;
+  type: string;
+  reason: string;
+  status: string;
+  refundable: number;
+  createdAt: string;
+  adminNote: string | null;
+  order: { orderNo: string };
+  refunds: { refundNo: string; amount: number; status: string; reference: string | null }[];
+};
+
+type TicketRow = {
+  ticketNo: string;
+  subject: string;
+  category: string;
+  status: string;
+  priority: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type NotificationRow = {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+};
+
+const api = async <T,>(url: string, init?: RequestInit): Promise<{ ok: boolean; data: T }> => {
+  const res = await fetch(url, init);
+  const data = (await res.json().catch(() => ({}))) as T;
+  return { ok: res.ok, data };
+};
+
+/* ——— status progress tracker (the order timeline) ——— */
+
+function StatusTrack({ status }: { status: string }) {
+  if (status === "cancelled" || status === "payment_failed") {
+    return (
+      <p className="rounded-lg bg-red-900/10 px-3 py-2 text-sm font-semibold text-red-800">
+        {STATUS_LABEL[status]}
+        {status === "cancelled" ? " — refund (if paid) lands in 2–5 working days" : " — retry payment or choose COD"}
+      </p>
+    );
+  }
+  const idx = PIPELINE.indexOf(status);
+  const terminal = status === "returned" ? 6 : idx;
+  return (
+    <ol className="flex items-center gap-1" aria-label="Order progress">
+      {PIPELINE.map((s, i) => (
+        <li key={s} className="flex flex-1 flex-col items-center gap-1">
+          <div className="flex w-full items-center">
+            <span
+              className={`h-0.5 flex-1 ${i === 0 ? "bg-transparent" : i <= terminal ? "bg-leaf-dark" : "bg-forest/15"}`}
+              aria-hidden
+            />
+            <span
+              className={`h-3 w-3 shrink-0 rounded-full ${
+                i < terminal
+                  ? "bg-leaf-dark"
+                  : i === terminal
+                    ? "bg-leaf-dark ring-4 ring-leaf/30"
+                    : "bg-forest/20"
+              }`}
+              aria-hidden
+            />
+            <span
+              className={`h-0.5 flex-1 ${i === PIPELINE.length - 1 ? "bg-transparent" : i < terminal ? "bg-leaf-dark" : "bg-forest/15"}`}
+              aria-hidden
+            />
+          </div>
+          <span className={`text-center text-[0.6rem] leading-tight ${i <= terminal ? "font-semibold text-forest" : "text-forest/50"}`}>
+            {STATUS_LABEL[s]}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const badgeClass = (status: string) => {
+  const base = "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold";
+  if (["delivered", "returned"].includes(status)) return `${base} bg-leaf/20 text-leaf-dark`;
+  if (["cancelled", "payment_failed", "delivery_failed", "returned_to_origin"].includes(status))
+    return `${base} bg-red-900/10 text-red-800`;
+  if (["requested", "pending", "approved"].includes(status)) return `${base} bg-gold/25 text-forest`;
+  if (["completed", "success", "resolved", "active"].includes(status)) return `${base} bg-leaf/20 text-leaf-dark`;
+  return `${base} bg-espresso/10 text-forest`;
+};
+
+function StatusBadge({ status }: { status: string }) {
+  return <span className={badgeClass(status)}>{STATUS_LABEL[status] ?? status.replace(/_/g, " ")}</span>;
+}
+
+/* ——— the page ——— */
+
+export default function AccountPage() {
+  const router = useRouter();
+
+  if (!BACKEND_ON) {
+    return <StaticNotice />;
+  }
+
+  return (
+    <React.Suspense fallback={<div className="min-h-screen bg-linen" />}>
+      <AccountInner onShop={() => router.push("/#shop")} />
+    </React.Suspense>
+  );
+}
+
+function StaticNotice() {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-linen p-6">
+      <div className="max-w-md rounded-2xl border border-cream bg-background p-8 text-center shadow-sm">
+        <UserRound className="mx-auto h-10 w-10 text-leaf-dark" aria-hidden />
+        <h1 className="mt-3 font-display text-2xl text-forest">My account needs the server</h1>
+        <p className="mt-2 text-sm text-forest/70">
+          The full dashboard — orders, tracking, returns, refunds and invoices — runs on the
+          server-mode backend. This static GitHub Pages build keeps a lightweight account in
+          your browser instead.
+        </p>
+        <Button asChild className="mt-5 bg-leaf-dark text-cream">
+          <Link href="/">Back to the storefront</Link>
+        </Button>
+      </div>
+    </main>
+  );
+}
+
+function AccountInner({ onShop }: { onShop: () => void }) {
+  const { user, logout, refresh } = useAuth();
+  const params = useSearchParams();
+  const add = useCart((s) => s.add);
+  const [tab, setTab] = React.useState(params.get("tab") ?? "overview");
+
+  const [orders, setOrders] = React.useState<Order[]>([]);
+  const [addresses, setAddresses] = React.useState<AddressRow[]>([]);
+  const [wishlist, setWishlist] = React.useState<WishlistRow[]>([]);
+  const [returns, setReturns] = React.useState<ReturnRow[]>([]);
+  const [tickets, setTickets] = React.useState<TicketRow[]>([]);
+  const [notifications, setNotifications] = React.useState<NotificationRow[]>([]);
+  const [unread, setUnread] = React.useState(0);
+  const [loaded, setLoaded] = React.useState(false);
+
+  const loadAll = React.useCallback(async () => {
+    const [o, a, w, r, t, n] = await Promise.all([
+      api<{ orders: Order[] }>("/api/orders"),
+      api<{ addresses: AddressRow[] }>("/api/account/addresses"),
+      api<{ items: WishlistRow[] }>("/api/account/wishlist"),
+      api<{ requests: ReturnRow[] }>("/api/returns"),
+      api<{ tickets: TicketRow[] }>("/api/support/tickets"),
+      api<{ notifications: NotificationRow[]; unread: number }>("/api/account/notifications"),
+    ]);
+    setOrders(o.data.orders ?? []);
+    setAddresses(a.data.addresses ?? []);
+    setWishlist(w.data.items ?? []);
+    setReturns(r.data.requests ?? []);
+    setTickets(t.data.tickets ?? []);
+    setNotifications(n.data.notifications ?? []);
+    setUnread(n.data.unread ?? 0);
+    setLoaded(true);
+  }, []);
+
+  React.useEffect(() => {
+    void refresh();
+    void loadAll();
+  }, [loadAll, refresh]);
+
+  React.useEffect(() => {
+    const deep = params.get("tab");
+    if (deep) setTab(deep);
+  }, [params]);
+
+  if (!user && loaded) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-linen p-6">
+        <div className="max-w-md rounded-2xl border border-cream bg-background p-8 text-center shadow-sm">
+          <h1 className="font-display text-2xl text-forest">Please log in</h1>
+          <p className="mt-2 text-sm text-forest/70">Your dashboard lives behind the login.</p>
+          <div className="mt-5 flex justify-center gap-3">
+            <Button asChild className="bg-leaf-dark text-cream">
+              <Link href="/">Go to the storefront</Link>
+            </Button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  /* derived KPIs */
+  const live = orders.filter((o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status));
+  const inTransit = orders.filter((o) => ["shipped", "out_for_delivery", "ready", "processing", "confirmed", "placed"].includes(o.status));
+  const delivered = orders.filter((o) => ["delivered", "returned"].includes(o.status));
+  const activeReturns = returns.filter((r) => ["requested", "approved", "picked_up"].includes(r.status));
+  const pendingRefund = returns
+    .flatMap((r) => r.refunds)
+    .filter((f) => ["pending", "approved", "processing"].includes(f.status))
+    .reduce((s, f) => s + f.amount, 0);
+
+  const stats = [
+    { label: "Total Orders", value: String(live.length), icon: Package },
+    { label: "In Transit", value: String(inTransit.length), icon: Truck },
+    { label: "Delivered", value: String(delivered.length), icon: BadgeCheck },
+    { label: "Wishlist", value: String(wishlist.length), icon: Heart },
+    { label: "Active Returns", value: String(activeReturns.length), icon: RotateCcw },
+    { label: "Pending Refund", value: rupees(pendingRefund), icon: IndianRupee },
+  ];
+
+  return (
+    <div className="min-h-screen bg-linen pb-20">
+      {/* top bar */}
+      <header className="border-b border-cream bg-background/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div>
+            <p className="font-display text-2xl text-forest">My Account</p>
+            <p className="text-sm text-forest/70">
+              {user ? `Namaste, ${user.name.split(" ")[0]}` : "…"} · {user?.email}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void loadAll();
+                setTab("notifications");
+              }}
+              className="relative border-cream bg-linen"
+              aria-label={`Notifications (${unread} unread)`}
+            >
+              <Bell className="h-4 w-4" aria-hidden />
+              {unread > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-700 px-1 text-[0.65rem] font-bold text-white">
+                  {unread}
+                </span>
+              )}
+            </Button>
+            <Button asChild size="sm" variant="outline" className="border-cream bg-linen">
+              <Link href="/">Storefront</Link>
+            </Button>
+            <Button
+              size="sm"
+              className="bg-espresso text-cream hover:bg-espresso-deep"
+              onClick={() => {
+                logout();
+                onShop();
+              }}
+            >
+              <LogOut className="mr-1 h-4 w-4" aria-hidden />
+              Log out
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        {/* KPI cards */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {stats.map((s) => (
+            <div key={s.label} className="rounded-xl border border-cream bg-background p-3.5 shadow-sm">
+              <s.icon className="h-4 w-4 text-leaf-dark" aria-hidden />
+              <p className="mt-2 font-display text-xl leading-none text-forest">{s.value}</p>
+              <p className="mt-1 text-xs text-forest/70">{s.label}</p>
+            </div>
+          ))}
+        </div>
+
+        <Tabs value={tab} onValueChange={setTab} className="mt-6">
+          <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-cream/60 p-1">
+            {[
+              ["overview", "Overview"],
+              ["orders", `Orders (${live.length})`],
+              ["addresses", "Addresses"],
+              ["wishlist", `Wishlist (${wishlist.length})`],
+              ["returns", "Returns & Refunds"],
+              ["support", "Support"],
+              ["profile", "Profile & Security"],
+              ["notifications", "Notifications"],
+            ].map(([k, label]) => (
+              <TabsTrigger key={k} value={k} className="data-[state=active]:bg-background">
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+
+          {/* ——— Overview ——— */}
+          <TabsContent value="overview" className="mt-5 space-y-6">
+            <section aria-labelledby="recent-orders">
+              <h2 className="font-display text-lg text-forest" id="recent-orders">
+                My recent orders
+              </h2>
+              {live.length === 0 ? (
+                <EmptyState
+                  icon={Package}
+                  title="No orders yet"
+                  body="Your first basket of wood-pressed goodness awaits."
+                  action={
+                    <Button className="bg-leaf-dark text-cream" onClick={onShop}>
+                      Start shopping
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="mt-3 space-y-3">
+                  {live.slice(0, 4).map((o) => (
+                    <div key={o.id} className="rounded-xl border border-cream bg-background p-4 shadow-sm">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <p className="font-semibold text-forest">
+                          Order #{o.orderNo}
+                          <span className="ml-2 text-sm font-normal text-forest/60">
+                            {o.items.length} item{o.items.length > 1 ? "s" : ""} · {rupees(o.total)}
+                          </span>
+                        </p>
+                        <StatusBadge status={o.status} />
+                      </div>
+                      <div className="mt-3">
+                        <StatusTrack status={o.status} />
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-3 border-leaf/40 text-leaf-dark"
+                        onClick={() => {
+                          setTab("orders");
+                          window.setTimeout(
+                            () => window.dispatchEvent(new CustomEvent("dhara:open-order", { detail: o.id })),
+                            60
+                          );
+                        }}
+                      >
+                        View details
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section aria-labelledby="quick-access">
+              <h2 className="font-display text-lg text-forest" id="quick-access">
+                Quick access
+              </h2>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                {[
+                  ["addresses", MapPin, "Addresses"],
+                  ["wishlist", Heart, "Wishlist"],
+                  ["returns", RotateCcw, "Returns"],
+                  ["returns", IndianRupee, "Refunds"],
+                  ["support", LifeBuoy, "Support"],
+                  ["orders", FileText, "Invoices"],
+                ].map(([k, Icon, label], i) => (
+                  <button
+                    key={`${k}-${i}`}
+                    onClick={() => setTab(k as string)}
+                    className="flex flex-col items-center gap-2 rounded-xl border border-cream bg-background p-4 text-sm font-semibold text-forest shadow-sm transition hover:border-leaf/50 hover:shadow"
+                  >
+                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                    <Icon className="h-5 w-5 text-leaf-dark" aria-hidden />
+                    {label as string}
+                  </button>
+                ))}
+              </div>
+            </section>
+          </TabsContent>
+
+          {/* ——— Orders ——— */}
+          <TabsContent value="orders" className="mt-5">
+            <OrdersTab orders={orders} onChanged={loadAll} />
+          </TabsContent>
+
+          {/* ——— Addresses ——— */}
+          <TabsContent value="addresses" className="mt-5">
+            <AddressesTab addresses={addresses} onChanged={loadAll} />
+          </TabsContent>
+
+          {/* ——— Wishlist ——— */}
+          <TabsContent value="wishlist" className="mt-5">
+            {wishlist.length === 0 ? (
+              <EmptyState
+                icon={Heart}
+                title="Nothing saved yet"
+                body="Tap the heart on any product to keep it here."
+                action={
+                  <Button className="bg-leaf-dark text-cream" onClick={onShop}>
+                    Browse the shelf
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {wishlist.map((w) => (
+                  <div key={w.id} className="flex gap-3 rounded-xl border border-cream bg-background p-3 shadow-sm">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={w.product.image} alt={w.product.name} className="h-20 w-20 rounded-lg object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-forest">{w.product.name}</p>
+                      <p className="text-sm text-forest/60">
+                        from {rupees(Math.min(...w.product.packs.map((p) => p.price)))}
+                      </p>
+                      <div className="mt-2 flex gap-2">
+                        <Button
+                          size="sm"
+                          className="bg-leaf-dark text-cream"
+                          disabled={!w.product.isActive}
+                          onClick={() => {
+                            add(w.product, w.product.packs[0]);
+                            toast.success("Moved to your basket");
+                          }}
+                        >
+                          Move to cart
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-cream"
+                          onClick={async () => {
+                            await api("/api/account/wishlist", {
+                              method: "DELETE",
+                              headers: { "content-type": "application/json" },
+                              body: JSON.stringify({ productId: w.product.id }),
+                            });
+                            setWishlist((ws) => ws.filter((x) => x.id !== w.id));
+                            toast.success("Removed from wishlist");
+                          }}
+                          aria-label={`Remove ${w.product.name} from wishlist`}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* ——— Returns & refunds ——— */}
+          <TabsContent value="returns" className="mt-5">
+            {returns.length === 0 ? (
+              <EmptyState
+                icon={RotateCcw}
+                title="No returns or refunds"
+                body="Delivered orders can be returned within 7 days from the Orders tab."
+              />
+            ) : (
+              <div className="space-y-3">
+                {returns.map((r) => (
+                  <div key={r.id} className="rounded-xl border border-cream bg-background p-4 shadow-sm">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <p className="font-semibold text-forest">
+                        {r.returnNo}
+                        <span className="ml-2 text-sm font-normal text-forest/60">
+                          {r.type === "return" ? "Return" : "Replacement"} · order {r.order.orderNo}
+                        </span>
+                      </p>
+                      <StatusBadge status={r.status} />
+                    </div>
+                    <p className="mt-1 text-sm text-forest/80">
+                      {r.reason}
+                      {r.refundable > 0 && (
+                        <span className="ml-2 font-semibold text-leaf-dark">
+                          {r.type === "return" ? `expected refund ${rupees(r.refundable)}` : "replacement"}
+                        </span>
+                      )}
+                    </p>
+                    {r.adminNote && (
+                      <p className="mt-1 rounded-lg bg-cream/60 px-2 py-1 text-sm text-forest/80">
+                        Store note: {r.adminNote}
+                      </p>
+                    )}
+                    {r.refunds.map((f) => (
+                      <p key={f.refundNo} className="mt-2 text-sm text-forest/80">
+                        Refund {f.refundNo} · {rupees(f.amount)} ·{" "}
+                        <span className={badgeClass(f.status)}>{f.status}</span>
+                        {f.reference && <span className="ml-1 text-forest/60">ref {f.reference}</span>}
+                        <a
+                          className="ml-2 text-leaf-dark underline"
+                          href={`/api/orders/${r.order.orderNo}/invoice?credit=${f.refundNo}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          credit note
+                        </a>
+                      </p>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* ——— Support ——— */}
+          <TabsContent value="support" className="mt-5">
+            <SupportTab tickets={tickets} onChanged={loadAll} />
+          </TabsContent>
+
+          {/* ——— Profile & security ——— */}
+          <TabsContent value="profile" className="mt-5">
+            <ProfileTab onChanged={loadAll} />
+          </TabsContent>
+
+          {/* ——— Notifications ——— */}
+          <TabsContent value="notifications" className="mt-5">
+            <div className="mb-3 flex justify-end">
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-cream"
+                onClick={async () => {
+                  await api("/api/account/notifications", {
+                    method: "PATCH",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ all: true }),
+                  });
+                  setUnread(0);
+                  setNotifications((ns) => ns.map((n) => ({ ...n, read: true })));
+                }}
+              >
+                Mark all read
+              </Button>
+            </div>
+            {notifications.length === 0 ? (
+              <EmptyState icon={Bell} title="All quiet" body="Order and delivery updates land here." />
+            ) : (
+              <div className="space-y-2">
+                {notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`rounded-xl border p-3.5 shadow-sm ${
+                      n.read ? "border-cream bg-background" : "border-leaf/40 bg-leaf/5"
+                    }`}
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="font-semibold text-forest">{n.title}</p>
+                      <p className="text-xs text-forest/50">{new Date(n.createdAt).toLocaleString("en-IN")}</p>
+                    </div>
+                    <p className="mt-0.5 text-sm text-forest/80">{n.body}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+      </main>
+    </div>
+  );
+}
+
+/* ——— Orders tab with detail dialog, cancel & return flows ——— */
+
+function OrdersTab({ orders, onChanged }: { orders: Order[]; onChanged: () => void }) {
+  const [openId, setOpenId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const handler = (e: Event) => setOpenId((e as CustomEvent).detail as string);
+    window.addEventListener("dhara:open-order", handler);
+    return () => window.removeEventListener("dhara:open-order", handler);
+  }, []);
+
+  const order = orders.find((o) => o.id === openId) ?? null;
+
+  return (
+    <>
+      {orders.length === 0 ? (
+        <EmptyState icon={Package} title="No orders yet" body="Your order history will appear here." />
+      ) : (
+        <div className="space-y-2">
+          {orders.map((o) => (
+            <button
+              key={o.id}
+              onClick={() => setOpenId(o.id)}
+              className="w-full rounded-xl border border-cream bg-background p-4 text-left shadow-sm transition hover:border-leaf/50"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="font-semibold text-forest">
+                  #{o.orderNo}
+                  <span className="ml-2 text-sm font-normal text-forest/60">
+                    {new Date(o.createdAt).toLocaleDateString("en-IN")} · {o.items.length} item
+                    {o.items.length > 1 ? "s" : ""} · {rupees(o.total)}
+                  </span>
+                </p>
+                <StatusBadge status={o.status} />
+              </div>
+              <p className="mt-1 truncate text-sm text-forest/70">
+                {o.items.map((i) => `${i.name} (${i.packLabel}) × ${i.qty}`).join(" · ")}
+              </p>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {order && <OrderDialog order={order} onClose={() => setOpenId(null)} onChanged={onChanged} />}
+    </>
+  );
+}
+
+function OrderDialog({
+  order,
+  onClose,
+  onChanged,
+}: {
+  order: Order;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const [busy, setBusy] = React.useState(false);
+  const [cancelOpen, setCancelOpen] = React.useState(false);
+  const [cancelReason, setCancelReason] = React.useState("");
+  const [returnOpen, setReturnOpen] = React.useState(false);
+
+  const paid = order.payments.find((p) => p.status === "success");
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl border-cream/60 bg-linen">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl text-forest">Order #{order.orderNo}</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-5">
+          <StatusTrack status={order.status} />
+
+          {(order.trackingNumber || order.expectedDelivery) && (
+            <div className="rounded-xl border border-cream bg-background p-3.5">
+              {order.trackingNumber && (
+                <p className="flex items-center gap-2 text-sm font-semibold text-forest">
+                  <Truck className="h-4 w-4 text-leaf-dark" aria-hidden />
+                  {order.courier} · AWB {order.trackingNumber}
+                </p>
+              )}
+              {order.expectedDelivery && (
+                <p className="mt-1 text-sm text-forest/70">
+                  Expected delivery: {new Date(order.expectedDelivery).toDateString()}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="rounded-xl border border-cream bg-background p-3.5">
+            <p className="text-sm font-semibold text-forest">Items</p>
+            <ul className="mt-2 space-y-2">
+              {order.items.map((i) => (
+                <li key={i.id} className="flex justify-between gap-3 text-sm text-forest/85">
+                  <span>
+                    {i.name} <span className="text-forest/60">({i.packLabel})</span> × {i.qty}
+                    {i.qtyReturned > 0 && (
+                      <span className="ml-1 text-xs text-red-800">({i.qtyReturned} in return)</span>
+                    )}
+                  </span>
+                  <span className="font-semibold">{rupees(i.lineTotal)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 space-y-1 border-t border-cream pt-2 text-sm text-forest/80">
+              <Row label="Subtotal (tax incl.)" value={rupees(order.subtotal)} />
+              {order.shipping > 0 && <Row label="Shipping" value={rupees(order.shipping)} />}
+              {order.discount > 0 && (
+                <Row
+                  label={`Discount ${order.couponCode ? `(${order.couponCode})` : ""}`}
+                  value={`− ${rupees(order.discount)}`}
+                />
+              )}
+              {order.taxTotal > 0 && <Row label="of which GST" value={rupees(order.taxTotal)} muted />}
+              <div className="flex justify-between pt-1 text-base font-bold text-forest">
+                <span>Total</span>
+                <span>{rupees(order.total)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-cream bg-background p-3.5 text-sm text-forest/80">
+            <p className="font-semibold text-forest">Payment</p>
+            <p className="mt-1">
+              {order.paymentMethod === "cod"
+                ? "Cash on delivery"
+                : order.paymentMethod === "upi"
+                  ? "UPI on delivery"
+                  : paid
+                    ? `Razorpay · ${paid.gatewayPaymentId}`
+                    : "Razorpay (pending)"}{" "}
+              ·{" "}
+              <span className={badgeClass(paid ? paid.status : "pending")}>
+                {paid ? paid.status : "pending"}
+              </span>
+            </p>
+            <p className="mt-2 font-semibold text-forest">Delivery address</p>
+            <p className="mt-1 text-forest/80">
+              {order.address}, {order.city} — {order.pincode}
+            </p>
+          </div>
+
+          {order.cancelReason && (
+            <p className="rounded-lg bg-red-900/10 px-3 py-2 text-sm text-red-800">
+              Cancelled: {order.cancelReason}
+            </p>
+          )}
+
+          {/* actions */}
+          <div className="flex flex-wrap gap-2">
+            {order.invoiceNo && (
+              <Button asChild variant="outline" className="border-leaf/40 text-leaf-dark">
+                <a href={`/api/orders/${order.orderNo}/invoice`} target="_blank" rel="noreferrer">
+                  <FileText className="mr-1 h-4 w-4" aria-hidden />
+                  Tax invoice
+                </a>
+              </Button>
+            )}
+            {["placed", "confirmed", "processing", "payment_pending"].includes(order.status) && (
+              <Button
+                variant="outline"
+                className="border-red-900/30 text-red-800"
+                onClick={() => setCancelOpen(true)}
+              >
+                Cancel order
+              </Button>
+            )}
+            {order.status === "delivered" && !order.returnRequests.length && (
+              <Button className="bg-leaf-dark text-cream" onClick={() => setReturnOpen(true)}>
+                <RotateCcw className="mr-1 h-4 w-4" aria-hidden />
+                Return or replace
+              </Button>
+            )}
+          </div>
+
+          {order.returnRequests.length > 0 && (
+            <div className="rounded-xl border border-cream bg-background p-3.5">
+              <p className="text-sm font-semibold text-forest">Return requests</p>
+              {order.returnRequests.map((r) => (
+                <p key={r.id} className="mt-1 text-sm text-forest/80">
+                  {r.returnNo} · {r.type} · <StatusBadge status={r.status} />
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* cancel dialog */}
+        {cancelOpen && (
+          <Dialog open onOpenChange={(o) => !o && setCancelOpen(false)}>
+            <DialogContent className="max-w-md rounded-2xl bg-background">
+              <DialogHeader>
+                <DialogTitle className="text-lg text-forest">Cancel this order?</DialogTitle>
+              </DialogHeader>
+              <Label htmlFor="cancel-reason" className="text-sm text-forest/80">
+                Reason
+              </Label>
+              <Textarea
+                id="cancel-reason"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Tell us why (helps us improve)"
+                className="bg-linen"
+              />
+              <Button
+                className="mt-2 bg-red-800 text-white"
+                disabled={busy || cancelReason.trim().length < 3}
+                onClick={async () => {
+                  setBusy(true);
+                  const { ok, data } = await api<{ error?: string }>(`/api/orders/${order.id}`, {
+                    method: "PATCH",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ action: "cancel", reason: cancelReason }),
+                  });
+                  setBusy(false);
+                  if (ok) {
+                    toast.success("Order cancelled — any paid amount is refunded automatically");
+                    setCancelOpen(false);
+                    onClose();
+                    onChanged();
+                  } else {
+                    toast.error(data.error ?? "Could not cancel");
+                  }
+                }}
+              >
+                {busy ? "Cancelling…" : "Yes, cancel my order"}
+              </Button>
+            </DialogContent>
+          </Dialog>
+        )}
+
+        {/* return dialog */}
+        {returnOpen && (
+          <ReturnDialog
+            order={order}
+            onClose={() => setReturnOpen(false)}
+            onDone={() => {
+              setReturnOpen(false);
+              onClose();
+              onChanged();
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Row({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+  return (
+    <div className={`flex justify-between ${muted ? "text-forest/55" : ""}`}>
+      <span>{label}</span>
+      <span>{value}</span>
+    </div>
+  );
+}
+
+/* ——— return request dialog with items + photos ——— */
+
+function ReturnDialog({
+  order,
+  onClose,
+  onDone,
+}: {
+  order: Order;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [type, setType] = React.useState<"return" | "replacement">("return");
+  const [reason, setReason] = React.useState("quality");
+  const [comment, setComment] = React.useState("");
+  const [qty, setQty] = React.useState<Record<string, number>>({});
+  const [photos, setPhotos] = React.useState<string[]>([]);
+  const [busy, setBusy] = React.useState(false);
+
+  const REASONS = [
+    ["damaged", "Item arrived damaged"],
+    ["wrong_item", "Wrong item delivered"],
+    ["quality", "Quality not as expected"],
+    ["expired", "Product expired / near expiry"],
+    ["delivery_too_late", "Delivery took too long"],
+    ["changed_mind", "Changed my mind"],
+    ["other", "Other reason"],
+  ] as const;
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-2xl bg-background">
+        <DialogHeader>
+          <DialogTitle className="text-lg text-forest">Return or replacement</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2">
+            {(["return", "replacement"] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setType(t)}
+                className={`rounded-xl border p-3 text-sm font-semibold ${
+                  type === t ? "border-leaf-dark bg-leaf/10 text-forest" : "border-cream bg-linen text-forest/70"
+                }`}
+              >
+                {t === "return" ? "Return for refund" : "Replace items"}
+              </button>
+            ))}
+          </div>
+
+          <div>
+            <Label className="text-sm text-forest/80">What went wrong?</Label>
+            <Select value={reason} onValueChange={setReason}>
+              <SelectTrigger className="mt-1 bg-linen">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {REASONS.map(([k, label]) => (
+                  <SelectItem key={k} value={k}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label className="text-sm text-forest/80">Which items?</Label>
+            <ul className="mt-1 space-y-1.5">
+              {order.items.map((i) => (
+                <li key={i.id} className="flex items-center justify-between gap-2 rounded-lg bg-linen px-2.5 py-1.5 text-sm">
+                  <span className="min-w-0 truncate text-forest/85">
+                    {i.name} ({i.packLabel})
+                  </span>
+                  <Select
+                    value={String(qty[i.id] ?? 0)}
+                    onValueChange={(v) => setQty((q) => ({ ...q, [i.id]: Number(v) }))}
+                  >
+                    <SelectTrigger className="h-8 w-24 bg-background">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: i.qty + 1 }, (_, n) => (
+                        <SelectItem key={n} value={String(n)}>
+                          {n === 0 ? "keep" : `${n} to return`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <Label htmlFor="return-comment" className="text-sm text-forest/80">
+              Anything more we should know?
+            </Label>
+            <Textarea
+              id="return-comment"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              className="mt-1 bg-linen"
+              placeholder="Optional"
+              maxLength={500}
+            />
+          </div>
+
+          <div>
+            <Label className="text-sm text-forest/80">Photos (helps us fix it faster)</Label>
+            <div className="mt-1 flex items-center gap-2">
+              <label className="cursor-pointer rounded-lg border border-dashed border-leaf/50 bg-linen px-3 py-2 text-sm text-forest/75">
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files ?? []).slice(0, 3);
+                    for (const f of files) {
+                      const b64 = await new Promise<string>((resolve) => {
+                        const r = new FileReader();
+                        r.onload = () => resolve(String(r.result));
+                        r.readAsDataURL(f);
+                      });
+                      const { ok, data } = await api<{ url?: string; error?: string }>("/api/returns", {
+                        method: "PUT",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({ photo: b64 }),
+                      });
+                      if (ok && data.url) setPhotos((ps) => [...ps, data.url!]);
+                      else toast.error(data.error ?? "Photo upload failed");
+                    }
+                  }}
+                />
+                <Plus className="mr-1 inline h-4 w-4" aria-hidden />
+                Add photos
+              </label>
+              {photos.map((p) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={p} src={p} alt="Return evidence" className="h-10 w-10 rounded-md object-cover" />
+              ))}
+            </div>
+          </div>
+
+          <Button
+            className="w-full bg-leaf-dark text-cream"
+            disabled={busy || !Object.values(qty).some((n) => n > 0)}
+            onClick={async () => {
+              setBusy(true);
+              const items = order.items
+                .filter((i) => (qty[i.id] ?? 0) > 0)
+                .map((i) => ({ name: i.name, packLabel: i.packLabel, qty: qty[i.id] }));
+              const { ok, data } = await api<{ error?: string }>("/api/returns", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ orderId: order.id, type, reason, comment, items, photos }),
+              });
+              setBusy(false);
+              if (ok) {
+                toast.success("Request raised — we review within 24 hours");
+                onDone();
+              } else {
+                toast.error(data.error ?? "Could not raise the request");
+              }
+            }}
+          >
+            {busy ? "Sending…" : "Raise request"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ——— Addresses tab ——— */
+
+function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onChanged: () => void }) {
+  const [open, setOpen] = React.useState(false);
+  const [edit, setEdit] = React.useState<AddressRow | null>(null);
+  const [form, setForm] = React.useState({
+    label: "Home",
+    name: "",
+    phone: "",
+    line1: "",
+    line2: "",
+    city: "",
+    state: "Andhra Pradesh",
+    pincode: "",
+    isDefault: false,
+  });
+  const [busy, setBusy] = React.useState(false);
+
+  const start = (a?: AddressRow) => {
+    setEdit(a ?? null);
+    setForm(
+      a
+        ? {
+            label: a.label,
+            name: a.name,
+            phone: a.phone,
+            line1: a.line1,
+            line2: a.line2 ?? "",
+            city: a.city,
+            state: a.state ?? "",
+            pincode: a.pincode,
+            isDefault: a.isDefault,
+          }
+        : {
+            label: "Home",
+            name: "",
+            phone: "",
+            line1: "",
+            line2: "",
+            city: "",
+            state: "Andhra Pradesh",
+            pincode: "",
+            isDefault: addresses.length === 0,
+          }
+    );
+    setOpen(true);
+  };
+
+  const save = async () => {
+    setBusy(true);
+    const url = edit ? `/api/account/addresses/${edit.id}` : "/api/account/addresses";
+    const { ok, data } = await api<{ error?: string }>(url, {
+      method: edit ? "PATCH" : "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    setBusy(false);
+    if (ok) {
+      toast.success(edit ? "Address updated" : "Address saved");
+      setOpen(false);
+      onChanged();
+    } else {
+      toast.error(data.error ?? "Check the address fields");
+    }
+  };
+
+  return (
+    <>
+      <div className="mb-3 flex justify-end">
+        <Button size="sm" className="bg-leaf-dark text-cream" onClick={() => start()}>
+          <Plus className="mr-1 h-4 w-4" aria-hidden />
+          Add address
+        </Button>
+      </div>
+      {addresses.length === 0 ? (
+        <EmptyState icon={MapPin} title="No addresses yet" body="Save one for one-tap checkout." />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {addresses.map((a) => (
+            <div key={a.id} className="rounded-xl border border-cream bg-background p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <p className="font-semibold text-forest">
+                  {a.label}
+                  {a.isDefault && (
+                    <span className="ml-2 rounded-full bg-leaf/20 px-2 py-0.5 text-[0.65rem] font-bold text-leaf-dark">
+                      DEFAULT
+                    </span>
+                  )}
+                </p>
+                <div className="flex gap-1">
+                  <Button size="sm" variant="ghost" onClick={() => start(a)} aria-label={`Edit ${a.label} address`}>
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-red-800"
+                    aria-label={`Delete ${a.label} address`}
+                    onClick={async () => {
+                      if (!confirm(`Delete the ${a.label.toLowerCase()} address?`)) return;
+                      await api(`/api/account/addresses/${a.id}`, { method: "DELETE" });
+                      toast.success("Address deleted");
+                      onChanged();
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </Button>
+                </div>
+              </div>
+              <p className="mt-1 text-sm text-forest/85">
+                {a.name} · {a.phone}
+                <br />
+                {a.line1}
+                {a.line2 ? `, ${a.line2}` : ""}
+                <br />
+                {a.city}
+                {a.state ? `, ${a.state}` : ""} — {a.pincode}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
+          <DialogContent className="max-w-md rounded-2xl bg-background">
+            <DialogHeader>
+              <DialogTitle className="text-lg text-forest">{edit ? "Edit address" : "New address"}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs text-forest/70">Label</Label>
+                  <Select value={form.label} onValueChange={(v) => setForm({ ...form, label: v })}>
+                    <SelectTrigger className="mt-1 bg-linen">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {["Home", "Office", "Other"].map((l) => (
+                        <SelectItem key={l} value={l}>
+                          {l}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-xs text-forest/70">Default</Label>
+                  <button
+                    onClick={() => setForm({ ...form, isDefault: !form.isDefault })}
+                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm font-semibold ${
+                      form.isDefault ? "border-leaf-dark bg-leaf/10 text-forest" : "border-cream bg-linen text-forest/60"
+                    }`}
+                    aria-pressed={form.isDefault}
+                  >
+                    {form.isDefault ? "Yes — default" : "No"}
+                  </button>
+                </div>
+              </div>
+              {(
+                [
+                  ["name", "Recipient name", "Sita Devi"],
+                  ["phone", "Mobile", "98xxxxxxx0"],
+                  ["line1", "House / street", "12-34-56, Main Road"],
+                  ["line2", "Landmark (optional)", "Near temple"],
+                  ["city", "City", "Vijayawada"],
+                  ["state", "State", "Andhra Pradesh"],
+                  ["pincode", "PIN code", "520001"],
+                ] as const
+              ).map(([k, label, ph]) => (
+                <div key={k}>
+                  <Label htmlFor={`addr-${k}`} className="text-xs text-forest/70">
+                    {label}
+                  </Label>
+                  <Input
+                    id={`addr-${k}`}
+                    className="mt-1 bg-linen"
+                    value={form[k]}
+                    placeholder={ph}
+                    inputMode={k === "pincode" || k === "phone" ? "numeric" : undefined}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        [k]:
+                          k === "pincode" || k === "phone"
+                            ? e.target.value.replace(/\D/g, "").slice(0, k === "pincode" ? 6 : 10)
+                            : e.target.value,
+                      })
+                    }
+                  />
+                </div>
+              ))}
+              <Button className="w-full bg-leaf-dark text-cream" disabled={busy} onClick={save}>
+                {busy ? "Saving…" : "Save address"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/* ——— Support tab ——— */
+
+function SupportTab({ tickets, onChanged }: { tickets: TicketRow[]; onChanged: () => void }) {
+  const [open, setOpen] = React.useState(false);
+  const [thread, setThread] = React.useState<string | null>(null);
+  const [subject, setSubject] = React.useState("");
+  const [category, setCategory] = React.useState("order");
+  const [message, setMessage] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+
+  return (
+    <>
+      <div className="mb-3 flex justify-end">
+        <Button size="sm" className="bg-leaf-dark text-cream" onClick={() => setOpen(true)}>
+          <LifeBuoy className="mr-1 h-4 w-4" aria-hidden />
+          New ticket
+        </Button>
+      </div>
+
+      {tickets.length === 0 ? (
+        <EmptyState icon={LifeBuoy} title="No tickets" body="Questions about an order? We reply within a day." />
+      ) : (
+        <div className="space-y-2">
+          {tickets.map((t) => (
+            <button
+              key={t.ticketNo}
+              onClick={() => setThread(t.ticketNo)}
+              className="w-full rounded-xl border border-cream bg-background p-4 text-left shadow-sm transition hover:border-leaf/50"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="font-semibold text-forest">
+                  {t.ticketNo} · {t.subject}
+                </p>
+                <span className={badgeClass(t.status)}>{t.status.replace(/_/g, " ")}</span>
+              </div>
+              <p className="mt-1 text-sm text-forest/60">
+                {t.category} · updated {new Date(t.updatedAt).toLocaleDateString("en-IN")}
+              </p>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {thread && <TicketThread ticketNo={thread} onClose={() => setThread(null)} onChanged={onChanged} />}
+
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
+          <DialogContent className="max-w-md rounded-2xl bg-background">
+            <DialogHeader>
+              <DialogTitle className="text-lg text-forest">Raise a support ticket</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2.5">
+              <div>
+                <Label className="text-xs text-forest/70">Topic</Label>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger className="mt-1 bg-linen">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {["order", "payment", "delivery", "return", "product", "other"].map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="t-subject" className="text-xs text-forest/70">
+                  Subject
+                </Label>
+                <Input
+                  id="t-subject"
+                  className="mt-1 bg-linen"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="e.g. Where is my order?"
+                />
+              </div>
+              <div>
+                <Label htmlFor="t-message" className="text-xs text-forest/70">
+                  Message
+                </Label>
+                <Textarea
+                  id="t-message"
+                  className="mt-1 bg-linen"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Tell us what happened…"
+                />
+              </div>
+              <Button
+                className="w-full bg-leaf-dark text-cream"
+                disabled={busy || subject.length < 5 || message.length < 10}
+                onClick={async () => {
+                  setBusy(true);
+                  const { ok, data } = await api<{ error?: string }>("/api/support/tickets", {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ subject, category, message }),
+                  });
+                  setBusy(false);
+                  if (ok) {
+                    toast.success("Ticket raised — we reply within a day");
+                    setOpen(false);
+                    setSubject("");
+                    setMessage("");
+                    onChanged();
+                  } else {
+                    toast.error(data.error ?? "Could not raise the ticket");
+                  }
+                }}
+              >
+                {busy ? "Sending…" : "Submit ticket"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function TicketThread({
+  ticketNo,
+  onClose,
+  onChanged,
+}: {
+  ticketNo: string;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  type Ticket = TicketRow & {
+    orderNo: string | null;
+    messages: { id: string; sender: string; authorName: string; body: string; createdAt: string }[];
+  };
+  const [ticket, setTicket] = React.useState<Ticket | null>(null);
+  const [reply, setReply] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+
+  const load = React.useCallback(async () => {
+    const { data } = await api<{ ticket: Ticket }>(`/api/support/tickets?ticket=${ticketNo}`);
+    setTicket(data.ticket ?? null);
+  }, [ticketNo]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-2xl bg-background">
+        <DialogHeader>
+          <DialogTitle className="text-lg text-forest">{ticket?.subject ?? ticketNo}</DialogTitle>
+        </DialogHeader>
+        {ticket ? (
+          <div className="space-y-3">
+            <p className="text-sm text-forest/60">
+              {ticket.ticketNo} · {ticket.category}
+              {ticket.orderNo ? ` · order ${ticket.orderNo}` : ""} ·{" "}
+              <span className={badgeClass(ticket.status)}>{ticket.status.replace(/_/g, " ")}</span>
+            </p>
+            <div className="space-y-2">
+              {ticket.messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`rounded-xl p-3 text-sm ${
+                    m.sender === "admin" ? "bg-leaf/10 text-forest" : "bg-linen text-forest/85"
+                  }`}
+                >
+                  <p className="text-xs font-semibold text-forest/70">
+                    {m.authorName} · {new Date(m.createdAt).toLocaleString("en-IN")}
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
+                </div>
+              ))}
+            </div>
+            {!["resolved", "closed"].includes(ticket.status) ? (
+              <div className="flex gap-2">
+                <Input
+                  className="bg-linen"
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  placeholder="Reply…"
+                  aria-label="Reply to ticket"
+                />
+                <Button
+                  className="bg-leaf-dark text-cream"
+                  disabled={busy || !reply.trim()}
+                  onClick={async () => {
+                    setBusy(true);
+                    await api(`/api/support/tickets?ticket=${ticketNo}`, {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({ message: reply }),
+                    });
+                    setReply("");
+                    setBusy(false);
+                    await load();
+                    onChanged();
+                  }}
+                  aria-label="Send reply"
+                >
+                  <Send className="h-4 w-4" aria-hidden />
+                </Button>
+              </div>
+            ) : (
+              <p className="rounded-lg bg-cream/60 px-3 py-2 text-sm text-forest/70">
+                This ticket is closed. Raise a new one with the button above if anything is still open.
+              </p>
+            )}
+          </div>
+        ) : (
+          <Loader2 className="mx-auto h-5 w-5 animate-spin text-leaf-dark" aria-label="Loading" />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ——— Profile & security tab ——— */
+
+function ProfileTab({ onChanged }: { onChanged: () => void }) {
+  const { user, changePassword } = useAuth();
+  const [name, setName] = React.useState(user?.name ?? "");
+  const [phone, setPhone] = React.useState(user?.phone ?? "");
+  const [cur, setCur] = React.useState("");
+  const [next, setNext] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [deleteReason, setDeleteReason] = React.useState("");
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="rounded-xl border border-cream bg-background p-4 shadow-sm">
+        <p className="flex items-center gap-2 font-display text-lg text-forest">
+          <UserRound className="h-5 w-5 text-leaf-dark" aria-hidden /> Profile
+        </p>
+        <div className="mt-3 space-y-2.5">
+          <div>
+            <Label htmlFor="p-name" className="text-xs text-forest/70">
+              Name
+            </Label>
+            <Input id="p-name" className="mt-1 bg-linen" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="p-phone" className="text-xs text-forest/70">
+              Mobile
+            </Label>
+            <Input
+              id="p-phone"
+              className="mt-1 bg-linen"
+              value={phone}
+              inputMode="numeric"
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+            />
+          </div>
+          <div>
+            <Label className="text-xs text-forest/70">Email (login)</Label>
+            <Input className="mt-1 bg-cream/40" value={user?.email ?? ""} disabled />
+          </div>
+          <Button
+            className="bg-leaf-dark text-cream"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              const { ok, data } = await api<{ error?: string }>("/api/account/profile", {
+                method: "PATCH",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ name, phone }),
+              });
+              setBusy(false);
+              if (ok) {
+                toast.success("Profile saved");
+                onChanged();
+              } else toast.error(data.error ?? "Could not save");
+            }}
+          >
+            Save profile
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="rounded-xl border border-cream bg-background p-4 shadow-sm">
+          <p className="flex items-center gap-2 font-display text-lg text-forest">
+            <KeyRound className="h-5 w-5 text-leaf-dark" aria-hidden /> Change password
+          </p>
+          <div className="mt-3 space-y-2.5">
+            <Input
+              type="password"
+              className="bg-linen"
+              placeholder="Current password"
+              value={cur}
+              onChange={(e) => setCur(e.target.value)}
+              aria-label="Current password"
+            />
+            <Input
+              type="password"
+              className="bg-linen"
+              placeholder="New password (min 6)"
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+              aria-label="New password"
+            />
+            <Button
+              className="bg-leaf-dark text-cream"
+              disabled={busy || cur.length < 1 || next.length < 6}
+              onClick={async () => {
+                setBusy(true);
+                const res = await changePassword(cur, next);
+                setBusy(false);
+                if (res.ok) {
+                  toast.success("Password updated");
+                  setCur("");
+                  setNext("");
+                } else toast.error(res.error ?? "Could not change password");
+              }}
+            >
+              Update password
+            </Button>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-cream bg-background p-4 shadow-sm">
+          <p className="flex items-center gap-2 font-display text-lg text-forest">
+            <ShieldCheck className="h-5 w-5 text-leaf-dark" aria-hidden /> Account security
+          </p>
+          <ul className="mt-2 space-y-1.5 text-sm text-forest/80">
+            <li className="flex items-center gap-2">
+              <BadgeCheck className="h-4 w-4 text-leaf-dark" aria-hidden />
+              Session secured with httpOnly cookies (30 days)
+            </li>
+            <li className="flex items-center gap-2">
+              <CircleAlert className="h-4 w-4 text-gold" aria-hidden />
+              Log out of this device from the top bar whenever needed
+            </li>
+          </ul>
+          <div className="mt-3 border-t border-cream pt-3">
+            <p className="text-sm font-semibold text-red-800">Delete account</p>
+            <p className="mt-1 text-xs text-forest/70">
+              Requests a permanent deletion after pending orders and refunds close.
+            </p>
+            <Textarea
+              className="mt-2 bg-linen"
+              placeholder="Why are you leaving? (required)"
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+              aria-label="Deletion reason"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-2 border-red-900/30 text-red-800"
+              disabled={deleteReason.trim().length < 5}
+              onClick={async () => {
+                if (!confirm("Request account deletion?")) return;
+                const { ok } = await api("/api/account/profile?action=delete-request", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ reason: deleteReason }),
+                });
+                if (ok) toast.info("Deletion requested — support will confirm within 48 hours");
+              }}
+            >
+              Request deletion
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ——— empty states (Section 8) ——— */
+
+function EmptyState({
+  icon: Icon,
+  title,
+  body,
+  action,
+}: {
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  title: string;
+  body: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-dashed border-cream bg-background/60 p-10 text-center">
+      <Icon className="mx-auto h-8 w-8 text-forest/35" aria-hidden />
+      <p className="mt-2 font-display text-lg text-forest/80">{title}</p>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-forest/60">{body}</p>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}

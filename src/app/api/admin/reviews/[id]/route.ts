@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
-import { requireAdmin, json, guarded } from "@/lib/server/auth";
+import { json, guarded } from "@/lib/server/auth";
+import { requireRole } from "@/lib/server/roles";
 import { z } from "zod";
 
 const patchSchema = z.object({
@@ -13,7 +14,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   return guarded(async () => {
-    await requireAdmin();
+    await requireRole("reviews", "manage");
     const { id } = await params;
     const parsed = patchSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: "Invalid update" }, 400);
@@ -38,7 +39,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   return guarded(async () => {
-    await requireAdmin();
+    await requireRole("reviews", "manage");
     const { id } = await params;
     const existing = await db.review.findUnique({ where: { id } });
     if (!existing) return json({ error: "Review not found" }, 404);

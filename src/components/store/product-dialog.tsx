@@ -28,7 +28,8 @@ import {
 import { asset } from "@/lib/asset";
 import { useCart } from "@/lib/cart";
 import { useUI } from "@/lib/ui";
-import { useAuth } from "@/lib/auth";
+import { useAuth, BACKEND_ON } from "@/lib/auth";
+import { Heart } from "lucide-react";
 import { useReviews } from "@/lib/reviews";
 import { useSubs, fmtDate, SUB_DISCOUNT_PCT } from "@/lib/subscriptions";
 import { formatINR } from "@/lib/format";
@@ -329,6 +330,8 @@ export function ProductDialog() {
   const [packIdx, setPackIdx] = React.useState(0);
   const [mode, setMode] = React.useState<Mode>("once");
   const [writing, setWriting] = React.useState(false);
+  const user = useAuth((s) => s.user);
+  const [wished, setWished] = React.useState(false);
 
   const item = slug
     ? (products.find((p) => p.slug === slug) ?? itemFor(slug))
@@ -338,7 +341,20 @@ export function ProductDialog() {
     setPackIdx(0);
     setMode("once");
     setWriting(false);
-  }, [slug]);
+    setWished(false);
+    if (BACKEND_ON && user && slug) {
+      fetch("/api/account/wishlist")
+        .then((r) => (r.ok ? r.json() : { items: [] }))
+        .then((d) => {
+          setWished(
+            ((d.items ?? []) as { product: { slug: string } }[]).some(
+              (w) => w.product.slug === slug
+            )
+          );
+        })
+        .catch(() => {});
+    }
+  }, [slug, user]);
 
   // Server mode: live review list from the database (re-fetched after a
   // review is posted). Static mode keeps using the bundled seeds.
@@ -629,6 +645,36 @@ export function ProductDialog() {
                   </>
                 )}
               </Button>
+              {BACKEND_ON && user && (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={wished ? "Remove from wishlist" : "Save to wishlist"}
+                  aria-pressed={wished}
+                  onClick={async () => {
+                    if (!item) return;
+                    const next = !wished;
+                    const res = await fetch("/api/account/wishlist", {
+                      method: next ? "POST" : "DELETE",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({ productId: item.slug }),
+                    });
+                    if (res.ok) {
+                      setWished(next);
+                      toast.success(next ? "Saved to your wishlist" : "Removed from wishlist");
+                    } else {
+                      toast.error("Could not update the wishlist");
+                    }
+                  }}
+                  className={`h-12 w-12 rounded-full border-2 ${
+                    wished
+                      ? "border-coral/60 bg-coral/10 text-coral"
+                      : "border-border bg-card text-forest/50 hover:text-coral"
+                  }`}
+                >
+                  <Heart className={`h-5 w-5 ${wished ? "fill-coral" : ""}`} aria-hidden="true" />
+                </Button>
+              )}
             </div>
 
             {/* Tabs: reviews / similar / bought together */}

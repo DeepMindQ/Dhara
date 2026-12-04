@@ -1,0 +1,237 @@
+"use client";
+
+// Executive dashboard (Section 2): KPI grid, 6-month sales chart, order
+// status breakdown, action-required queue and low-stock list. All values
+// from /api/admin/stats — database transactions only.
+import * as React from "react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Package,
+  Users,
+  IndianRupee,
+  PackageCheck,
+  AlertTriangle,
+  Undo2,
+  Landmark,
+  ShoppingBasket,
+  Percent,
+} from "lucide-react";
+import { StatusChip, rupees, api } from "./shared";
+
+type Stats = {
+  kpis: {
+    grossSales: number;
+    netSales: number;
+    totalOrders: number;
+    customers: number;
+    pendingOrders: number;
+    refundAmount: number;
+    activeProducts: number;
+    lowStockSkus: number;
+    pendingSettlements: number;
+    cancelledOrders: number;
+    couponUsage: number;
+  };
+  salesSeries: { month: string; total: number }[];
+  statusBreakdown: Record<string, number>;
+  actionRequired: {
+    newOrders: number;
+    lowStock: number;
+    returnRequests: number;
+    pendingRefunds: number;
+    supportTickets: number;
+    paymentExceptions: number;
+  };
+  lowStockList: { product: string; pack: string; stock: number }[];
+  recentOrders: {
+    id: string;
+    orderNo: string;
+    customer: string;
+    city: string;
+    items: number;
+    total: number;
+    status: string;
+    createdAt: string;
+  }[];
+};
+
+const monthName = (m: string) => {
+  const [y, mm] = m.split("-");
+  return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
+    Number(mm) - 1
+  ];
+};
+
+export function Overview() {
+  const [stats, setStats] = React.useState<Stats | null>(null);
+
+  const load = React.useCallback(async () => {
+    const { data } = await api<Stats>("/api/admin/stats");
+    setStats(data);
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+    const t = window.setInterval(() => void load(), 60_000);
+    return () => window.clearInterval(t);
+  }, [load]);
+
+  if (!stats) return null;
+
+  const kpis = [
+    { label: "Gross Sales", value: rupees(stats.kpis.grossSales), icon: IndianRupee },
+    { label: "Net Sales", value: rupees(stats.kpis.netSales), icon: Landmark },
+    { label: "Total Orders", value: String(stats.kpis.totalOrders), icon: ShoppingBasket },
+    { label: "Customers", value: String(stats.kpis.customers), icon: Users },
+    { label: "Pending Orders", value: String(stats.kpis.pendingOrders), icon: PackageCheck },
+    { label: "Refund Amount", value: rupees(stats.kpis.refundAmount), icon: Undo2 },
+    { label: "Active Products", value: String(stats.kpis.activeProducts), icon: Package },
+    { label: "Low Stock SKUs", value: String(stats.kpis.lowStockSkus), icon: AlertTriangle },
+    { label: "Pending Settlements", value: rupees(stats.kpis.pendingSettlements), icon: Landmark },
+    { label: "Coupon Uses", value: String(stats.kpis.couponUsage), icon: Percent },
+  ];
+
+  const actions = [
+    { label: "New orders", value: stats.actionRequired.newOrders, tone: "gold" },
+    { label: "Low-stock products", value: stats.actionRequired.lowStock, tone: "red" },
+    { label: "Return requests", value: stats.actionRequired.returnRequests, tone: "gold" },
+    { label: "Pending refunds", value: stats.actionRequired.pendingRefunds, tone: "gold" },
+    { label: "Support tickets", value: stats.actionRequired.supportTickets, tone: "gold" },
+    { label: "Payment exceptions", value: stats.actionRequired.paymentExceptions, tone: "red" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* KPI grid */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {kpis.map((k) => (
+          <Card key={k.label} className="rounded-xl border-border/70 bg-card shadow-sm">
+            <CardContent className="p-4">
+              <k.icon className="h-4 w-4 text-leaf-dark" aria-hidden />
+              <p className="mt-2 font-display text-xl leading-none text-forest">{k.value}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{k.label}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        {/* sales performance */}
+        <Card className="rounded-xl border-border/70 bg-card shadow-sm lg:col-span-2">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-forest">Sales performance (6 months)</CardTitle>
+          </CardHeader>
+          <CardContent className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats.salesSeries.map((s) => ({ name: monthName(s.month), sales: s.total }))}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(59,44,24,0.08)" vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#7a746a" }} axisLine={false} tickLine={false} />
+                <YAxis
+                  tick={{ fontSize: 11, fill: "#7a746a" }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v: number) => (v >= 100000 ? `₹${Math.round(v / 100000)}L` : `₹${v / 1000}k`)}
+                />
+                <Tooltip
+                  cursor={{ fill: "rgba(47,82,51,0.06)" }}
+                  formatter={(value) => [rupees(Number(value)), "Net sales"]}
+                  contentStyle={{ borderRadius: 12, border: "1px solid #eee7da", fontSize: 12 }}
+                />
+                <Bar dataKey="sales" fill="#2f5233" radius={[6, 6, 0, 0]} maxBarSize={38} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        {/* action required */}
+        <Card className="rounded-xl border-border/70 bg-card shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-forest">Action required</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {actions.map((a) => (
+              <div
+                key={a.label}
+                className="flex items-center justify-between rounded-lg border border-border/60 bg-secondary/30 px-3 py-2 text-sm"
+              >
+                <span className="text-forest/80">{a.label}</span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-sm font-bold tabular-nums ${
+                    a.value > 0
+                      ? a.tone === "red"
+                        ? "bg-destructive/10 text-destructive"
+                        : "bg-gold/20 text-gold-dark"
+                      : "bg-leaf/10 text-leaf-dark"
+                  }`}
+                >
+                  {a.value}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        {/* order status */}
+        <Card className="rounded-xl border-border/70 bg-card shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-forest">Order status</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {Object.entries(stats.statusBreakdown).map(([status, n]) => (
+              <span key={status} className="flex items-center gap-1.5">
+                <StatusChip status={status} />
+                <span className="text-sm font-bold tabular-nums text-forest">{n}</span>
+              </span>
+            ))}
+          </CardContent>
+        </Card>
+
+        {/* low stock */}
+        <Card className="rounded-xl border-border/70 bg-card shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-forest">Low stock (≤ 5)</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5 text-sm">
+            {stats.lowStockList.length === 0 ? (
+              <p className="text-muted-foreground">All SKUs healthy.</p>
+            ) : (
+              stats.lowStockList.map((s, i) => (
+                <div key={i} className="flex items-center justify-between">
+                  <span className="truncate text-forest/85">
+                    {s.product} · {s.pack}
+                  </span>
+                  <span className={`font-bold tabular-nums ${s.stock === 0 ? "text-destructive" : "text-gold-dark"}`}>
+                    {s.stock}
+                  </span>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        {/* recent orders */}
+        <Card className="rounded-xl border-border/70 bg-card shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-forest">Latest orders</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {stats.recentOrders.map((o) => (
+              <div key={o.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="min-w-0">
+                  <span className="font-semibold text-forest">{o.orderNo}</span>
+                  <span className="ml-1.5 truncate text-xs text-muted-foreground">
+                    {o.customer} · {o.city}
+                  </span>
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums text-forest">{rupees(o.total)}</span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
