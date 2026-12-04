@@ -44,7 +44,7 @@ touch out/.nojekyll
 
 # Next 16 emits `admin.html` + `admin/` payload dirs; GitHub Pages needs
 # admin/index.html and account/index.html so clean URLs resolve.
-for route in admin account admin/setup; do
+for route in admin account admin/setup policies/privacy policies/terms policies/shipping policies/cancellation policies/refund policies/returns; do
   if [ -f "out/${route}.html" ]; then
     mkdir -p "out/${route}"
     cp "out/${route}.html" "out/${route}/index.html"

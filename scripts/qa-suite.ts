@@ -199,7 +199,7 @@ async function main() {
       phone: "9876543210",
     });
     check("register returns 201 + dev OTP in dev mode", reg.status === 201 && typeof reg.data?.devCode === "string", j(reg.data));
-    check("register sets session + needsVerification", typeof reg.data?.needsVerification === "boolean");
+    check("register requires verification", reg.data?.needsVerification === true);
 
     const wrong = await call(jar, "POST", "/api/auth/verify", { email, code: "000000" });
     check("wrong OTP rejected (400)", wrong.status === 400, j(wrong.data));

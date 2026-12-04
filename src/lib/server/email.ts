@@ -209,6 +209,9 @@ export async function sendTemplateEmail(
 
     const subject = renderTemplate(def.subject, vars).replace(/\s+/g, " ").trim();
     const html = renderTemplate(def.body, vars);
+    const sensitive = key === "otp" || key === "password_reset";
+    const loggedSubject = sensitive ? "[verification message redacted]" : subject;
+    const loggedVars = sensitive ? "{}" : JSON.stringify(vars);
 
     let result: SendResult = { ok: false, skipped: true };
     if (env.emailEnabled) {
@@ -219,16 +222,16 @@ export async function sendTemplateEmail(
           "content-type": "application/json",
         },
         body: JSON.stringify({ from: env.emailFrom, to: [to], subject, html }),
+        signal: AbortSignal.timeout(10000),
       });
       if (res.ok) {
         const body = (await res.json().catch(() => ({}))) as { id?: string };
         result = { ok: true, providerId: body.id };
       } else {
-        const text = await res.text().catch(() => "");
-        result = { ok: false, error: `resend ${res.status}: ${text.slice(0, 200)}` };
+        result = { ok: false, error: `Email provider returned ${res.status}` };
       }
     } else {
-      console.log(`[email:skipped] ${key} → ${to} · ${subject}`);
+      console.log(`[email:skipped] ${key}`);
     }
 
     await db.emailLog
@@ -236,11 +239,11 @@ export async function sendTemplateEmail(
         data: {
           toEmail: to,
           templateKey: key,
-          subject,
+          subject: loggedSubject,
           status: result.ok ? "sent" : result.skipped ? "skipped" : "failed",
           providerId: result.providerId ?? null,
           error: result.error ?? null,
-          vars: JSON.stringify(vars),
+          vars: loggedVars,
         },
       })
       .catch(() => undefined);

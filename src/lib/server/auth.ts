@@ -75,7 +75,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
 
 /** Bumps the session epoch — instantly invalidates every issued token. */
 export async function revokeAllSessions(userId: string): Promise<void> {
-  await db.user.update({ where: { id: userId }, data: { sessionEpoch: { increment: 1 } } }).catch(() => undefined);
+  await db.user.update({ where: { id: userId }, data: { sessionEpoch: { increment: 1 } } });
 }
 
 /* ——— brute-force lockout ——— */
@@ -123,12 +123,12 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const payload = verifySessionToken(token);
   if (!payload) return null;
   const user = await db.user.findUnique({ where: { id: payload.uid } });
-  if (!user || !user.isActive) return null;
+  if (!user || !user.isActive || (user.role === "CUSTOMER" && !user.isVerified)) return null;
   // Epoch mismatch = token issued before logout-all/password change.
   if (user.sessionEpoch !== payload.epoch) return null;
   // Staff with 2FA enabled must hold an mfa-verified session.
   const staff = ["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"].includes(user.role);
-  if (staff && user.totpEnabled && payload.mfa !== true) return null;
+  if (staff && user.totpEnabled && (!user.totpSecret || payload.mfa !== true)) return null;
   return {
     id: user.id,
     name: user.name,
@@ -184,7 +184,7 @@ export function setSessionCookie(response: Response, token: string) {
 export function clearSessionCookie(response: Response) {
   response.headers.append(
     "set-cookie",
-    `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
+    `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${env.isProduction ? "; Secure" : ""}`
   );
 }
 

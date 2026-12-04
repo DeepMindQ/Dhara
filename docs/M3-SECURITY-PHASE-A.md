@@ -1,0 +1,7 @@
+# M3 phase A and preview repair
+
+Verified strict CI for 6f7e6e6: run 47376496014, green including mandatory lint. Pages run 47376791562 failed prerendering policy pages due to database dependency. The policy page now uses draft defaults exclusively in static preview; directory indexes added for policy deep links. Hosting and domain remain deferred.
+
+Security changes: no session before customer verification, central session guard rejects unverified accounts, customer-only email verification/recovery, atomic password+epoch update, fail closed for corrupt staff TOTP config, Secure cookie clearing, DB serialized OTP issuance and conditional single-use verification, keyed OTP hash, redacted email log and timeout/delivery failure handling. Existing outstanding OTPs hashed using the former scheme will need reissue. Added concurrency test. No actual customer data or provider credentials used.
+
+Remaining M3: production mandatory staff MFA enrollment with limited bootstrap access, per-IP/global rate limits, login/MFA concurrency and replay controls, origin/CSRF checks, one-time setup token review, private uploads and role restrictions. Existing logs from historical builds may contain OTPs; do not expose them. Audit/restrict and purge expired sensitive logs as appropriate. New CI and Pages publication must be verified, and prior QA artifact is not proof of this revision. No commercial release.

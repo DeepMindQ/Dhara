@@ -155,6 +155,19 @@ describe("production hardening", () => {
   });
 });
 
+test("concurrent OTP requests issue only one code and simultaneous verification consumes it once", async () => {
+  const email = "qa-race-" + randomUUID() + "@example.invalid";
+  try {
+    const issued = await Promise.all(Array.from({ length: 8 }, () => issueOtp(email, "signup")));
+    const success = issued.filter(x => x.ok);
+    expect(success).toHaveLength(1);
+    const first = success[0];
+    if (!first.ok || !first.devCode) throw new Error("Missing test OTP");
+    const attempts = await Promise.all(Array.from({ length: 12 }, () => verifyOtp(email, "signup", first.devCode!)));
+    expect(attempts.filter(x => x.ok)).toHaveLength(1);
+  } finally { await db.otpCode.deleteMany({ where: { email } }); }
+}, 30000);
+
 function afterAllCleanup(email: string) {
   process.on("beforeExit", async () => {
     await db.otpCode.deleteMany({ where: { email } }).catch(() => undefined);

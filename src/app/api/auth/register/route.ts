@@ -2,8 +2,9 @@
 // Resend; on-screen display happens only in development builds with no
 // mail provider configured (never in production).
 import { db } from "@/lib/db";
-import { hashPassword, json, guarded, setSessionCookie, signSession } from "@/lib/server/auth";
+import { hashPassword, json, guarded } from "@/lib/server/auth";
 import { issueOtp } from "@/lib/server/otp";
+import { env } from "@/lib/env";
 import { notify } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
@@ -23,6 +24,7 @@ export async function POST(req: Request) {
     const { name, email, phone, password } = parsed.data;
     const cleanEmail = email.toLowerCase();
 
+    if (env.isProduction && !env.emailEnabled) return json({ error: "Email verification is temporarily unavailable" }, 503);
     const existing = await db.user.findUnique({ where: { email: cleanEmail } });
     if (existing)
       return json({ error: "An account with this email already exists — please log in" }, 409);
@@ -45,9 +47,8 @@ export async function POST(req: Request) {
       "Verify your email to activate your account and start ordering.");
     await audit(null, "user.register", "user", user.id, { after: { email: cleanEmail } });
 
-    // Auto-session so the OTP step continues inside a logged-in context,
-    // but account features stay gated on verification.
-    const res = json(
+    // No authenticated session until email verification succeeds.
+    return json(
       {
         ok: true,
         needsVerification: true,
@@ -57,7 +58,6 @@ export async function POST(req: Request) {
       },
       201
     );
-    setSessionCookie(res, signSession(user.id, user.role, user.sessionEpoch));
-    return res;
+
   });
 }

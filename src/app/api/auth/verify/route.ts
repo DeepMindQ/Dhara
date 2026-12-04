@@ -31,6 +31,8 @@ export async function POST(req: Request) {
     if (action === "verify") {
       const parsed = codeSchema.safeParse(await req.json().catch(() => null));
       if (!parsed.success) return json({ error: "Enter the 6-digit code" }, 400);
+      const candidate = await db.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
+      if (!candidate || !candidate.isActive || candidate.role !== "CUSTOMER" || candidate.isVerified) return json({ error: "Invalid verification request" }, 400);
       const result = await verifyOtp(parsed.data.email, "signup", parsed.data.code);
       if (!result.ok) return json({ error: result.error ?? "That code is wrong or has expired" }, 400);
       const user = await db.user.update({
@@ -51,7 +53,7 @@ export async function POST(req: Request) {
       );
       if (!body.success) return json({ error: "Email required" }, 400);
       const user = await db.user.findUnique({ where: { email: body.data.email.toLowerCase() } });
-      if (!user) return json({ ok: true }); // don't leak account existence
+      if (!user || !user.isActive || user.role !== "CUSTOMER" || (action === "resend" ? user.isVerified : !user.isVerified)) return json({ ok: true });
       const purpose = action === "resend" ? ("signup" as const) : ("reset" as const);
       const otp = await issueOtp(user.email, purpose, user.id);
       if (!otp.ok)
@@ -75,17 +77,14 @@ export async function POST(req: Request) {
         })
         .safeParse(await req.json().catch(() => null));
       if (!body.success) return json({ error: "Please check the form" }, 400);
+      const candidate = await db.user.findUnique({ where: { email: body.data.email.toLowerCase() } });
+      if (!candidate || !candidate.isActive || candidate.role !== "CUSTOMER" || !candidate.isVerified) return json({ error: "Invalid reset request" }, 400);
       const result = await verifyOtp(body.data.email, "reset", body.data.code);
       if (!result.ok) return json({ error: result.error ?? "That code is wrong or has expired" }, 400);
-      // Password reset invalidates every previously issued session.
-      const target = await db.user.findUnique({
-        where: { email: body.data.email.toLowerCase() },
-        select: { id: true },
-      });
-      if (target) await revokeAllSessions(target.id);
+      // Update password and epoch atomically.
       const user = await db.user.update({
-        where: { email: body.data.email.toLowerCase() },
-        data: { passwordHash: hashPassword(body.data.password), isVerified: true },
+        where: { id: candidate.id },
+        data: { passwordHash: hashPassword(body.data.password), sessionEpoch: { increment: 1 } },
       });
       const settings = await getSettings();
       void sendTemplateEmail(user.email, "account_security", {
@@ -106,7 +105,7 @@ export async function POST(req: Request) {
       const user = await requireUser();
       const body = z
         .object({
-          current: z.string().min(1),
+          current: z.string().min(1).max(72),
           password: z.string().min(6).max(72),
         })
         .safeParse(await req.json().catch(() => null));
@@ -116,10 +115,9 @@ export async function POST(req: Request) {
         return json({ error: "Current password is wrong" }, 400);
       // Bumping the epoch logs out every device except this one (we re-issue
       // a fresh session cookie below).
-      await revokeAllSessions(user.id);
       const updated = await db.user.update({
         where: { id: user.id },
-        data: { passwordHash: hashPassword(body.data.password) },
+        data: { passwordHash: hashPassword(body.data.password), sessionEpoch: { increment: 1 } },
       });
       await audit(user, "user.password.change", "user", user.id);
       const res = json({ ok: true });

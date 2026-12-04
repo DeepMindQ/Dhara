@@ -49,6 +49,7 @@ export async function POST(req: Request) {
 
     // Two-factor authentication for administrator roles.
     const needs2fa = STAFF_ROLES.includes(user.role) && user.totpEnabled;
+    if (needs2fa && !user.totpSecret) return json({ error: "Two-factor configuration invalid. Contact an administrator." }, 403);
     if (needs2fa && user.totpSecret) {
       if (!parsed.data.totpCode)
         return json({ requires2fa: true, email: user.email });

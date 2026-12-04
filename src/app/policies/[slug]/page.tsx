@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getSettings } from "@/lib/server/settings";
+import { DEFAULT_SETTINGS, getSettings } from "@/lib/server/settings";
 
 export const revalidate = 300;
 
@@ -37,7 +37,8 @@ export default async function PolicyPage({
   const meta = POLICIES.find((p) => p.slug === slug);
   if (!meta) notFound();
 
-  const settings = await getSettings();
+  const preview = process.env.PAGES_EXPORT === "1";
+  const settings = preview ? DEFAULT_SETTINGS : await getSettings();
   const body =
     (settings.policies as Record<string, string>)[meta.key] ??
     "This policy is being updated. Please contact support for details.";
@@ -58,6 +59,7 @@ export default async function PolicyPage({
           Dhara Naturals · Last updated {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
         </p>
         <div className="mt-6 rounded-2xl border border-border bg-card p-5 text-[0.85rem] leading-relaxed text-foreground/90 sm:p-7">
+          {preview && <p className="mb-4 font-semibold">Draft policy for development preview only. Not approved for commercial use.</p>}
           {body.split(/\n+/).map((para, i) => (
             <p key={i} className="mb-3 last:mb-0">
               {para}

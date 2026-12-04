@@ -5,7 +5,7 @@
 //   • max 5 wrong attempts per code, then the code is dead
 //   • real email delivery via Resend; on-screen display only in
 //     development builds while no mail provider is configured
-import { createHash, randomInt } from "node:crypto";
+import { createHmac, randomInt } from "node:crypto";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sendTemplateEmail } from "./email";
@@ -15,7 +15,7 @@ const RESEND_COOLDOWN_SEC = 60;
 const MAX_OTP_PER_15MIN = 5;
 const MAX_ATTEMPTS_PER_CODE = 5;
 
-const hash = (code: string) => createHash("sha256").update(code).digest("hex");
+const hash = (email: string, purpose: string, code: string) => createHmac("sha256", env.sessionSecret).update(JSON.stringify([email, purpose, code])).digest("hex");
 
 /** On-screen OTP display: development builds only, never in production. */
 export const otpDevDisplay = () => env.otpDevDisplay;
@@ -40,52 +40,40 @@ export async function issueOtp(
     };
   }
 
-  // Rate limits — DB-backed so they hold across serverless instances.
-  const windowStart = new Date(Date.now() - 15 * 60 * 1000);
-  const issued = await db.otpCode.count({ where: { email: emailLc, createdAt: { gt: windowStart } } });
-  if (issued >= MAX_OTP_PER_15MIN)
-    return {
-      ok: false,
-      error: "Too many codes requested. Please wait a few minutes before trying again.",
-      retryAfterSeconds: 900,
-    };
-  const last = await db.otpCode.findFirst({
-    where: { email: emailLc },
-    orderBy: { createdAt: "desc" },
+  // Serialize issuance per email across processes; do not hold a transaction
+  // open while contacting the external mail provider.
+  const issued = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${emailLc}))`;
+    const now = new Date();
+    const windowStart = new Date(now.getTime() - 15 * 60 * 1000);
+    const count = await tx.otpCode.count({ where: { email: emailLc, createdAt: { gt: windowStart } } });
+    if (count >= MAX_OTP_PER_15MIN) return { ok: false as const, error: "Too many codes requested. Please wait a few minutes.", retryAfterSeconds: 900 };
+    const last = await tx.otpCode.findFirst({ where: { email: emailLc }, orderBy: { createdAt: "desc" } });
+    if (last && now.getTime() - last.createdAt.getTime() < RESEND_COOLDOWN_SEC * 1000)
+      return { ok: false as const, error: "Please wait a moment before requesting another code.", retryAfterSeconds: RESEND_COOLDOWN_SEC };
+    await tx.otpCode.updateMany({ where: { email: emailLc, purpose, usedAt: null }, data: { usedAt: now } });
+    const code = String(randomInt(100000, 1000000));
+    const row = await tx.otpCode.create({ data: {
+      email: emailLc, purpose, userId: userId ?? null,
+      codeHash: hash(emailLc, purpose, code),
+      expiresAt: new Date(now.getTime() + OTP_TTL_MIN * 60 * 1000)
+    } });
+    return { ok: true as const, code, id: row.id };
   });
-  if (last && Date.now() - last.createdAt.getTime() < RESEND_COOLDOWN_SEC * 1000)
-    return {
-      ok: false,
-      error: "Please wait a moment before requesting another code.",
-      retryAfterSeconds: RESEND_COOLDOWN_SEC,
-    };
-
-  // Invalidate any previous active code for this email+purpose.
-  await db.otpCode.updateMany({
-    where: { email: emailLc, purpose, usedAt: null },
-    data: { usedAt: new Date() },
-  });
-
-  const code = String(randomInt(100000, 999999));
-  await db.otpCode.create({
-    data: {
-      email: emailLc,
-      codeHash: hash(code),
-      purpose,
-      expiresAt: new Date(Date.now() + OTP_TTL_MIN * 60 * 1000),
-      userId: userId ?? null,
-    },
-  });
+  if (!issued.ok) return issued;
+  const code = issued.code;
 
   if (env.emailEnabled) {
     const name = emailLc.split("@")[0] ?? "there";
-    await sendTemplateEmail(
+    const delivery = await sendTemplateEmail(
       emailLc,
       purpose === "reset" ? "password_reset" : "otp",
       { code, minutes: OTP_TTL_MIN, name }
     );
-  } else {
-    console.log(`[otp] ${purpose} code issued for ${emailLc} (no mail provider configured)`);
+    if (!delivery.ok) {
+      await db.otpCode.updateMany({ where: { id: issued.id, usedAt: null }, data: { usedAt: new Date() } });
+      return { ok: false, error: "Email delivery failed. Please retry in a minute." };
+    }
   }
 
   return {
@@ -112,14 +100,15 @@ export async function verifyOtp(
   if (!row) return { ok: false, error: "This code has expired — request a new one" };
   if (row.attempts >= MAX_ATTEMPTS_PER_CODE)
     return { ok: false, error: "Too many wrong attempts — request a new code" };
-  if (row.codeHash !== hash(code)) {
-    await db.otpCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
+  const eligible = { id: row.id, usedAt: null, expiresAt: { gt: new Date() }, attempts: { lt: MAX_ATTEMPTS_PER_CODE } };
+  if (row.codeHash !== hash(email.toLowerCase(), purpose, code)) {
+    await db.otpCode.updateMany({ where: eligible, data: { attempts: { increment: 1 } } });
     const left = MAX_ATTEMPTS_PER_CODE - 1 - row.attempts;
     return {
       ok: false,
       error: left > 0 ? `Wrong code — ${left} attempt${left === 1 ? "" : "s"} left` : "Too many wrong attempts — request a new code",
     };
   }
-  await db.otpCode.update({ where: { id: row.id }, data: { usedAt: new Date() } });
-  return { ok: true };
+  const consumed = await db.otpCode.updateMany({ where: eligible, data: { usedAt: new Date() } });
+  return consumed.count === 1 ? { ok: true } : { ok: false, error: "This code is no longer valid" };
 }
