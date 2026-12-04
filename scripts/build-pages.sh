@@ -33,3 +33,10 @@ fi
 
 PAGES_EXPORT=1 next build
 touch out/.nojekyll
+
+# Next 16 emits `admin.html` + `admin/` payload dir; GitHub Pages needs
+# admin/index.html so /Dhara/admin resolves as a clean URL.
+if [ -f out/admin.html ]; then
+  mkdir -p out/admin
+  cp out/admin.html out/admin/index.html
+fi
