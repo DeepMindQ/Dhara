@@ -58,7 +58,6 @@ server.log
 /.zscripts/
 /examples/
 /mini-services/
-/tests/
 /db/*.db-journal
 
 # local secrets — never commit
@@ -70,3 +69,9 @@ scripts/.git-creds
 prisma/dev.db
 *.db
 public/uploads/
+
+# Disposable test database sidecars and build worktree
+*.db-shm
+*.db-wal
+*.db-journal
+/.build-excluded/
