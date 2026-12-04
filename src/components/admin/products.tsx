@@ -255,6 +255,8 @@ function ProductEditor({
     )
   );
   const editing = Boolean(product);
+  const [uploading,setUploading]=React.useState(false);
+  async function upload(file:File){if(file.size>5*1024*1024){toast.error("Image must be under 5 MB");return;}setUploading(true);try{const photo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});const {ok,data}=await api<{url:string;error?:string}>("/api/admin/catalogue-media",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({photo})});if(!ok)throw Error(data.error??"Upload failed");setForm(f=>({...f,image:data.url}));toast.success("Photo uploaded; save the product to publish");}catch(e){toast.error((e as Error).message);}finally{setUploading(false);}}
 
   const setPack = (idx: number, patch: Partial<Pack>) =>
     setForm((f) => ({
@@ -315,7 +317,7 @@ function ProductEditor({
             <Input className="mt-1 bg-card" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
           </div>
           <div>
-            <Label className="text-xs text-muted-foreground">Image path</Label>
+            <Label className="text-xs text-muted-foreground">Product photograph</Label><Input aria-label="Upload product photograph" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);}}/><p className="text-xs text-muted-foreground">{uploading?"Uploading…":"JPG, PNG or WebP · up to 5 MB"}</p>
             <Input className="mt-1 bg-card" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} />
           </div>
           <div className="sm:col-span-2">

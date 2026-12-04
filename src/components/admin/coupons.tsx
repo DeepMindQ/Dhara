@@ -71,12 +71,12 @@ export function CouponsTab() {
         maxUses: form.maxUses ? Number(form.maxUses) : editing?null:undefined,
         validFrom:form.validFrom||(editing?"":undefined),
         validTo: form.validTo || (editing?"":undefined),
-        active: true,
+        active: editing?undefined:true,
       }),
     });
     setBusy(false);
     if (ok) {
-      toast.success(`Coupon ${form.code.toUpperCase()} is live`);
+      toast.success(editing?"Coupon updated":"Coupon created");
       setOpen(false);
       void load();
     } else toast.error(data.error ?? "Could not create the coupon");
