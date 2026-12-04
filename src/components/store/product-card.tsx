@@ -7,6 +7,7 @@ import { MapPin, Plus, Check, Sparkles, Eye, Flame } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { asset } from "@/lib/asset";
+import {trackCommerce} from "@/lib/analytics-client";
 import { useCart } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
 import { ratingFor, LOW_STOCK } from "@/lib/social";
@@ -37,6 +38,7 @@ function ProductCard({ product }: { product: Product }) {
   const handleAdd = () => {
     if (soldOut) return;
     add(product, pack, 1);
+    trackCommerce("add_to_cart",[{item_id:product.id+":"+pack.id,price:pack.price,quantity:1}]);
     setAdding(true);
     toast.success(`${product.name} · ${pack.label} added to basket`, {
       description: `${formatINR(pack.price)} — ${pack.perUnit}`,

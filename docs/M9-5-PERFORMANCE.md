@@ -1,0 +1,2 @@
+# Performance increment
+Prioritize the above-fold hero and product image, request asynchronous decoding, preconnect to existing font origins. Remove stale hardcoded hero price; catalogue remains authoritative. Preserve static export and managed Node image configuration. These are source-level optimisations, not measured Core Web Vitals. Measure LCP, CLS and INP with actual host, representative devices and traffic; run Lighthouse on staging, record transfer sizes and investigate remaining render-blocking CSS/JS. No performance score claimed.

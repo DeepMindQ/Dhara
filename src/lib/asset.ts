@@ -3,4 +3,4 @@
 // is returned unchanged.
 export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
-export const asset = (path: string): string => `${BASE_PATH}${path}`;
+export const asset = (path: string): string => /^https?:\/\//i.test(path)?path:`${BASE_PATH}${path}`;

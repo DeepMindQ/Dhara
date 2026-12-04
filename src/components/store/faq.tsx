@@ -12,8 +12,7 @@ import {
 } from "@/components/ui/accordion";
 import { FAQS } from "@/lib/faq-data";
 
-const WHATSAPP = "https://wa.me/919000000000?text=" +
-  encodeURIComponent("Hi Dhara Naturals! I have a question about your oils.");
+import {PREVIEW_STORE,whatsappLink,type PublicStore} from "@/lib/public-store";
 
 const ASSURANCES = [
   {
@@ -26,17 +25,17 @@ const ASSURANCES = [
     icon: Truck,
     tint: "bg-coral/10 text-coral",
     title: "Delivery & COD",
-    body: "3–5 days, India-wide. Free above ₹999.",
+    body: "Delivery options confirmed at checkout.",
   },
   {
     icon: MessageCircle,
     tint: "bg-gold/15 text-gold-dark",
     title: "Talk to a human",
-    body: "WhatsApp us — a founder replies, not a bot.",
+    body: "Contact our customer support team.",
   },
 ];
 
-export function Faq() {
+export function Faq({info=PREVIEW_STORE}:{info?:PublicStore}) {
   return (
     <section id="faq" className="scroll-mt-24 py-14 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -61,7 +60,7 @@ export function Faq() {
             </p>
 
             <ul className="mt-8 flex flex-col gap-5">
-              {ASSURANCES.map((a) => (
+              {ASSURANCES.filter(a=>a.icon!==MessageCircle||Boolean(info.whatsapp)).map((a) => (
                 <li key={a.title} className="flex items-center gap-4">
                   <span
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${a.tint}`}
@@ -80,15 +79,15 @@ export function Faq() {
               ))}
             </ul>
 
-            <a
-              href={WHATSAPP}
+            {info.whatsapp&&<a
+              href={whatsappLink(info.whatsapp)}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-8 inline-flex items-center gap-2 rounded-full border border-leaf/40 bg-leaf/10 px-5 py-2.5 text-[0.85rem] font-bold text-leaf-dark transition-all hover:-translate-y-0.5 hover:border-leaf/60 hover:bg-leaf/15"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               Still deciding? Ask us on WhatsApp
-            </a>
+            </a>}
           </motion.div>
 
           <motion.div
