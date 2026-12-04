@@ -356,6 +356,7 @@ export function CheckoutDialog({
             items: items.map((i) => ({
               productId: i.productId,
               packId: i.packId,
+              ...(i.productId.startsWith("bundle:")?{expectedUnitPrice:i.unitPrice}:{}),
               qty: i.qty,
             })),
           });

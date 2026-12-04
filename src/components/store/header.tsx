@@ -36,7 +36,7 @@ const NAV = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export function Header({announcement="Explore our farm staples"}:{announcement?:string}) {
+export function Header({announcement="Explore our farm staples",hasBundles=false}:{announcement?:string;hasBundles?:boolean}) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -84,7 +84,7 @@ export function Header({announcement="Explore our farm staples"}:{announcement?:
           </div>
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-            {NAV.filter(n=>!BACKEND_ON||!["#bundles","#reviews"].includes(n.href)).map((n) => (
+            {NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles)).map((n) => (
               <a
                 key={n.href}
                 href={n.href}
@@ -175,7 +175,7 @@ export function Header({announcement="Explore our farm staples"}:{announcement?:
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44">
-                  {NAV.filter(n=>!BACKEND_ON||!["#bundles","#reviews"].includes(n.href)).map((n) => (
+                  {NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles)).map((n) => (
                     <DropdownMenuItem key={n.href} asChild>
                       <a href={n.href} className="w-full text-sm">
                         {n.label}
