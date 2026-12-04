@@ -14,8 +14,20 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dhara_ci
+          POSTGRES_PASSWORD: dhara_ci
+          POSTGRES_DB: dhara_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dhara_ci -d dhara_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     env:
-      DATABASE_URL: "file:./ci.db"
+      DATABASE_URL: "postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_ci"
       SESSION_SECRET: "ci-only-not-a-production-secret-000000000000"
       ALLOW_DEMO_SEED: "0"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -30,11 +42,10 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run db:generate
       - run: bun run db:validate
-      - name: Create isolated SQLite baseline database
-        run: bun run db:push
-        env:
-          NODE_ENV: test
-          ALLOW_LOCAL_DB_MUTATION: "1"
+      - name: Apply checked-in PostgreSQL migrations
+        run: bun run db:deploy
+      - name: Verify migration matches Prisma schema
+        run: bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - run: bun run typecheck
       - run: bun run test
         env:

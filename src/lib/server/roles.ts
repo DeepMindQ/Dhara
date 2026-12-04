@@ -51,7 +51,7 @@ export function can(role: string, module: Module, level: Level = "view"): boolea
   const m = MATRIX[module];
   const all: readonly string[] = [...m.view, ...m.manage];
   // "manage" implies "view": the view check unions both lists.
-  return level === "view" ? all.includes(role) : m.manage.includes(role);
+  return level === "view" ? all.includes(role) : (m.manage as readonly string[]).includes(role);
 }
 
 export function allowedModules(role: string): Module[] {

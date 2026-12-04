@@ -45,7 +45,8 @@ import {
 } from "@/lib/social";
 import { useProductStore } from "@/lib/product-store";
 import { Stars } from "./stars";
-import type { CatalogItem, Pack } from "@/lib/catalog";
+import type { Pack } from "@/lib/catalog";
+import type { Product } from "@/lib/types";
 
 type Mode = "once" | "sub";
 
@@ -55,7 +56,7 @@ function MiniCard({
   price,
   sub,
 }: {
-  item: CatalogItem;
+  item: Product;
   onOpen: () => void;
   price: string;
   sub?: string;
@@ -406,15 +407,15 @@ export function ProductDialog() {
   const seeded = backend
     ? summarize([...mine, ...serverReviews])
     : ratingFor(item.slug, mine);
-  const similar: CatalogItem[] = products.length
+  const similar: Product[] = products.length
     ? products
         .filter((p) => p.slug !== item.slug && p.category === item.category)
         .slice(0, 4)
     : similarFor(item.slug);
-  const alsoBought: CatalogItem[] = products.length
+  const alsoBought: Product[] = products.length
     ? ((ALSO_BOUGHT[item.slug] ?? [])
         .map((s) => products.find((p) => p.slug === s))
-        .filter(Boolean) as CatalogItem[])
+        .filter(Boolean) as Product[])
     : alsoBoughtFor(item.slug);
   const subPrice = pack ? Math.round(pack.price * (1 - SUB_DISCOUNT_PCT / 100)) : 0;
 

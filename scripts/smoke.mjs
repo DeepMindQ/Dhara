@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
-if (!/^file:\.\/(test|ci)\.db$/.test(process.env.DATABASE_URL ?? "") ||
+if (!/^postgresql:\/\/dhara_ci:dhara_ci@(?:127\.0\.0\.1|localhost):5432\/dhara_(?:ci|test)(?:\?schema=public)?$/.test(process.env.DATABASE_URL ?? "") ||
     process.env.RAZORPAY_KEY_SECRET || process.env.RESEND_API_KEY) {
   throw new Error("Smoke requires a disposable database and no provider credentials.");
 }

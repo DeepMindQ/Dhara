@@ -190,7 +190,7 @@ async function main() {
     { name: "Saroja Devi", email: "saroja@example.com", phone: "9885567123", city: "Eluru", pin: "534001", blocked: true },
     { name: "Mohana Rao", email: "mohana@example.com", phone: "9000011122", city: "Anantapur", pin: "515001" },
   ];
-  const customerRows = [];
+  const customerRows: Awaited<ReturnType<typeof db.user.create>>[] = [];
   for (const c of customers) {
     customerRows.push(
       await db.user.create({

@@ -6,8 +6,8 @@ import { canTransition, buyerCancelEligible, taxIncluded } from "../src/lib/serv
 import { can } from "../src/lib/server/roles";
 import { issueOtp, verifyOtp, otpDevMode } from "../src/lib/server/otp";
 import { db } from "../src/lib/db";
-if (!/^file:\.\/(test|ci)\.db$/.test(process.env.DATABASE_URL ?? "")) {
-  throw new Error("Baseline tests require an isolated test.db or ci.db database.");
+if (!/^postgresql:\/\/dhara_ci:dhara_ci@(?:127\.0\.0\.1|localhost):5432\/dhara_(?:ci|test)(?:\?schema=public)?$/.test(process.env.DATABASE_URL ?? "")) {
+  throw new Error("Baseline tests require an isolated local PostgreSQL test database.");
 }
 const env: Record<string, string | undefined> = process.env;
 const keys = ["SESSION_SECRET", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "NODE_ENV", "RESEND_API_KEY", "OTP_FROM_EMAIL"] as const;

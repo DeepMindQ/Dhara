@@ -29,7 +29,7 @@ const daysFor = (f: Frequency) => (f === "monthly" ? 30 : 60);
 
 type SubsState = {
   subs: Subscription[];
-  subscribe: (item: CatalogItem, pack: Pack, qty: number, frequency: Frequency) => Subscription;
+  subscribe: (item: Pick<CatalogItem, "slug" | "name" | "image">, pack: Pack, qty: number, frequency: Frequency) => Subscription;
   pause: (id: string) => void;
   resume: (id: string) => void;
   cancel: (id: string) => void;

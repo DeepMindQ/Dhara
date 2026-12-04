@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -28,6 +28,7 @@ model User {
   tickets          SupportTicket[]
   returnRequests   ReturnRequest[]
   otps             OtpCode[]
+  sessions         SessionRecord[]
 }
 
 // One-time codes for signup verification and password resets.
@@ -91,6 +92,7 @@ model Product {
   orderItems  OrderItem[]
   reviews     Review[]
   wishlist    WishlistItem[]
+  variants    ProductVariant[]
 }
 
 // Fulfillment lifecycle:
@@ -130,6 +132,9 @@ model Order {
   payments        Payment[]
   returnRequests  ReturnRequest[]
   refunds         Refund[]
+  reservations    StockReservation[]
+  events          CommerceOrderEvent[]
+  invoiceRecord   InvoiceRecord?
 }
 
 model OrderItem {
@@ -148,6 +153,7 @@ model OrderItem {
   qtyCancelled Int      @default(0)
   qtyReturned  Int      @default(0)
   lineTotal    Int
+  allocations  BatchAllocation[]
 }
 
 // Payment/transaction ledger (COD rows + gateway rows for reconciliation).
@@ -300,4 +306,136 @@ model Review {
 model Setting {
   key   String @id
   value String // JSON
+}
+
+ 
+// M2 normalized foundation. Legacy whole-rupee fields remain until M4/M5 cutover.
+model ProductVariant {
+  id String @id @default(cuid())
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  packId String
+  sku String @unique
+  label String
+  pricePaise Int
+  mrpPaise Int
+  active Boolean @default(false)
+  batches InventoryBatch[]
+  @@unique([productId, packId])
+}
+
+model InventoryBatch {
+  id String @id @default(cuid())
+  variantId String
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  lotNo String
+  manufacturedAt DateTime
+  expiresAt DateTime
+  available Int @default(0)
+  reserved Int @default(0)
+  quarantined Boolean @default(false)
+  createdAt DateTime @default(now())
+  allocations BatchAllocation[]
+  movements StockMovement[]
+  @@unique([variantId, lotNo])
+  @@index([variantId, quarantined, expiresAt])
+}
+
+model StockReservation {
+  id String @id @default(cuid())
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  requestKey String @unique
+  status String @default("held")
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  allocations BatchAllocation[]
+  @@index([status, expiresAt])
+}
+
+model BatchAllocation {
+  id String @id @default(cuid())
+  reservationId String
+  reservation StockReservation @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  batchId String
+  batch InventoryBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  orderItemId String
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  quantity Int
+  @@unique([reservationId, batchId, orderItemId])
+  @@index([batchId])
+}
+
+model StockMovement {
+  id String @id @default(cuid())
+  batchId String
+  batch InventoryBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  availableDelta Int
+  reservedDelta Int
+  reason String
+  operationKey String @unique
+  createdAt DateTime @default(now())
+  @@index([batchId, createdAt])
+}
+
+model DocumentSequence {
+  series String @id
+  lastValue Int @default(0)
+}
+
+model InvoiceRecord {
+  id String @id @default(cuid())
+  orderId String @unique
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  number String @unique
+  taxablePaise Int
+  taxPaise Int
+  totalPaise Int
+  createdAt DateTime @default(now())
+}
+
+model GatewayEvent {
+  id String @id @default(cuid())
+  provider String
+  eventId String
+  payloadHash String
+  status String @default("received")
+  receivedAt DateTime @default(now())
+  processedAt DateTime?
+  @@unique([provider, eventId])
+  @@index([status, receivedAt])
+}
+
+model CommerceOrderEvent {
+  id String @id @default(cuid())
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  kind String
+  operationKey String @unique
+  createdAt DateTime @default(now())
+  @@index([orderId, createdAt])
+}
+
+model SessionRecord {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, expiresAt])
+}
+
+model EmailOutbox {
+  id String @id @default(cuid())
+  dedupeKey String @unique
+  template String
+  recipient String
+  payload String
+  status String @default("pending")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  sentAt DateTime?
+  @@index([status, nextAttemptAt])
 }
