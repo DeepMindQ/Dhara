@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pencil, Plus, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Toolbar, Pager, EmptyRow, Loading, api } from "./shared";
+import { Toolbar, Pager, EmptyRow, Loading, api, rupees } from "./shared";
 
 type Pack = {
   id: string;
@@ -76,6 +76,7 @@ export function ProductsTab() {
 
   return (
     <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Catalogue records",total],["Visible on this page",rows.filter(p=>p.isActive).length],["Hidden on this page",rows.filter(p=>!p.isActive).length],["Variants on this page",rows.reduce((n,p)=>n+p.packs.length,0)]].map(([label,value])=><div key={label} className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-semibold tabular-nums">{value}</p></div>)}</div>
       <Toolbar
         q={q}
         setQ={setQ}
@@ -99,6 +100,7 @@ export function ProductsTab() {
                   <th className="px-4 py-2.5">Product</th>
                   <th className="px-4 py-2.5">Category</th>
                   <th className="px-4 py-2.5">Variants (SKU)</th>
+                  <th className="px-4 py-2.5 text-right">Price range</th>
                   <th className="px-4 py-2.5 text-right">Tax</th>
                   <th className="px-4 py-2.5">State</th>
                   <th className="px-4 py-2.5 text-right">Actions</th>
@@ -106,7 +108,7 @@ export function ProductsTab() {
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <EmptyRow colSpan={6} text="No products match." />
+                  <EmptyRow colSpan={7} text="No products match." />
                 ) : (
                   rows.map((p) => (
                     <tr key={p.id} className="border-b border-border/40 last:border-0">
@@ -121,7 +123,7 @@ export function ProductsTab() {
                         </span>
                         <p className="text-[0.65rem] text-muted-foreground">Stock: manage via Inventory tab</p>
                       </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-forest/80">{p.taxRate}%</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{p.packs.length?rupees(Math.min(...p.packs.map(pk=>pk.price)))+(p.packs.length>1?" – "+rupees(Math.max(...p.packs.map(pk=>pk.price))):""):"—"}</td><td className="px-4 py-2.5 text-right tabular-nums text-forest/80">{p.taxRate}%</td>
                       <td className="px-4 py-2.5">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
@@ -344,7 +346,7 @@ function ProductEditor({
                 onClick={() =>
                   setForm((f) => ({
                     ...f,
-                    packs: [...f.packs, { id: `v${f.packs.length + 1}`, label: "", price: 0 }],
+                    packs: [...f.packs, { id: crypto.randomUUID(), label: "", price: 0 }],
                   }))
                 }
               >

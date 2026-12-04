@@ -47,7 +47,7 @@ const BACKEND = process.env.NEXT_PUBLIC_BACKEND === "1";
 
 export default function AdminPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-[#f1f4f4] text-foreground dark:bg-background">
       <TopBar />
       <main className="mx-auto max-w-[1800px] px-3 pb-12 pt-4 sm:px-5">
         {!BACKEND ? <NeedsServer /> : <AdminShell />}
@@ -65,9 +65,9 @@ function TopBar() {
             <Leaf className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
-            <p className="font-display text-[1rem] font-semibold text-cream">Dhara Business Console</p>
+            <p className="font-display text-[1rem] font-semibold text-cream">Dhara Business Command Centre</p>
             <p className="font-cinzel text-[0.58rem] font-bold uppercase tracking-[0.3em] text-[#f4e5c3]">
-              Commerce & operations
+              Commerce intelligence & operations
             </p>
           </div>
         </div>

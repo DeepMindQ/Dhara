@@ -4,10 +4,10 @@
 // status breakdown, action-required queue and low-stock list. All values
 // from /api/admin/stats — database transactions only.
 import * as React from "react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, Legend } from "recharts";
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, Legend } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Package,
+  RefreshCw, ArrowUpRight, Package,
   Users,
   IndianRupee,
   PackageCheck,
@@ -20,6 +20,7 @@ import {
 import { StatusChip, rupees, api } from "./shared";
 
 type Stats = {
+  intelligence?:{confirmedOrders:number;averageOrder:number|null;recordedCollections:number;daily:{date:string;orders:number;value:number}[];products:{name:string;units:number;value:number}[];cities:{name:string;orders:number;value:number}[];asOf:string};
   period:{days:number;from:string|null;to:string;previousGross:number;previousOrders:number};
   kpis: {
     grossSales: number;
@@ -86,17 +87,21 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
   if(error) return <div className="rounded-xl border p-6">Business data could not be loaded. <button className="underline" onClick={()=>void load()}>Retry</button></div>;
   if (!stats) return <p role="status" className="py-12 text-center text-muted-foreground">Loading business overview…</p>;
 
+  const intelligence=stats.intelligence;
+  const change=stats.period.days&&stats.period.previousGross>0?(stats.kpis.grossSales/stats.period.previousGross-1)*100:null;
   const kpis = [
-    { label: "Confirmed order value", value: rupees(stats.kpis.grossSales), icon: IndianRupee },
-    { label: "Order value minus period refunds", value: rupees(stats.kpis.netSales), icon: Landmark },
-    { label: "Total Orders", value: String(stats.kpis.totalOrders), icon: ShoppingBasket },
-    { label: "Customers", value: String(stats.kpis.customers), icon: Users },
-    { label: "Pending Orders", value: String(stats.kpis.pendingOrders), icon: PackageCheck },
-    { label: "Refund Amount", value: rupees(stats.kpis.refundAmount), icon: Undo2 },
-    { label: "Active Products", value: String(stats.kpis.activeProducts), icon: Package },
-    { label: "Low Stock SKUs", value: String(stats.kpis.lowStockSkus), icon: AlertTriangle },
+    { label: "Confirmed order value", value: rupees(stats.kpis.grossSales), icon: IndianRupee, target:"reports", detail:change===null?"No comparable baseline":`${change>=0?"+":""}${change.toFixed(1)}% vs previous period` },
+    {label:"Recorded gross collections",value:intelligence?rupees(intelligence.recordedCollections):"Not available",icon:Landmark,target:"payments"},
+    {label:"Average confirmed order",value:intelligence?.averageOrder!=null?rupees(intelligence.averageOrder):"—",icon:ShoppingBasket,target:"reports"},
+    { label: "Order value minus period refunds", value: rupees(stats.kpis.netSales), icon: Landmark, target:"reports" },
+    { label: "Total Orders", value: String(stats.kpis.totalOrders), icon: ShoppingBasket, target:"orders" },
+    { label: "Customers", value: String(stats.kpis.customers), icon: Users, target:"customers" },
+    { label: "Pending Orders", value: String(stats.kpis.pendingOrders), icon: PackageCheck, target:"fulfilment" },
+    { label: "Refund Amount", value: rupees(stats.kpis.refundAmount), icon: Undo2, target:"refunds" },
+    { label: "Active Products", value: String(stats.kpis.activeProducts), icon: Package, target:"products" },
+    { label: "Low Stock SKUs", value: String(stats.kpis.lowStockSkus), icon: AlertTriangle, target:"inventory-intelligence" },
     { label: "Captured, unreconciled", value: rupees(stats.kpis.pendingSettlements), icon: Landmark },
-    { label: "Coupon Uses", value: String(stats.kpis.couponUsage), icon: Percent },
+    { label: "Coupon Uses", value: String(stats.kpis.couponUsage), icon: Percent, target:"coupons" },
   ];
 
   const actions = [
@@ -113,21 +118,23 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-xl bg-[#214334] px-5 py-4 text-white"><p className="text-xs uppercase tracking-widest text-[#c6d9c9]">Business overview · {stats.period.days?`last ${stats.period.days} calendar days (IST)`:"all time"}</p><h2 className="mt-1 text-xl font-semibold">Your operations at a glance</h2><p className="mt-1 text-xs text-[#d8e7db]">{demo?"Fictional demonstration figures":"Database-backed figures"} · operational queues and stock are current, not period-filtered.</p><div className="mt-3 flex flex-wrap items-center gap-2">{[["7","7 days"],["30","30 days"],["90","90 days"],["all","All time"]].map(([id,label])=><button key={id} type="button" onClick={()=>setPeriod(id)} className={`rounded-md border px-3 py-1.5 text-xs ${period===id?"bg-white text-[#214334]":"border-white/30 text-white"}`}>{label}</button>)}</div>{stats.period.days>0&&<p className="mt-2 text-xs text-[#d8e7db]">Previous equivalent period: confirmed order value {rupees(stats.period.previousGross)} · {stats.period.previousOrders} confirmed orders</p>}</div>
+    <div className="space-y-3">
+      <div className="rounded-lg bg-[#163c36] px-5 py-4 text-white"><p className="text-xs uppercase tracking-widest text-[#c6d9c9]">Business overview · {stats.period.days?`last ${stats.period.days} calendar days (IST)`:"all time"}</p><div className="flex items-center justify-between gap-2"><h2 className="mt-1 text-xl font-semibold">Your operations at a glance</h2><button type="button" onClick={()=>void load()} className="inline-flex items-center gap-2 rounded border border-white/40 px-3 py-2 text-xs"><RefreshCw className="h-3.5 w-3.5"/>Refresh</button></div><p className="mt-1 text-xs text-[#d8e7db]">{demo?"Fictional demonstration figures":"Database-backed figures"} · operational queues and stock are current, not period-filtered.</p><div className="mt-3 flex flex-wrap items-center gap-2">{[["7","7 days"],["30","30 days"],["90","90 days"],["all","All time"]].map(([id,label])=><button key={id} type="button" onClick={()=>setPeriod(id)} className={`rounded-md border px-3 py-1.5 text-xs ${period===id?"bg-white text-[#214334]":"border-white/30 text-white"}`}>{label}</button>)}</div>{stats.period.days>0&&<p className="mt-2 text-xs text-[#d8e7db]">Previous equivalent period: confirmed order value {rupees(stats.period.previousGross)} · {stats.period.previousOrders} confirmed orders</p>}</div>
       {/* KPI grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {kpis.map((k) => (
           <Card key={k.label} className="rounded-xl border-border/70 bg-card shadow-sm">
-            <CardContent className="p-4">
+            <CardContent className="p-3"><button type="button" className="block w-full text-left" onClick={()=>onNavigate(k.target??"overview")}>
               <k.icon className="h-4 w-4 text-leaf-dark" aria-hidden />
-              <p className="mt-2 font-display text-xl leading-none text-forest">{k.value}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{k.label}</p>
+              <p className="mt-2 text-xl font-semibold leading-none tabular-nums text-forest">{k.value}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{k.label} <ArrowUpRight className="inline h-3 w-3"/></p>{"detail" in k&&<p className="mt-1 text-[10px] text-muted-foreground">{k.detail}</p>}</button>
             </CardContent>
           </Card>
         ))}
       </div>
 
+      {intelligence&&<div className="grid gap-3 xl:grid-cols-3"><Card className="rounded-lg xl:col-span-2"><CardHeader className="pb-2"><CardTitle className="text-base">Daily confirmed order value · {stats.period.days||90} days</CardTitle></CardHeader><CardContent className="h-56"><ResponsiveContainer width="100%" height="100%"><AreaChart data={intelligence.daily}><CartesianGrid vertical={false} strokeDasharray="3 3"/><XAxis dataKey="date" tick={{fontSize:10}} tickFormatter={v=>String(v).slice(5)}/><YAxis tick={{fontSize:10}}/><Tooltip formatter={v=>rupees(Number(v))}/><Area dataKey="value" name="Order value" stroke="#176b62" fill="#b7dcd4" isAnimationActive={false}/></AreaChart></ResponsiveContainer></CardContent></Card><Card className="rounded-lg"><CardHeader className="pb-2"><CardTitle className="text-base">Period snapshot</CardTitle></CardHeader><CardContent className="space-y-3 text-sm">{[["Confirmed orders",intelligence.confirmedOrders],["Cancelled orders",stats.kpis.cancelledOrders],["Recorded collections",rupees(intelligence.recordedCollections)],["Refunds processed",rupees(stats.kpis.refundAmount)]].map(([label,value])=><div key={label} className="flex justify-between border-b pb-2"><span>{label}</span><strong className="tabular-nums">{value}</strong></div>)}<p className="text-xs text-muted-foreground">As of {new Date(intelligence.asOf).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST. Collections use collection date, not order date.</p></CardContent></Card></div>}
+      {intelligence&&<div className="grid gap-3 lg:grid-cols-2">{[{title:"Top products · booked merchandise before refunds",data:intelligence.products,target:"reports"},{title:"Top cities · confirmed order value",data:intelligence.cities,target:"orders"}].map(c=><Card key={c.title} className="rounded-lg"><CardHeader className="pb-2"><CardTitle className="flex items-center justify-between text-base">{c.title}<button type="button" aria-label={"Open "+c.title} onClick={()=>onNavigate(c.target)}><ArrowUpRight className="h-4 w-4"/></button></CardTitle></CardHeader><CardContent>{c.data.length?<div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={c.data.slice(0,6)} layout="vertical" margin={{left:8,right:12}}><CartesianGrid horizontal={false} strokeDasharray="3 3"/><XAxis type="number" tick={{fontSize:10}}/><YAxis type="category" dataKey="name" width={110} tick={{fontSize:10}}/><Tooltip formatter={v=>rupees(Number(v))}/><Bar dataKey="value" name="Value" fill="#32796e" radius={[0,3,3,0]} isAnimationActive={false}/></BarChart></ResponsiveContainer></div>:<p className="py-8 text-sm text-muted-foreground">No recorded activity.</p>}</CardContent></Card>)}</div>}
       <div className="grid gap-4 lg:grid-cols-3">
         {/* sales performance */}
         <Card className="rounded-xl border-border/70 bg-card shadow-sm lg:col-span-2">
