@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { asset } from "@/lib/asset";
+import {mediaUrl} from "@/lib/website-cms";
 import { STORE_RATING } from "@/lib/social";
 import { Sun, Droplets, Leaf, Star, BadgeCheck, Truck, MessageCircle } from "lucide-react";
 
@@ -23,7 +24,7 @@ const fadeUp = {
 /* hexagon clip (pointy top/bottom — the poster emblem shape) */
 const HEX = "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)";
 
-export function Hero({info=PREVIEW_STORE,title="",description=""}:{info?:PublicStore;title?:string;description?:string}) {
+export function Hero({info=PREVIEW_STORE,title="",description="",image,showStory=true}:{info?:PublicStore;title?:string;description?:string;image?:{mediaId:string;alt:string};showStory?:boolean}) {
   return (
     <section id="top" className="relative overflow-hidden bg-background">
       {/* morning light: soft green & amber halos on linen */}
@@ -139,14 +140,14 @@ export function Hero({info=PREVIEW_STORE,title="",description=""}:{info?:PublicS
                   <Leaf className="ml-1 h-4 w-4" aria-hidden="true" />
                 </a>
               </Button>
-              <Button
+              {showStory&&<Button
                 asChild
                 variant="outline"
                 size="lg"
                 className="h-12 rounded-full border-espresso/30 bg-secondary px-8 text-[0.95rem] font-semibold text-secondary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] transition-all hover:-translate-y-0.5 hover:border-espresso/60 hover:bg-sand"
               >
                 <a href="#story">Meet the farmers</a>
-              </Button>
+              </Button>}
             </motion.div>
 
             <motion.ul
@@ -226,8 +227,8 @@ export function Hero({info=PREVIEW_STORE,title="",description=""}:{info?:PublicS
                 }}
               >
                 <img
-                  src={asset("/brand/emblem-hex.webp")}
-                  alt="The Dhara emblem — a golden oil drop splashing into a wooden bowl beside a traditional wooden press, framed in a hexagon of gold"
+                  src={image?.mediaId?mediaUrl(image.mediaId):asset("/brand/emblem-hex.webp")}
+                  alt={image?.mediaId?image.alt:"The Dhara emblem — a golden oil drop splashing into a wooden bowl beside a traditional wooden press, framed in a hexagon of gold"}
                   className="block w-full object-contain p-4 brightness-115 contrast-105 saturate-110 drop-shadow-[0_18px_28px_rgba(59,44,24,0.4)]"
                   loading="eager"
                   fetchPriority="high"
