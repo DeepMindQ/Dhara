@@ -63,3 +63,8 @@ server.log
 # local secrets — never commit
 scripts/.ghtoken
 scripts/.git-creds
+
+# local dev state — never commit
+.env
+prisma/dev.db
+*.db
