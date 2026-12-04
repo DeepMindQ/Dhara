@@ -508,3 +508,21 @@ model SettlementAdjustment {
  @@unique([paymentId,reference])
  @@index([paymentId])
 }
+
+model TaxDocument {
+ id String @id @default(cuid())
+ orderId String
+ refundId String? @unique
+ kind String
+ supplierGstin String
+ financialYear String
+ number String
+ issuedOn DateTime
+ reviewReference String
+ originalDocumentId String?
+ snapshot String
+ createdBy String
+ createdAt DateTime @default(now())
+ @@unique([supplierGstin,financialYear,number])
+ @@index([orderId,kind])
+}

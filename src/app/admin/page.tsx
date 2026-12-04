@@ -27,6 +27,7 @@ import { AuditTab } from "@/components/admin/audit";
 import { SettingsTab } from "@/components/admin/settings";
 import { ReviewsTab } from "@/components/admin/reviews";
 import { EmailOutboxTab } from "@/components/admin/email-outbox";
+import {TaxDocumentsTab} from "@/components/admin/tax-documents";
 import { api } from "@/components/admin/shared";
 
 type Me = {
@@ -139,6 +140,7 @@ function AdminShell() {
     ["returns", "Returns", "returns", <ReturnsTab key="re" />],
     ["refunds", "Refunds", "refunds", <RefundsTab key="rf" />],
     ["payments", "Payments", "payments", <PaymentsTab key="pa" />],
+    ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[["tax-docs","GST Documents","payments",<TaxDocumentsTab key="td"/>] as [string,string,string,React.ReactNode]]:[]),
     ["coupons", "Coupons", "coupons", <CouponsTab key="co" />],
     ["reviews", "Reviews", "reviews", <ReviewsTab key="rv" />],
     ["tickets", "Support", "support", <TicketsTab key="ti" />],
