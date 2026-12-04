@@ -34,6 +34,9 @@ const STOCKS: Record<string, number[]> = {
 };
 
 async function main() {
+  if (process.env.NODE_ENV === "production" || process.env.ALLOW_DEMO_SEED !== "1") {
+    throw new Error("Demo seed is disabled. Use ALLOW_DEMO_SEED=1 only with an isolated non-production database.");
+  }
   /* ——— products (with SKU, MRP, stock, tax) ——— */
   for (const [i, c] of CATALOG.entries()) {
     const stockSet = STOCKS[c.slug] ?? STOCKS.default;

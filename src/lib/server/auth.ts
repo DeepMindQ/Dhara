@@ -8,11 +8,11 @@ export const SESSION_COOKIE = "dhara_session";
 const SESSION_TTL_DAYS = 30;
 
 function secret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    // dev fallback so the sandbox works without env setup; must be set in prod
-    "dhara-dev-secret-do-not-use-in-production"
-  );
+  const configured = process.env.SESSION_SECRET;
+  if (process.env.NODE_ENV === "production" && (!configured || configured.length < 32 || configured === "dhara-dev-secret-do-not-use-in-production")) {
+    throw new Error("A unique SESSION_SECRET of at least 32 characters is required in production");
+  }
+  return configured || "dhara-dev-secret-do-not-use-in-production";
 }
 
 /* ——— passwords ——— */
@@ -89,7 +89,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const payload = verifySessionToken(token);
   if (!payload) return null;
   const user = await db.user.findUnique({ where: { id: payload.uid } });
-  if (!user || !user.isActive) return null;
+  if (!user || !user.isActive || (user.role === "CUSTOMER" && !user.isVerified)) return null;
   return {
     id: user.id,
     name: user.name,
@@ -147,7 +147,7 @@ export function setSessionCookie(response: Response, token: string) {
 export function clearSessionCookie(response: Response) {
   response.headers.append(
     "set-cookie",
-    `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
+    `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${process.env.NODE_ENV === "production" ? "; Secure" : ""}`
   );
 }
 
