@@ -138,9 +138,9 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={stats.salesSeries.map((s) => ({ name: monthName(s.month), sales: s.total }))}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(59,44,24,0.08)" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#7a746a" }} axisLine={false} tickLine={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#564b3d" }} axisLine={false} tickLine={false} />
                 <YAxis
-                  tick={{ fontSize: 11, fill: "#7a746a" }}
+                  tick={{ fontSize: 11, fill: "#564b3d" }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(v: number) => (v >= 100000 ? `₹${Math.round(v / 100000)}L` : `₹${v / 1000}k`)}
@@ -185,7 +185,7 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">{[{title:"Order lifecycle · current",data:Object.entries(stats.statusBreakdown).map(([name,value])=>({name:name.replaceAll("_"," "),value})),currency:false},{title:"Sales channels · selected period",data:stats.channelSeries??[],currency:true},{title:"Recorded collections · selected period",data:stats.collectionSeries??[],currency:true}].map(chart=><Card key={chart.title} className="rounded-xl"><CardHeader><CardTitle className="text-base">{chart.title}</CardTitle></CardHeader><CardContent>{chart.data.some(d=>d.value>0)?<div className="h-64"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chart.data} dataKey="value" nameKey="name" innerRadius={45} outerRadius={78}>{chart.data.map((d,i)=><Cell key={d.name} fill={["#214334","#73966a","#bd9753","#467a88","#a46b52","#929b94"][i%6]}/>)}</Pie><Tooltip formatter={v=>chart.currency?rupees(Number(v)):Number(v)}/><Legend wrapperStyle={{fontSize:11}}/></PieChart></ResponsiveContainer></div>:<p className="py-12 text-center text-sm text-muted-foreground">No recorded activity in this view.</p>}</CardContent></Card>)}</div>
+      <div className="grid gap-4 xl:grid-cols-3">{[{title:"Order lifecycle · current",data:Object.entries(stats.statusBreakdown).map(([name,value])=>({name:name.replaceAll("_"," "),value})),currency:false},{title:"Sales channels · selected period",data:stats.channelSeries??[],currency:true},{title:"Recorded collections · selected period",data:stats.collectionSeries??[],currency:true}].map(chart=><Card key={chart.title} className="rounded-xl"><CardHeader><CardTitle className="text-base">{chart.title}</CardTitle></CardHeader><CardContent>{chart.data.some(d=>d.value>0)?<div className="h-64"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chart.data} dataKey="value" nameKey="name" innerRadius={45} outerRadius={78}>{chart.data.map((d,i)=><Cell key={d.name} fill={["#214334","#476b3d","#805b20","#285e70","#864831","#55635a"][i%6]}/>)}</Pie><Tooltip formatter={v=>chart.currency?rupees(Number(v)):Number(v)}/><Legend wrapperStyle={{fontSize:12}} formatter={value=><span className="text-forest">{value}</span>}/></PieChart></ResponsiveContainer></div>:<p className="py-12 text-center text-sm text-muted-foreground">No recorded activity in this view.</p>}</CardContent></Card>)}</div>
       <div className="grid gap-4 lg:grid-cols-3">
         {/* order status */}
         <Card className="rounded-xl border-border/70 bg-card shadow-sm">

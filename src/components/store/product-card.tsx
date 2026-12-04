@@ -142,7 +142,7 @@ function ProductCard({ product }: { product: Product }) {
                   : "border-border bg-secondary text-forest/75 hover:border-leaf/50 hover:text-leaf-dark"
               }`}
             >
-              {p.sub}
+              {p.sub||p.label}
             </button>
           ))}
         </div>
@@ -159,6 +159,7 @@ function ProductCard({ product }: { product: Product }) {
             </div>
             <Button
               onClick={handleAdd}
+              disabled={soldOut}
               size="sm"
               aria-label={`Add ${product.name} ${pack.label} to basket`}
               className="btn-sheen h-9 gap-1.5 rounded-full bg-primary px-4 text-[0.8rem] font-bold text-primary-foreground shadow-[0_8px_20px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:bg-leaf-dark hover:shadow-[0_12px_26px_-8px_rgba(46,91,60,0.7),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.25)]"
@@ -168,7 +169,7 @@ function ProductCard({ product }: { product: Product }) {
               ) : (
                 <Plus className="h-4 w-4" aria-hidden="true" />
               )}
-              {adding ? "Added" : "Add"}
+              {soldOut?"Unavailable":adding ? "Added" : "Add"}
             </Button>
           </div>
         </div>

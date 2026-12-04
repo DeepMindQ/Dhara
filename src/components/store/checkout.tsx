@@ -31,7 +31,8 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone, TicketPercent, CreditCard, MapPin, FlaskConical } from "lucide-react";
 import { useCart, cartSubtotal } from "@/lib/cart";
-import { formatINR, shippingFor } from "@/lib/format";
+import { formatINR } from "@/lib/format";
+import {configuredShipping,useCheckoutConfig} from "@/lib/checkout-config";
 import { COUPONS } from "@/lib/social";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
 import type { CartItem } from "@/lib/types";
@@ -48,13 +49,6 @@ type AddressRow = {
   pincode: string;
   isDefault: boolean;
 };
-
-// Online payments appear once the Razorpay public key is baked in at build
-// time (RAZORPAY_KEY_ID), or when payment simulation is enabled for dev
-// (NEXT_PUBLIC_PAYMENT_SIMULATION, "off" disables it). In simulation mode
-// the server decides the actual mode when the gateway order is created.
-const simulatePayments = process.env.NEXT_PUBLIC_PAYMENT_SIMULATION !== "off";
-const ONLINE_PAY_ON = Boolean(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) || simulatePayments;
 
 const formSchema = z.object({
   customerName: z.string().trim().min(2, "Please enter your full name"),
@@ -139,8 +133,9 @@ export function CheckoutDialog({
   const [simFailed, setSimFailed] = React.useState(false);
   const [simBusy, setSimBusy] = React.useState(false);
 
+  const {config,error:configError}=useCheckoutConfig(open);
   const subtotal = cartSubtotal(items);
-  const shipping = shippingFor(subtotal);
+  const shipping = config?configuredShipping(subtotal,config):0;
   const discount = coupon
     ? coupon.kind === "flat"
       ? Math.min(coupon.value, subtotal)
@@ -729,7 +724,7 @@ export function CheckoutDialog({
                     <Input
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                      placeholder="Coupon code — try WELCOME50"
+                      placeholder="Coupon code"
                       className="h-9 rounded-full pl-9 text-[0.78rem] uppercase"
                       aria-label="Coupon code"
                     />
@@ -918,14 +913,14 @@ export function CheckoutDialog({
                           className="grid grid-cols-2 gap-3"
                         >
                           <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors has-[button[data-state=checked]]:border-leaf-dark has-[button[data-state=checked]]:bg-secondary/50">
-                            <RadioGroupItem value="cod" className="mt-0.5" />
+                            <RadioGroupItem value="cod" disabled={!config?.codEnabled} className="mt-0.5" />
                             <span className="flex flex-col gap-0.5">
                               <span className="flex items-center gap-1.5 text-sm font-semibold text-forest">
                                 <Banknote className="h-4 w-4" aria-hidden="true" />
                                 Cash on delivery
                               </span>
                               <span className="text-[0.68rem] text-muted-foreground">
-                                Pay when the harvest arrives
+                                {config?.codEnabled?"Pay when the harvest arrives":"Cash on delivery unavailable"}
                               </span>
                             </span>
                           </label>
@@ -941,7 +936,7 @@ export function CheckoutDialog({
                               </span>
                             </span>
                           </label>
-                          {BACKEND_ON && ONLINE_PAY_ON && (
+                          {BACKEND_ON && config && config.onlineMode!=="off" && (
                             <label className="col-span-2 flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors has-[button[data-state=checked]]:border-leaf-dark has-[button[data-state=checked]]:bg-secondary/50">
                               <RadioGroupItem value="razorpay" className="mt-0.5" />
                               <span className="flex flex-col gap-0.5">
@@ -950,7 +945,7 @@ export function CheckoutDialog({
                                   Pay online now
                                 </span>
                                 <span className="text-[0.68rem] text-muted-foreground">
-                                  {process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID
+                                  {config.onlineMode==="razorpay"
                                     ? "Cards, UPI, net banking — secured by Razorpay"
                                     : "Cards, UPI, net banking — Razorpay (dev simulation)"}
                                 </span>
@@ -964,13 +959,14 @@ export function CheckoutDialog({
                   )}
                 />
 
+                {!config&&<p role="status" className="text-sm">{configError?"Checkout configuration unavailable. Close and reopen checkout to retry.":"Loading delivery and payment options…"}</p>}
                 <Button
                   type="submit"
-                  disabled={submitting || items.length === 0}
+                  disabled={submitting || items.length === 0 || !config || (form.watch("paymentMethod")==="cod"&&!config.codEnabled)||(form.watch("paymentMethod")==="razorpay"&&config.onlineMode==="off")}
                   className="btn-sheen h-11 w-full rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 text-[0.95rem] font-bold disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {submitting ? "Placing order…" : `Place order · ${formatINR(total)}`}
+                  {submitting ? "Placing order…" : config?`Place order · ${formatINR(total)}`:"Loading checkout…"}
                 </Button>
                 <p className="text-center text-[0.68rem] text-muted-foreground">
                   By placing the order you agree to be contacted about delivery.

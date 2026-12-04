@@ -1,3 +1,4 @@
+import {connection} from "next/server";
 import { CATALOG } from "@/lib/catalog";
 import type { Product } from "@/lib/types";
 
@@ -12,6 +13,9 @@ const fallback: Product[] = CATALOG.map((c) => ({ ...c, id: c.slug }));
 
 export async function getProducts(): Promise<Product[]> {
   if (isPagesExport) return fallback;
+  // Commercial catalogue must never be generated against the build database.
+  // Keep the dynamic-render signal outside the DB error handler.
+  await connection();
   try {
     const [{ db }, { packAvailability }, { getSettings }] = await Promise.all([
       import("@/lib/db"),

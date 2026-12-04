@@ -16,7 +16,8 @@ import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { asset } from "@/lib/asset";
 import { useCart, cartSubtotal } from "@/lib/cart";
-import { formatINR, FREE_SHIPPING_THRESHOLD, shippingFor } from "@/lib/format";
+import { formatINR } from "@/lib/format";
+import {configuredShipping,useCheckoutConfig} from "@/lib/checkout-config";
 
 export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
   const items = useCart((s) => s.items);
@@ -27,9 +28,10 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
   const clear = useCart((s) => s.clear);
 
   const subtotal = cartSubtotal(items);
-  const shipping = shippingFor(subtotal);
-  const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-  const progress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
+  const {config}=useCheckoutConfig(open);
+  const shipping=config?configuredShipping(subtotal,config):0;
+  const remainingForFree=config?Math.max(0,config.freeShippingThreshold-subtotal):0;
+  const progress=config?config.freeShippingThreshold===0?100:Math.min(100,subtotal/config.freeShippingThreshold*100):0;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -46,7 +48,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
           </SheetDescription>
         </SheetHeader>
 
-        {items.length > 0 && (
+        {items.length > 0 && config && (
           <div className="border-y border-border/70 bg-accent/35 px-4 py-3">
             {remainingForFree > 0 ? (
               <p className="text-xs font-semibold text-forest">
@@ -63,9 +65,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
               className="mt-2 h-2 bg-sand [&>div]:bg-gradient-to-r [&>div]:from-leaf-dark [&>div]:to-leaf"
               aria-label="Progress towards free shipping"
             />
-            <p className="mt-2 text-[0.66rem] font-semibold text-gold-dark">
-              First order? Use code WELCOME50 at checkout for ₹50 off.
-            </p>
+
           </div>
         )}
 
@@ -170,13 +170,13 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
               <div className="flex justify-between text-muted-foreground">
                 <span>Delivery</span>
                 <span className="font-medium text-foreground tabular-nums">
-                  {shipping === 0 ? "Free" : formatINR(shipping)}
+                  {!config?"Calculated at checkout":shipping === 0 ? "Free" : formatINR(shipping)}
                 </span>
               </div>
               <Separator className="my-2" />
               <div className="flex justify-between text-base font-bold text-forest">
                 <span>Total</span>
-                <span className="tabular-nums">{formatINR(subtotal + shipping)}</span>
+                <span className="tabular-nums">{config?formatINR(subtotal + shipping):"Pending delivery fee"}</span>
               </div>
             </div>
             <div className="flex w-full gap-2">

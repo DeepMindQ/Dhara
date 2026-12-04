@@ -66,7 +66,7 @@ function TopBar() {
           </span>
           <div>
             <p className="font-display text-[1rem] font-semibold text-cream">Dhara Business Console</p>
-            <p className="font-cinzel text-[0.58rem] font-bold uppercase tracking-[0.3em] text-gold-light/80">
+            <p className="font-cinzel text-[0.58rem] font-bold uppercase tracking-[0.3em] text-[#f4e5c3]">
               Commerce & operations
             </p>
           </div>

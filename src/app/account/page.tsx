@@ -196,7 +196,7 @@ function StatusTrack({ status }: { status: string }) {
               aria-hidden
             />
           </div>
-          <span className={`text-center text-[0.6rem] leading-tight ${i <= terminal ? "font-semibold text-forest" : "text-forest/50"}`}>
+          <span className={`text-center text-[0.6rem] leading-tight ${i <= terminal ? "font-semibold text-forest" : "text-forest/80"}`}>
             {STATUS_LABEL[s]}
           </span>
         </li>
@@ -439,7 +439,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="font-semibold text-forest">
                           Order #{o.orderNo}
-                          <span className="ml-2 text-sm font-normal text-forest/60">
+                          <span className="ml-2 text-sm font-normal text-forest/85">
                             {o.items.length} item{o.items.length > 1 ? "s" : ""} · {rupees(o.total)}
                           </span>
                         </p>
@@ -524,7 +524,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                     <img src={w.product.image} alt={w.product.name} className="h-20 w-20 rounded-lg object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-forest">{w.product.name}</p>
-                      <p className="text-sm text-forest/60">
+                      <p className="text-sm text-forest/85">
                         from {rupees(Math.min(...w.product.packs.map((p) => p.price)))}
                       </p>
                       <div className="mt-2 flex gap-2">
@@ -579,7 +579,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <p className="font-semibold text-forest">
                         {r.returnNo}
-                        <span className="ml-2 text-sm font-normal text-forest/60">
+                        <span className="ml-2 text-sm font-normal text-forest/85">
                           {r.type === "return" ? "Return" : "Replacement"} · order {r.order.orderNo}
                         </span>
                       </p>
@@ -603,7 +603,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                       <p key={f.refundNo} className="mt-2 text-sm text-forest/80">
                         Refund {f.refundNo} · {rupees(f.amount)} ·{" "}
                         <span className={badgeClass(f.status)}>{f.status}</span>
-                        {f.reference && <span className="ml-1 text-forest/60">ref {f.reference}</span>}
+                        {f.reference && <span className="ml-1 text-forest/85">ref {f.reference}</span>}
                         <a
                           className="ml-2 text-leaf-dark underline"
                           href={`/api/orders/${r.order.orderNo}/invoice?credit=${f.refundNo}`}
@@ -663,7 +663,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <p className="font-semibold text-forest">{n.title}</p>
-                      <p className="text-xs text-forest/50">{new Date(n.createdAt).toLocaleString("en-IN")}</p>
+                      <p className="text-xs text-forest/80">{new Date(n.createdAt).toLocaleString("en-IN")}</p>
                     </div>
                     <p className="mt-0.5 text-sm text-forest/80">{n.body}</p>
                   </div>
@@ -705,7 +705,7 @@ function OrdersTab({ orders, onChanged }: { orders: Order[]; onChanged: () => vo
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="font-semibold text-forest">
                   #{o.orderNo}
-                  <span className="ml-2 text-sm font-normal text-forest/60">
+                  <span className="ml-2 text-sm font-normal text-forest/85">
                     {new Date(o.createdAt).toLocaleDateString("en-IN")} · {o.items.length} item
                     {o.items.length > 1 ? "s" : ""} · {rupees(o.total)}
                   </span>
@@ -769,7 +769,7 @@ function OrderDialog({
               {order.items.map((i) => (
                 <li key={i.id} className="flex justify-between gap-3 text-sm text-forest/85">
                   <span>
-                    {i.name} <span className="text-forest/60">({i.packLabel})</span> × {i.qty}
+                    {i.name} <span className="text-forest/85">({i.packLabel})</span> × {i.qty}
                     {i.qtyReturned > 0 && (
                       <span className="ml-1 text-xs text-red-800">({i.qtyReturned} in return)</span>
                     )}
@@ -1255,7 +1255,7 @@ function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onCha
                   <button
                     onClick={() => setForm({ ...form, isDefault: !form.isDefault })}
                     className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm font-semibold ${
-                      form.isDefault ? "border-leaf-dark bg-leaf/10 text-forest" : "border-cream bg-linen text-forest/60"
+                      form.isDefault ? "border-leaf-dark bg-leaf/10 text-forest" : "border-cream bg-linen text-forest/85"
                     }`}
                     aria-pressed={form.isDefault}
                   >
@@ -1342,7 +1342,7 @@ function SupportTab({ tickets, onChanged }: { tickets: TicketRow[]; onChanged: (
                 </p>
                 <span className={badgeClass(t.status)}>{t.status.replace(/_/g, " ")}</span>
               </div>
-              <p className="mt-1 text-sm text-forest/60">
+              <p className="mt-1 text-sm text-forest/85">
                 {t.category} · updated {new Date(t.updatedAt).toLocaleDateString("en-IN")}
               </p>
             </button>
@@ -1464,7 +1464,7 @@ function TicketThread({
         </DialogHeader>
         {ticket ? (
           <div className="space-y-3">
-            <p className="text-sm text-forest/60">
+            <p className="text-sm text-forest/85">
               {ticket.ticketNo} · {ticket.category}
               {ticket.orderNo ? ` · order ${ticket.orderNo}` : ""} ·{" "}
               <span className={badgeClass(ticket.status)}>{ticket.status.replace(/_/g, " ")}</span>
@@ -1704,7 +1704,7 @@ function EmptyState({
     <div className="rounded-xl border border-dashed border-cream bg-background/60 p-10 text-center">
       <Icon className="mx-auto h-8 w-8 text-forest/35" aria-hidden />
       <p className="mt-2 font-display text-lg text-forest/80">{title}</p>
-      <p className="mx-auto mt-1 max-w-sm text-sm text-forest/60">{body}</p>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-forest/85">{body}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

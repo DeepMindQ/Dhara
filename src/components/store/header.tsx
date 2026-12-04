@@ -63,11 +63,11 @@ export function Header() {
             Harvest Sale — flat ₹50 off your first order
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/10 px-2.5 py-0.5 text-[0.66rem] font-bold uppercase tracking-widest text-gold">
-            code: WELCOME50
+            See available offers at checkout
           </span>
           <span className="hidden items-center gap-1.5 sm:inline-flex">
             <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-            COD · Sulphur-free · FREE delivery above ₹999
+            Delivery options confirmed at checkout
           </span>
         </p>
       </div>
