@@ -67,7 +67,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const input = parsed.data;
 
     await ensureCategory(tx,input.category??product.category,input.isActive??product.isActive);await validateCatalogueMedia(tx,input.image??product.image,input.gallery??product.gallery);
-    if(input.packs){const old=JSON.parse(product.packs) as {id:string}[];const removed=old.filter(pk=>!input.packs!.some(n=>n.id===pk.id)).map(pk=>pk.id);if(removed.length&&(await tx.productBatch.count({where:{productId:product.id,packId:{in:removed}}})||await tx.orderItem.count({where:{productId:product.id,packId:{in:removed}}})))return json({error:"Cannot remove a variant with batch history"},409);}
+    if(input.packs){const old=JSON.parse(product.packs) as {id:string}[];const removed=old.filter(pk=>!input.packs!.some(n=>n.id===pk.id)).map(pk=>pk.id);if(removed.length&&(await tx.productBatch.count({where:{productId:product.id,packId:{in:removed}}})||await tx.orderItem.count({where:{productId:product.id}})))return json({error:"Cannot remove a variant with batch or order history"},409);}
     const updated = await tx.product.update({
       where: { id: product.id },
       data: {
