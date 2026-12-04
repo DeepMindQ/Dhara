@@ -1,3 +1,4 @@
+import {PREVIEW_STORE,type PublicStore} from "@/lib/public-store";
 import { Logo } from "./logo";
 import { asset } from "@/lib/asset";
 import { Sun, Droplets, Leaf, Phone, Mail, MapPin, Heart } from "lucide-react";
@@ -31,7 +32,7 @@ const NAV = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export function Footer() {
+export function Footer({info=PREVIEW_STORE}:{info?:PublicStore}) {
   return (
     <footer className="relative mt-auto bg-espresso-deep text-cream/80 wood-grain">
       <div
@@ -51,14 +52,14 @@ export function Footer() {
               the farms of Andhra Pradesh &amp; Telangana — delivered pure.
             </p>
             <ul className="mt-6 flex flex-col gap-2 text-[0.78rem] text-cream/60">
-              <li className="flex items-center gap-2">
+              {info.phone&&<li className="flex items-center gap-2">
                 <Phone className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-                <span className="select-all">+91 90000 00000</span>
-              </li>
-              <li className="flex items-center gap-2">
+                <span className="select-all">{info.phone}</span>
+              </li>}
+              {info.email&&<li className="flex items-center gap-2">
                 <Mail className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-                <span className="select-all">hello@dharanaturals.in</span>
-              </li>
+                <span className="select-all">{info.email}</span>
+              </li>}
               <li className="flex items-center gap-2">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
                 Anantapur · Tiptur · Vijayawada · Guntur · Hyderabad
@@ -71,7 +72,7 @@ export function Footer() {
               Explore
             </h3>
             <ul className="mt-4 flex flex-col gap-2.5">
-              {NAV.map((n) => (
+              {NAV.filter(n=>process.env.NEXT_PUBLIC_BACKEND!=="1"||n.href!=="#reviews").map((n) => (
                 <li key={n.href}>
                   <a
                     href={n.href}
@@ -140,6 +141,7 @@ export function Footer() {
               ["/policies/shipping", "Shipping"],
               ["/policies/cancellation", "Cancellation"],
               ["/policies/refund", "Refunds"],
+              ["/policies/returns", "Returns"],
             ].map(([href, label]) => (
               <Link
                 key={href}
@@ -150,7 +152,7 @@ export function Footer() {
               </Link>
             ))}
             <span className="flex items-center gap-1.5 text-[0.74rem] text-cream/50">
-              Free delivery over ₹999 · COD available
+              {info.deliveryNote}
               <Heart className="h-3 w-3 text-coral" aria-hidden="true" />
             </span>
           </nav>

@@ -3,22 +3,19 @@
 import * as React from "react";
 import { MessageCircle } from "lucide-react";
 
-const WA_NUMBER = "919000000000";
-const WA_LINK = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(
-  "Hi Dhara Naturals! I'd like to order your wood-pressed oils."
-)}`;
+import {whatsappLink} from "@/lib/public-store";
 
 // Floating WhatsApp order button — the single most effective CTA for
 // small Indian D2C food brands. Bottom-right, above the fold, always
 // one tap from a real conversation.
-export function WhatsAppFab() {
+export function WhatsAppFab({number=""}:{number?:string}) {
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
-  if (!mounted) return null;
+  if (!mounted||!number) return null;
 
   return (
     <a
-      href={WA_LINK}
+      href={whatsappLink(number)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat with Dhara Naturals on WhatsApp"
