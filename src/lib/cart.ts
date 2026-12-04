@@ -50,7 +50,7 @@ export const useCart = create<CartState>()(
             ],
           };
         }),
-      addBundle:b=>set({items:[{key:"bundle:"+b.id,productId:"bundle:"+b.id,slug:"",name:b.name,image:b.image,packId:"bundle",packLabel:"Bundle pack",packSub:"Component products",unitPrice:b.price,qty:1,maxQty:Math.min(20,Math.max(1,b.available??1))}],cartOpen:true}),
+      addBundle:b=>set(state=>{const key="bundle:"+b.id,existing=state.items.find(i=>i.key===key),maxQty=Math.min(20,Math.max(1,b.available??1));const item:CartItem={key,productId:key,slug:"",name:b.name,image:b.image,packId:"bundle",packLabel:"Bundle pack",packSub:"Component products",unitPrice:b.price,qty:Math.min(maxQty,(existing?.qty??0)+1),maxQty};return {items:existing?state.items.map(i=>i.key===key?item:i):[...state.items,item],cartOpen:true};}),
       setQty: (key, qty) =>
         set((state) => ({
           items:

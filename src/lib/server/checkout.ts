@@ -23,10 +23,11 @@ import { audit } from "@/lib/server/audit";
 import { getSettings } from "@/lib/server/settings";
 import { env } from "@/lib/env";
 import { z } from "zod";
-import { createHash } from "node:crypto";
+import { createHash,randomUUID } from "node:crypto";
+import {mixedBundleMoney,quantityShare,type ItemValue} from "@/lib/server/bundle-accounting";
 import { isServiceablePin } from "@/lib/server/serviceability";
 import { orderMoney } from "@/lib/server/order-money";
-import {bundleEnabled,bundleQuote,bundleDiscount,type BundlePlan} from "@/lib/bundle-commerce";
+import {bundleEnabled,bundleQuote,type BundlePlan} from "@/lib/bundle-commerce";
 import {paise,validMoney,sumPaise} from "@/lib/money";
 
 const itemSchema = z.object({
@@ -92,16 +93,26 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       lineTotal: number;
     }[] = [];
 
-    const bundleItem=input.items.find(i=>i.productId.startsWith("bundle:"));
-    let bundleRow:{key:string;value:string}|null=null;
-    let bundleNet:number|null=null;
-    let resolvedItems:{productId:string;packId:string;qty:number}[]=input.items;
-    if(bundleItem){
-      if(!bundleEnabled()||offline||input.items.length!==1||input.couponCode||bundleItem.packId!=="bundle")return json({error:"Bundle orders require a single bundle type and cannot use coupons"},400);
-      bundleRow=await db.setting.findUnique({where:{key:"bundle-plan:"+bundleItem.productId.slice(7)}});
-      if(!bundleRow)return json({error:"Bundle unavailable"},409);
-      try{const plan=JSON.parse(bundleRow.value) as BundlePlan;const q=bundleQuote(plan,bundleItem.qty,bundleItem.expectedUnitPrice);resolvedItems=q.items;bundleNet=q.netPaise;}catch(e){return json({error:(e as Error).message},409);}
+    const bundleItems=input.items.filter(i=>i.productId.startsWith("bundle:"));
+    const bundleRows:{key:string;value:string}[]=[];
+    const bundles:{plan:BundlePlan;quantity:number;netPaise:number}[]=[];
+    type Group={items:{productId:string;packId:string;qty:number}[];netPaise?:number};
+    const groups:Group[]=[];
+    const direct=input.items.filter(i=>!i.productId.startsWith("bundle:"));
+    if(direct.length)groups.push({items:direct});
+    if(bundleItems.length){
+      if(!bundleEnabled()||offline||input.couponCode||bundleItems.some(i=>i.packId!=="bundle"))return json({error:"Bundle checkout is available online without additional coupons"},400);
+      if(new Set(bundleItems.map(i=>i.productId)).size!==bundleItems.length)return json({error:"Combine duplicate bundles"},400);
+      for(const it of bundleItems){
+        const row=await db.setting.findUnique({where:{key:"bundle-plan:"+it.productId.slice(7)}});
+        if(!row)return json({error:"Bundle unavailable"},409);
+        try{const plan=JSON.parse(row.value) as BundlePlan,q=bundleQuote(plan,it.qty,it.expectedUnitPrice);bundleRows.push(row);bundles.push({plan,quantity:it.qty,netPaise:q.netPaise});groups.push({items:q.items,netPaise:q.netPaise});}catch(e){return json({error:(e as Error).message},409);}
+      }
     }
+    const resolvedGroups:{lines:(typeof lines)[number][];netPaise?:number}[]=[];
+    for(const group of groups){
+    const groupLines:(typeof lines)[number][]=[];
+    const resolvedItems=group.items;
     for (const it of resolvedItems) {
       const product = await db.product.findFirst({
         where: { OR: [{ id: it.productId }, { slug: it.productId }] },
@@ -112,10 +123,10 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       const pack = packs.find((p) => p.id === it.packId);
       if (!pack) return json({ error: `Unknown pack for ${product.name}` }, 400);
       if (!validMoney(pack.price) || pack.price < 0.01 || pack.price > 1000000) return json({error:"Product price unavailable"},409);
-      const prior = lines.find(l=>l.productId===product.id && l.packId===it.packId);
+      const prior = groupLines.find(l=>l.productId===product.id && l.packId===it.packId);
       if (prior) return json({error:"Duplicate product pack; combine quantities before checkout"},400);
       const lineTotal = paise(pack.price)*it.qty/100;
-      lines.push({
+      groupLines.push({
         productId: product.id,
         category:product.category,
         packId: it.packId,
@@ -130,11 +141,16 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       });
     }
 
+    resolvedGroups.push({lines:groupLines,netPaise:group.netPaise});
+    }
+    let mixed:ReturnType<typeof mixedBundleMoney>|null=null;
+    if(bundles.length){
+      try{mixed=mixedBundleMoney(resolvedGroups,0);}catch(e){return json({error:(e as Error).message},409);}
+      for(const line of mixed.lines){const original=resolvedGroups.flatMap(g=>g.lines).find(l=>l.productId===line.productId&&l.packId===line.packId)!;lines.push({...original,qty:line.qty,lineTotal:line.lineTotal});}
+    }else lines.push(...resolvedGroups.flatMap(g=>g.lines));
     subtotal=sumPaise(lines.map(l=>l.lineTotal))/100;
-    const shipping = await shippingFor(bundleNet===null?subtotal:bundleNet/100);
-
-    let discount = 0;
-    if(bundleNet!==null){try{discount=bundleDiscount(paise(subtotal),bundleNet);}catch(e){return json({error:(e as Error).message},409);}}
+    const shipping = await shippingFor(mixed?mixed.money.totalPaise/100:subtotal);
+    let discount=mixed?mixed.money.discountPaise/100:0;
     let couponCode: string | null = null;
     let couponId: string | undefined;
     const couponContext={lines,customerId:!offline&&user?.role==="CUSTOMER"?user.id:null};
@@ -150,7 +166,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       }
     }
 
-    const money = orderMoney(lines,discount,shipping);
+    const money = mixed?mixedBundleMoney(resolvedGroups,shipping).money:orderMoney(lines,discount,shipping);
     const taxTotal = money.merchandiseTaxPaise/100;
     const total = money.totalPaise/100;
     if(total<=0 || money.totalPaise>2147483647) return json({error:"Order amount outside supported range"},400);
@@ -180,10 +196,9 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
             }
           }
           if(user?.id)await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"customer-commerce:"+user.id}))`;
-          if(bundleRow){
+          if(bundleRows.length){
             await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"bundle-plan:"}))`;
-            const fresh=await tx.setting.findUnique({where:{key:bundleRow.key}});
-            if(!fresh||fresh.value!==bundleRow.value||!bundleEnabled())throw json({error:"Bundle changed; review your basket"},409);
+            for(const row of bundleRows){const fresh=await tx.setting.findUnique({where:{key:row.key}});if(!fresh||fresh.value!==row.value||!bundleEnabled())throw json({error:"Bundle changed; review your basket"},409);}
           }
           for(const pid of [...new Set(lines.map(l=>l.productId))].sort()){
             await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${pid} FOR SHARE`;
@@ -215,9 +230,11 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
           }
 
           // One order item per (line, batch) slice — exact recall traceability.
+          const itemValues:ItemValue[]=[];
           const itemRows = allocations.flatMap((alloc) => {
             const line = lines.find((l) => l.productId === alloc.productId && l.packId === alloc.packId)!;
-            return alloc.slices.map((slice) => ({
+            let offset=0;const lineIndex=lines.indexOf(line);
+            return alloc.slices.map((slice) => {const id=randomUUID();if(mixed){itemValues.push({id,qty:slice.qty,netPaise:quantityShare(money.items[lineIndex].netPaise,line.qty,offset,slice.qty)});offset+=slice.qty;}return ({id,
               productId: line.productId,
               name: line.name,
               packLabel: line.packLabel,
@@ -230,7 +247,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
               batchId: slice.batchId,
               batchCode: slice.batchCode,
               bestBefore: slice.bestBefore,
-            }));
+            });});
           });
 
           const created=await tx.order.create({
@@ -254,7 +271,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
               shipping,
               discount,
               taxTotal,
-              financialSnapshot: JSON.stringify({...money,...(bundleRow&&bundleItem?{bundle:{plan:JSON.parse(bundleRow.value),quantity:bundleItem.qty,netPaise:bundleNet}}:{})}),
+              financialSnapshot: JSON.stringify({...money,...(bundles.length?{bundles,itemValues,...(bundles.length===1?{bundle:bundles[0]}:{})}:{})}),
               total,
               status,
               expectedDelivery: eta,
@@ -299,7 +316,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
         : `Your order of ₹${total} is awaiting payment.`
     );
     await audit(offline?.actor??null, "order.create", "order", order.id, {
-      after: { orderNo: order.orderNo, total, paymentMethod: input.paymentMethod,...(bundleRow?{bundle:JSON.parse(bundleRow.value),quantity:bundleItem?.qty}: {}) },
+      after: { orderNo: order.orderNo, total, paymentMethod: input.paymentMethod,...(bundles.length?{bundles}: {}) },
     });
 
     return checkoutResponse(order,false);
