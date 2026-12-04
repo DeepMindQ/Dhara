@@ -19,6 +19,7 @@ type ReturnRow = {
   comment: string | null;
   status: string;
   refundable: number;
+  replacementShipment?: string|null;
   adminNote: string | null;
   createdAt: string;
   processedAt: string | null;
@@ -54,6 +55,8 @@ export function ReturnsTab() {
   const [loading, setLoading] = React.useState(true);
   const [open, setOpen] = React.useState<ReturnRow | null>(null);
   const [note, setNote] = React.useState("");
+  const [replacementCourier,setReplacementCourier]=React.useState("");
+  const [replacementTracking,setReplacementTracking]=React.useState("");
   const [busy, setBusy] = React.useState(false);
   const pageSize = 20;
 
@@ -99,7 +102,7 @@ export function ReturnsTab() {
         q={q}
         setQ={setQ}
         placeholder="Search return no, order, customer…"
-        statuses={["requested", "approved", "rejected", "picked_up", "completed", "cancelled"]}
+        statuses={["requested", "approved", "rejected", "picked_up", "replacement_shipped", "completed", "cancelled"]}
         status={status}
         setStatus={setStatus}
       />
@@ -129,7 +132,7 @@ export function ReturnsTab() {
                       key={r.id}
                       onClick={() => {
                         setOpen(r);
-                        setNote(r.adminNote ?? "");
+                        setNote(r.adminNote ?? "");setReplacementCourier("");setReplacementTracking("");
                       }}
                       className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
                     >
@@ -229,16 +232,13 @@ export function ReturnsTab() {
                     <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act(open, "picked_up")}>
                       Mark picked up
                     </Button>
-                    <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act(open, "completed")}>
-                      Complete
-                    </Button>
+                    <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act(open, "cancelled")}>Cancel request</Button>
                   </>
                 )}
-                {open.status === "picked_up" && (
-                  <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act(open, "completed")}>
-                    Complete {open.type === "return" ? "& create refund" : "replacement"}
-                  </Button>
-                )}
+                {open.status==="picked_up"&&open.type==="return"&&<Button disabled={busy} onClick={()=>void act(open,"completed")}>Accept return & create refund</Button>}
+                {open.status==="picked_up"&&open.type==="replacement"&&<div className="w-full space-y-2"><Label>Replacement courier</Label><Input value={replacementCourier} onChange={e=>setReplacementCourier(e.target.value)}/><Label>Replacement tracking number</Label><Input value={replacementTracking} onChange={e=>setReplacementTracking(e.target.value)}/><Button disabled={busy||!replacementCourier.trim()||!replacementTracking.trim()} onClick={()=>void act(open,"replacement_shipped",{courier:replacementCourier,trackingNumber:replacementTracking})}>Allocate stock & record dispatch</Button></div>}
+                {open.replacementShipment&&<p className="w-full text-xs">Replacement: {JSON.parse(open.replacementShipment).courier} · {JSON.parse(open.replacementShipment).trackingNumber}</p>}
+                {open.status==="replacement_shipped"&&<Button disabled={busy} onClick={()=>void act(open,"completed")}>Confirm replacement delivered</Button>}
               </div>
             </div>
           </DialogContent>

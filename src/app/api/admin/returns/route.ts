@@ -8,6 +8,8 @@ import { notify } from "@/lib/server/notify";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { planAndReserveBatches, InsufficientStockError, StockConflictError } from "@/lib/server/inventory";
+import { getSettings } from "@/lib/server/settings";
 import { queueBusinessEmail } from "@/lib/server/outbox";
 
 export async function GET(req: Request) {
@@ -62,7 +64,9 @@ export async function GET(req: Request) {
 }
 
 const patchSchema = z.object({
-  status: z.enum(["approved", "rejected", "picked_up", "completed", "cancelled"]),
+  status: z.enum(["approved", "rejected", "picked_up", "replacement_shipped", "completed", "cancelled"]),
+  courier:z.string().trim().min(2).max(60).optional(),
+  trackingNumber:z.string().trim().min(3).max(80).optional(),
   adminNote: z.string().trim().max(500).optional(),
   createRefund: z.boolean().optional(),
 });
@@ -83,10 +87,11 @@ export async function PATCH(req: Request) {
     if (!parsed.success) return json({ error: "Invalid update" }, 400);
     const input = parsed.data;
 
+    const settings=await getSettings();
     const refund=await db.$transaction(async tx=>{
       await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${request.orderId} FOR UPDATE`;
       const current=await tx.returnRequest.findUniqueOrThrow({where:{id},include:{refunds:true,order:{include:{items:true}}}});
-      const transitions:Record<string,string[]>={requested:["approved","rejected","cancelled"],approved:["picked_up","cancelled"],picked_up:["completed"]};
+      const transitions:Record<string,string[]>={requested:["approved","rejected","cancelled"],approved:["picked_up","cancelled"],picked_up:current.type==="replacement"?["replacement_shipped"]:["completed"],replacement_shipped:["completed"]};
       if(!(transitions[current.status]??[]).includes(input.status))throw json({error:"Return status changed or transition unavailable"},409);
       if(["rejected","cancelled"].includes(input.status)){
         if(current.refunds.length||!current.allocationSnapshot)throw json({error:"Legacy or financial exception; review manually"},409);
@@ -95,6 +100,24 @@ export async function PATCH(req: Request) {
           const changed=await tx.orderItem.updateMany({where:{id:item.id,orderId:current.orderId,qtyReturned:{gte:item.qty}},data:{qtyReturned:{decrement:item.qty}}});
           if(changed.count!==1)throw json({error:"Return quantity reconciliation required"},409);
         }
+      }
+      let shipment:string|undefined;
+      if(input.status==="replacement_shipped"){
+        if(!input.courier||!input.trackingNumber||!current.allocationSnapshot||current.replacementShipment)throw json({error:"Replacement requires tracking and valid original allocations"},400);
+        const requested=JSON.parse(current.allocationSnapshot) as {id:string;qty:number}[];
+        const grouped=new Map<string,{productId:string;packId:string;qty:number}>();
+        for(const line of requested){
+          const original=current.order.items.find(i=>i.id===line.id);
+          if(!original?.batchId||!original.productId)throw json({error:"Original batch not available; manual traceability review required"},409);
+          const batch=await tx.productBatch.findUnique({where:{id:original.batchId}});
+          if(!batch)throw json({error:"Original batch missing"},409);
+          const key=original.productId+":"+batch.packId;
+          const old=grouped.get(key);grouped.set(key,{productId:original.productId,packId:batch.packId,qty:(old?.qty??0)+line.qty});
+        }
+        try{
+          const allocations=await planAndReserveBatches(tx,[...grouped.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,v])=>v),settings.minShelfLifeDays);
+          shipment=JSON.stringify({courier:input.courier,trackingNumber:input.trackingNumber,dispatchedAt:new Date(),allocations});
+        }catch(e){if(e instanceof InsufficientStockError||e instanceof StockConflictError)throw json({error:"Replacement stock unavailable; refresh inventory"},409);throw e;}
       }
       let refund:{refundNo:string}|null=null;
       // No refund execution before the returned goods are received and accepted.
@@ -106,12 +129,12 @@ export async function PATCH(req: Request) {
         if((prior._sum.amount??0)+current.refundable>payment.amount)throw json({error:"Refund exceeds remaining payment"},409);
         refund=await tx.refund.create({data:{refundNo:"RFD-"+randomUUID(),paymentId:payment.id,returnId:current.id,orderId:current.orderId,amount:current.refundable,status:"pending",method:payment.gateway==="razorpay"?"original":"bank"}});
       }
-      await tx.returnRequest.update({where:{id},data:{status:input.status,adminNote:input.adminNote??current.adminNote,processedAt:new Date()}});
+      await tx.returnRequest.update({where:{id},data:{status:input.status,adminNote:input.adminNote??current.adminNote,processedAt:new Date(),...(shipment?{replacementShipment:shipment}:{}),...(current.type==="replacement"&&input.status==="completed"?{replacementDeliveredAt:new Date()}: {})}});
       if(input.status==="completed"&&current.type==="return"&&current.order.items.every(i=>i.qtyReturned+i.qtyCancelled>=i.qty)){
         // All remaining units have been returned; partial returns keep delivered status.
         await tx.order.update({where:{id:current.orderId},data:{status:"returned"}});
       }
-      await queueBusinessEmail(tx,"return:"+id+":"+input.status,current.order.email,"return_update",{name:current.order.customerName,type:current.type,returnNo:current.returnNo,status:input.status,note:input.adminNote??""});
+      await queueBusinessEmail(tx,"return:"+id+":"+input.status,current.order.email,"return_update",{name:current.order.customerName,type:current.type,returnNo:current.returnNo,status:input.status,note:shipment?`Courier ${input.courier}; tracking ${input.trackingNumber}`:input.adminNote??""});
       return refund;
     });
 

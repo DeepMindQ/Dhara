@@ -290,6 +290,8 @@ model ReturnRequest {
   photos      String? // JSON array of upload URLs
   items       String // JSON: [{name,packLabel,qty}]
   allocationSnapshot String? // exact item IDs and quantities reserved
+  replacementShipment String? // immutable dispatch evidence and batch allocation
+  replacementDeliveredAt DateTime?
   status      String // requested | approved | rejected | picked_up | completed
   refundable  Int       @default(0)
   adminNote   String?

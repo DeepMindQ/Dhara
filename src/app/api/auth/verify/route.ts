@@ -13,7 +13,7 @@ import {
 import { issueOtp, verifyOtp } from "@/lib/server/otp";
 import { revokeAllSessions } from "@/lib/server/auth";
 import { audit } from "@/lib/server/audit";
-import { sendTemplateEmail } from "@/lib/server/email";
+import { queueBusinessEmail } from "@/lib/server/outbox";
 import { getSettings } from "@/lib/server/settings";
 import { z } from "zod";
 import { cookies } from "next/headers";
@@ -81,17 +81,12 @@ export async function POST(req: Request) {
       if (!candidate || !candidate.isActive || candidate.role !== "CUSTOMER" || !candidate.isVerified) return json({ error: "Invalid reset request" }, 400);
       const result = await verifyOtp(body.data.email, "reset", body.data.code);
       if (!result.ok) return json({ error: result.error ?? "That code is wrong or has expired" }, 400);
-      // Update password and epoch atomically.
-      const user = await db.user.update({
-        where: { id: candidate.id },
-        data: { passwordHash: hashPassword(body.data.password), sessionEpoch: { increment: 1 } },
+      const settings=await getSettings();
+      const user=await db.$transaction(async tx=>{
+        const changed=await tx.user.update({where:{id:candidate.id},data:{passwordHash:hashPassword(body.data.password),sessionEpoch:{increment:1}}});
+        await queueBusinessEmail(tx,"security:"+changed.id+":"+changed.sessionEpoch,changed.email,"account_security",{name:changed.name,event:"Your password was reset. If this wasn't you, contact support immediately.",supportEmail:settings.supportEmail});
+        return changed;
       });
-      const settings = await getSettings();
-      void sendTemplateEmail(user.email, "account_security", {
-        name: user.name,
-        event: "Your password was reset. If this wasn't you, contact support immediately.",
-        supportEmail: settings.supportEmail,
-      }).catch(() => undefined);
       await audit(null, "user.password.reset", "user", user.id);
       const res = json({
         ok: true,
@@ -115,9 +110,13 @@ export async function POST(req: Request) {
         return json({ error: "Current password is wrong" }, 400);
       // Bumping the epoch logs out every device except this one (we re-issue
       // a fresh session cookie below).
-      const updated = await db.user.update({
-        where: { id: user.id },
-        data: { passwordHash: hashPassword(body.data.password), sessionEpoch: { increment: 1 } },
+      const settings=await getSettings();
+      const updated=await db.$transaction(async tx=>{
+        const changed=await tx.user.updateMany({where:{id:user.id,sessionEpoch:row.sessionEpoch,passwordHash:row.passwordHash},data:{passwordHash:hashPassword(body.data.password),sessionEpoch:{increment:1}}});
+        if(changed.count!==1)throw json({error:"Account changed; sign in again"},409);
+        const fresh=await tx.user.findUniqueOrThrow({where:{id:user.id}});
+        await queueBusinessEmail(tx,"security:"+fresh.id+":"+fresh.sessionEpoch,fresh.email,"account_security",{name:fresh.name,event:"Your password was changed.",supportEmail:settings.supportEmail});
+        return fresh;
       });
       await audit(user, "user.password.change", "user", user.id);
       const res = json({ ok: true });

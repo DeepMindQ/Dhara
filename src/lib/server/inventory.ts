@@ -8,6 +8,8 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import {queueBusinessEmail} from "./outbox";
+import {getSettings} from "./settings";
 
 export type Tx = Prisma.TransactionClient;
 
@@ -182,6 +184,7 @@ export async function batchAffectedOrders(batchId: string) {
 
 /** Marks a batch recalled and returns affected orders for notification. */
 export async function recallBatch(batchId: string, note: string) {
+  const settings=await getSettings();
   const [batch, affected] = await db.$transaction(async (tx) => {
     const batch = await tx.productBatch.update({
       where: { id: batchId },
@@ -194,6 +197,11 @@ export async function recallBatch(batchId: string, note: string) {
         order: { select: { id: true, orderNo: true, status: true, userId: true } },
       },
     });
+    const product=await tx.product.findUnique({where:{id:batch.productId}});
+    const orders=await tx.order.findMany({where:{items:{some:{batchId}}},select:{id:true,orderNo:true,email:true,customerName:true}});
+    const replacements=await tx.returnRequest.findMany({where:{replacementShipment:{contains:batchId}},include:{order:{select:{id:true,orderNo:true,email:true,customerName:true}}}});
+    for(const row of replacements)orders.push(row.order);
+    for(const order of orders)await queueBusinessEmail(tx,"recall:"+batch.id+":"+order.id,order.email,"recall_notice",{name:order.customerName,productName:product?.name??"product",batchCode:batch.batchCode,reason:note,supportEmail:settings.supportEmail,orderNo:order.orderNo});
     return [batch, affected] as const;
   });
   return { batch, affected };

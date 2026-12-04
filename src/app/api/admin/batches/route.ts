@@ -8,8 +8,6 @@ import { audit } from "@/lib/server/audit";
 import { packsOf } from "@/lib/server/orders";
 import { batchAffectedOrders, recallBatch } from "@/lib/server/inventory";
 import { notify } from "@/lib/server/notify";
-import { sendTemplateEmail } from "@/lib/server/email";
-import { getSettings } from "@/lib/server/settings";
 import { z } from "zod";
 import { env } from "@/lib/env";
 
@@ -163,7 +161,6 @@ export async function PATCH(req: Request) {
         input.note ?? "Recalled by the store"
       );
       const product = await db.product.findUnique({ where: { id: batch.productId } });
-      const settings = await getSettings();
       // Notify every customer whose order contains this batch (recall notice).
       const notified = new Map<string, { orderNo: string; userId: string | null; email: string | null }>();
       for (const item of affected) {
@@ -182,24 +179,6 @@ export async function PATCH(req: Request) {
           `Recall notice: ${product?.name ?? "a product you ordered"}`,
           `Batch ${batch.batchCode} of ${product?.name ?? "a product"} has been recalled. Please stop using it and contact support for a free replacement.`
         );
-      }
-      // Emails by order address (covers guest checkouts too).
-      const affectedOrders = await db.orderItem.findMany({
-        where: { batchId: batch.id },
-        select: { order: { select: { email: true, customerName: true, orderNo: true } } },
-      });
-      const seen = new Set<string>();
-      for (const row of affectedOrders) {
-        if (!row.order.email || seen.has(row.order.email)) continue;
-        seen.add(row.order.email);
-        void sendTemplateEmail(row.order.email, "recall_notice", {
-          name: row.order.customerName,
-          productName: product?.name ?? "product",
-          batchCode: batch.batchCode,
-          reason: input.note ? ` (${input.note})` : "",
-          orderNo: row.order.orderNo,
-          supportEmail: settings.supportEmail,
-        }).catch(() => undefined);
       }
       await audit(actor, `batch.${input.action}`, "productBatch", batch.id, {
         before: { status: batch.status },

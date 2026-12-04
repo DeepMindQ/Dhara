@@ -76,17 +76,10 @@ export async function PATCH(req: Request) {
 
     if (input.action === "reply") {
       if (!input.message) return json({ error: "Message required" }, 400);
-      const message = await db.ticketMessage.create({
-        data: {
-          ticketId: ticket.id,
-          sender: "admin",
-          authorName: actor.name,
-          body: input.message,
-        },
-      });
-      await db.supportTicket.update({
-        where: { id: ticket.id },
-        data: { status: "in_progress", updatedAt: new Date() },
+      const message=await db.$transaction(async tx=>{
+        const updated=await tx.supportTicket.updateMany({where:{id:ticket.id,status:{in:["open","in_progress"]}},data:{status:"in_progress",updatedAt:new Date()}});
+        if(updated.count!==1)throw json({error:"Ticket closed; reopen explicitly before replying"},409);
+        return tx.ticketMessage.create({data:{ticketId:ticket.id,sender:"admin",authorName:actor.name,body:input.message!}});
       });
       await notify(
         ticket.userId,
@@ -108,12 +101,12 @@ export async function PATCH(req: Request) {
     }
 
     if (input.action === "status" && input.status) {
-      await db.supportTicket.update({
-        where: { id: ticket.id },
-        data: { status: input.status, updatedAt: new Date() },
-      });
+      const transitions:Record<string,string[]>={open:["in_progress","resolved","closed"],in_progress:["open","resolved","closed"],resolved:["open","closed"],closed:[]};
+      if(!(transitions[ticket.status]??[]).includes(input.status))return json({error:"Invalid ticket status transition"},409);
+      const changed=await db.supportTicket.updateMany({where:{id:ticket.id,status:ticket.status},data:{status:input.status,updatedAt:new Date()}});
+      if(changed.count!==1)return json({error:"Ticket changed; refresh"},409);
       if (["resolved", "closed"].includes(input.status)) {
-        await notify(ticket.userId, "ticket", `Ticket ${ticket.ticketNo} ${input.status}`, "Your support ticket has been closed. Reply anytime to reopen.");
+        await notify(ticket.userId, "ticket", `Ticket ${ticket.ticketNo} ${input.status}`, "Your support ticket has been updated. Contact support or raise a new ticket if further help is needed.");
       }
       await audit(actor, "ticket.status", "ticket", ticket.id, {
         before: { status: ticket.status },

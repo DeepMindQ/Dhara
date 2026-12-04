@@ -123,6 +123,7 @@ type ReturnRow = {
   reason: string;
   status: string;
   refundable: number;
+  replacementShipment?: string|null;
   createdAt: string;
   adminNote: string | null;
   order: { orderNo: string };
@@ -578,6 +579,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                     </div>
                     <p className="mt-1 text-sm text-forest/80">
                       {r.reason}
+                      {r.replacementShipment&&<p className="text-xs">Replacement tracking: {JSON.parse(r.replacementShipment).courier} · {JSON.parse(r.replacementShipment).trackingNumber}</p>}
                       {r.refundable > 0 && (
                         <span className="ml-2 font-semibold text-leaf-dark">
                           {r.type === "return" ? `expected refund ${rupees(r.refundable)}` : "replacement"}

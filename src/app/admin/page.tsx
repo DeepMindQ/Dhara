@@ -26,6 +26,7 @@ import { StaffTab } from "@/components/admin/staff";
 import { AuditTab } from "@/components/admin/audit";
 import { SettingsTab } from "@/components/admin/settings";
 import { ReviewsTab } from "@/components/admin/reviews";
+import { EmailOutboxTab } from "@/components/admin/email-outbox";
 import { api } from "@/components/admin/shared";
 
 type Me = {
@@ -145,6 +146,7 @@ function AdminShell() {
     ["users", "Staff & Roles", "users", <StaffTab key="us" meId={me.id} />],
     ["audit", "Audit log", "audit", <AuditTab key="au" />],
     ["settings", "Settings", "settings", <SettingsTab key="se" />],
+    ...(me.role==="SUPER_ADMIN"?[["email-outbox","Email Delivery","settings",<EmailOutboxTab key="eo"/>] as [string,string,string,React.ReactNode]]:[]),
   ];
 
   const visible = TABS.filter(([, , module]) => can(module));

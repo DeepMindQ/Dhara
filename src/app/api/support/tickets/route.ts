@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { json, guarded, requireUser } from "@/lib/server/auth";
 import { notify } from "@/lib/server/notify";
 import { z } from "zod";
+import {randomUUID} from "node:crypto";
 
 const createSchema = z.object({
   subject: z.string().trim().min(5).max(120),
@@ -55,17 +56,10 @@ export async function POST(req: Request) {
       if (!ticket) return json({ error: "Ticket not found" }, 404);
       if (["resolved", "closed"].includes(ticket.status))
         return json({ error: "This ticket is closed — raise a new one" }, 409);
-      const message = await db.ticketMessage.create({
-        data: {
-          ticketId: ticket.id,
-          sender: "customer",
-          authorName: user.name,
-          body: parsed.data.message,
-        },
-      });
-      await db.supportTicket.update({
-        where: { id: ticket.id },
-        data: { status: "open", updatedAt: new Date() },
+      const message=await db.$transaction(async tx=>{
+        const updated=await tx.supportTicket.updateMany({where:{id:ticket.id,userId:user.id,status:{in:["open","in_progress"]}},data:{status:"open",updatedAt:new Date()}});
+        if(updated.count!==1)throw json({error:"Ticket closed or changed"},409);
+        return tx.ticketMessage.create({data:{ticketId:ticket.id,sender:"customer",authorName:user.name,body:parsed.data.message}});
       });
       return json({ message }, 201);
     }
@@ -74,7 +68,8 @@ export async function POST(req: Request) {
     if (!parsed.success) return json({ error: "Please check the ticket form" }, 400);
     const input = parsed.data;
 
-    const newTicketNo = `TKT-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+    if(input.orderNo&&!await db.order.findFirst({where:{orderNo:input.orderNo,userId:user.id}}))return json({error:"Order not found in your account"},404);
+    const newTicketNo = "TKT-"+randomUUID();
     const ticket = await db.supportTicket.create({
       data: {
         ticketNo: newTicketNo,

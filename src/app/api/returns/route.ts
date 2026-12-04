@@ -78,7 +78,7 @@ export async function POST(req: Request) {
       if(!order)throw json({error:"Order not found"},404);
       if(order.status!=="delivered")throw json({error:"Returns can be raised after delivery"},409);
       if((env.isProduction&&!order.deliveredAt)||(order.deliveredAt&&Date.now()-+order.deliveredAt>settings.returnWindowDays*86400000))throw json({error:"Return window closed or delivery date unavailable; contact support"},409);
-      if(await tx.returnRequest.findFirst({where:{orderId:order.id,status:{in:["requested","approved","picked_up"]}}}))throw json({error:"A request for this order is already open"},409);
+      if(await tx.returnRequest.findFirst({where:{orderId:order.id,status:{in:["requested","approved","picked_up","replacement_shipped"]}}}))throw json({error:"A request for this order is already open"},409);
       let allocations;
       try{allocations=allocateReturn(order.items,input.items);}catch(e){throw json({error:(e as Error).message},400);}
       const gross=allocations.reduce((n,x)=>n+x.gross,0);
