@@ -1,0 +1,3 @@
+import {test,expect} from "bun:test";import {priceFingerprint} from "../src/lib/server/price-revisions";
+const a={productId:"a",packId:"p",product:"Oil",pack:"1L",before:100.17,after:110,mrp:150},b={...a,productId:"b"};
+test("price revision evidence is order-independent and invalidated by price or MRP changes",()=>{expect(priceFingerprint([a,b])).toBe(priceFingerprint([b,a]));expect(priceFingerprint([a])).not.toBe(priceFingerprint([{...a,before:100.18}]));expect(priceFingerprint([a])).not.toBe(priceFingerprint([{...a,mrp:140}]));expect(priceFingerprint([a])).not.toBe(priceFingerprint([{...a,after:111}]));});
