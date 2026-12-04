@@ -106,6 +106,14 @@ export function PaymentsTab() {
     } else toast.error(data.error ?? "Sync failed");
   };
 
+  const recordCollection=async(p:PaymentRow)=>{
+    const reference=window.prompt("Enter verified COD courier receipt / UPI transaction reference");
+    if(!reference?.trim())return;
+    setBusy(true);
+    const {ok,data}=await api<{error?:string}>(`/api/admin/payments?id=${p.id}`,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({action:"collect",reference:reference.trim()})});
+    setBusy(false);
+    if(ok){toast.success("Collection recorded; bank reconciliation still required");void load();}else toast.error(data.error??"Could not record collection");
+  };
   const canSync = (p: PaymentRow) =>
     p.gateway === "razorpay" &&
     Boolean(p.gatewayPaymentId) &&
@@ -220,6 +228,8 @@ export function PaymentsTab() {
                               />
                               Sync
                             </Button>
+                          ) : p.status==="pending"&&p.order.status==="delivered"&&["cod","upi"].includes(p.method) ? (
+                            <Button size="sm" variant="outline" disabled={busy} onClick={e=>{e.stopPropagation();void recordCollection(p);}}>Record collection</Button>
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}

@@ -8,6 +8,7 @@ import { notify } from "@/lib/server/notify";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { queueBusinessEmail } from "@/lib/server/outbox";
 
 export async function GET(req: Request) {
   return guarded(async () => {
@@ -110,6 +111,7 @@ export async function PATCH(req: Request) {
         // All remaining units have been returned; partial returns keep delivered status.
         await tx.order.update({where:{id:current.orderId},data:{status:"returned"}});
       }
+      await queueBusinessEmail(tx,"return:"+id+":"+input.status,current.order.email,"return_update",{name:current.order.customerName,type:current.type,returnNo:current.returnNo,status:input.status,note:input.adminNote??""});
       return refund;
     });
 

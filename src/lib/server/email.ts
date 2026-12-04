@@ -178,7 +178,7 @@ export const DEFAULT_EMAIL_TEMPLATES: EmailTemplateDef[] = [
   },
 ];
 
-const templateByKey = (key: string) =>
+export const templateByKey = (key: string) =>
   DEFAULT_EMAIL_TEMPLATES.find((t) => t.key === key);
 
 /** Renders {{var}} substitution with HTML-escaped values. */

@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { sweepAbandonedPayments } from "@/lib/server/payments";
 import { env } from "@/lib/env";
 import { json } from "@/lib/server/auth";
+import { processEmailOutbox } from "@/lib/server/outbox";
 
 export async function GET(req: Request) {
   if ((env.isProduction || env.appEnv === "production") && !env.CRON_SECRET) {
@@ -33,8 +34,10 @@ export async function GET(req: Request) {
     where: { expiresAt: { lt: new Date(Date.now() - 86400 * 1000) } },
   });
 
+  const email=await processEmailOutbox();
   return json({
     ok: true,
+    email,
     abandonedOrders: abandoned,
     batchesMarkedDepleted: expiredBatches.count,
     staleOtpsDeleted: expiredOtps.count,

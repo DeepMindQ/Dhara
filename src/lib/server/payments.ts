@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { nextInvoiceNo } from "./orders";
 import { cancelUnpaidOrder } from "./cancellation";
 import { notify } from "./notify";
-import { sendTemplateEmail } from "./email";
+import { queueBusinessEmail } from "./outbox";
 import { env } from "@/lib/env";
 import { captureMatches, rupeesToPaise } from "./razorpay";
 
@@ -76,6 +76,7 @@ export async function markPaymentCaptured(opts: {
         where: { id: order.id },
         data: { status: "placed", invoiceNo, invoiceAt: new Date() },
       });
+      await queueBusinessEmail(tx,"payment:"+payment.id,order.email,"payment_confirmed",{name:order.customerName,orderNo:order.orderNo,total:`₹${payment.amount}`,invoiceNo,eta:order.expectedDelivery?.toDateString()??"3–5 business days"});
     }
 
     return { ok: true as const, already: false, late: order.status === "cancelled", orderId: order.id, orderNo: order.orderNo, total: payment.amount };
@@ -92,15 +93,7 @@ export async function markPaymentCaptured(opts: {
     });
     await notify(order?.userId, "order", `Payment received for ${result.orderNo}`,
       `Your payment of ₹${result.total} is confirmed. Order ${result.orderNo} is now being processed.`);
-    if (order) {
-      void sendTemplateEmail(order.email ?? null, "payment_confirmed", {
-        name: order.customerName,
-        orderNo: order.orderNo,
-        total: `₹${result.total}`,
-        invoiceNo: order.invoiceNo ?? "—",
-        eta: order.expectedDelivery?.toDateString() ?? "3–5 business days",
-      }).catch(() => undefined);
-    }
+
   }
   return result;
 }

@@ -470,3 +470,23 @@ model PrivateAttachment {
   createdAt DateTime @default(now())
   @@index([ownerId, createdAt])
 }
+
+model EmailOutbox {
+  id String @id
+  recipient String
+  templateKey String
+  subject String
+  html String
+  sender String?
+  status String @default("pending")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  firstAttemptAt DateTime?
+  claimedAt DateTime?
+  claimToken String?
+  providerId String?
+  lastError String?
+  createdAt DateTime @default(now())
+  sentAt DateTime?
+  @@index([status,nextAttemptAt])
+}

@@ -18,7 +18,7 @@ import {
   StockConflictError,
 } from "@/lib/server/inventory";
 import { notify } from "@/lib/server/notify";
-import { sendTemplateEmail } from "@/lib/server/email";
+import { queueBusinessEmail } from "@/lib/server/outbox";
 import { audit } from "@/lib/server/audit";
 import { getSettings } from "@/lib/server/settings";
 import { env } from "@/lib/env";
@@ -201,7 +201,7 @@ export async function POST(req: Request) {
             }));
           });
 
-          return await tx.order.create({
+          const created=await tx.order.create({
             data: {
               orderNo: orderNo(),
               userId: user?.id ?? null,
@@ -237,6 +237,8 @@ export async function POST(req: Request) {
             },
             include: { items: true, payments: true },
           });
+          if(status==="placed") await queueBusinessEmail(tx,"order:"+created.id,created.email,"order_confirmed",{orderNo:created.orderNo,total:`₹${total}`,eta:eta.toDateString(),name:created.customerName,items:String(itemCountOf(created))});
+          return created;
         },
         { timeout: 20000, maxWait: 10000 }
       );
@@ -261,16 +263,6 @@ export async function POST(req: Request) {
         ? `Thank you! Your order of ₹${total} is confirmed and will reach you by ${eta.toDateString()}.`
         : `Your order of ₹${total} is awaiting payment.`
     );
-    // Transactional order-confirmation email (COD/UPI orders; Razorpay
-    // orders send it after payment confirmation instead).
-    if (status === "placed") {
-      void sendTemplateEmail(order.email ?? user?.email, "order_confirmed", {
-        orderNo: order.orderNo,
-        total: `₹${total}`,
-        eta: eta.toDateString(),
-        name: order.customerName,
-      }).catch(() => undefined);
-    }
     await audit(null, "order.create", "order", order.id, {
       after: { orderNo: order.orderNo, total, paymentMethod: input.paymentMethod },
     });

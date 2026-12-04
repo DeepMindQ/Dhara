@@ -75,7 +75,7 @@ export function ReturnsTab() {
   const act = async (r: ReturnRow, next: string, extra?: Record<string, unknown>) => {
     if (
       ["approved", "rejected", "completed"].includes(next) &&
-      !window.confirm(`Mark ${r.returnNo} as ${next}?${next === "approved" || next === "completed" ? " A refund row will be created for returns." : ""}`)
+      !window.confirm(`Mark ${r.returnNo} as ${next}?${next === "approved" || next === "completed" ? " Refund review follows accepted return completion." : ""}`)
     )
       return;
     setBusy(true);

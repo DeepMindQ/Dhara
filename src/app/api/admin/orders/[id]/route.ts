@@ -11,6 +11,7 @@ import { dispatchBatchesEligible } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
 import { notify } from "@/lib/server/notify";
 import { sendTemplateEmail } from "@/lib/server/email";
+import { queueBusinessEmail } from "@/lib/server/outbox";
 import { z } from "zod";
 
 const patchSchema = z.object({
@@ -112,6 +113,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           },
         });
         if (updated.count !== 1) throw json({error:"Order status changed; refresh and retry"},409);
+        if(input.status==="shipped") await queueBusinessEmail(tx,"dispatch:"+order.id,order.email,"dispatched",{name:order.customerName,orderNo:order.orderNo,courier:input.courier??order.courier??"",tracking:input.trackingNumber??order.trackingNumber??"",eta:order.expectedDelivery?.toDateString()??"3–5 business days"});
+        if(input.status==="delivered") await queueBusinessEmail(tx,"delivery:"+order.id,order.email,"delivered",{name:order.customerName,orderNo:order.orderNo,window:String(settings.returnWindowDays)});
       });
       await notify(
         order.userId,
@@ -119,23 +122,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         `Order ${order.orderNo} — ${input.status.replace(/_/g, " ")}`,
         `Your order status is now: ${input.status.replace(/_/g, " ")}.`
       );
-      // Transactional emails for dispatch and delivery.
-      if (input.status === "shipped" || input.status === "out_for_delivery") {
-        const fresh = await db.order.findUnique({ where: { id: order.id } });
-        void sendTemplateEmail(order.email, "dispatched", {
-          name: order.customerName,
-          orderNo: order.orderNo,
-          courier: fresh?.courier ?? "our courier partner",
-          tracking: fresh?.trackingNumber ?? "—",
-          eta: fresh?.expectedDelivery?.toDateString() ?? "3–5 business days",
-        }).catch(() => undefined);
-      } else if (input.status === "delivered") {
-        void sendTemplateEmail(order.email, "delivered", {
-          name: order.customerName,
-          orderNo: order.orderNo,
-          window: String(settings.returnWindowDays),
-        }).catch(() => undefined);
-      }
       await audit(actor, "order.status", "order", order.id, {
         before: { status: order.status },
         after: { status: input.status },
@@ -161,13 +147,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           `Tracking for ${order.orderNo}`,
           `Courier ${input.courier ?? updated.courier ?? ""} · AWB ${input.trackingNumber}`
         );
-        void sendTemplateEmail(order.email, "dispatched", {
-          name: order.customerName,
-          orderNo: order.orderNo,
-          courier: input.courier ?? updated.courier ?? "our courier partner",
-          tracking: input.trackingNumber,
-          eta: updated.expectedDelivery?.toDateString() ?? "3–5 business days",
-        }).catch(() => undefined);
+
       }
       await audit(actor, "order.update", "order", order.id, {
         before: snap(order as unknown as Record<string, unknown>),
