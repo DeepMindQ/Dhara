@@ -84,6 +84,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
 
     if (input.status && input.status !== order.status) {
+      if(input.status==="returned") return json({error:"Use the return workflow to record accepted returned goods"},409);
+      if(input.status==="shipped"&&(!(input.trackingNumber??order.trackingNumber)||!(input.courier??order.courier)))return json({error:"Courier and tracking number required before dispatch"},400);
       if (!canTransition(order.status, input.status))
         return json(
           { error: `Cannot move from ${order.status} to ${input.status}` },
@@ -103,6 +105,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           where: { id: order.id, status: order.status },
           data: {
             status: input.status!,
+            ...(input.status==="delivered"?{deliveredAt:new Date()}:{}),
+            ...(input.trackingNumber!==undefined?{trackingNumber:input.trackingNumber||null}:{}),
+            ...(input.courier!==undefined?{courier:input.courier||null}:{}),
             ...(invoiceNo ? { invoiceNo, invoiceAt: new Date() } : {}),
           },
         });
@@ -128,7 +133,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         void sendTemplateEmail(order.email, "delivered", {
           name: order.customerName,
           orderNo: order.orderNo,
-          window: "7",
+          window: String(settings.returnWindowDays),
         }).catch(() => undefined);
       }
       await audit(actor, "order.status", "order", order.id, {

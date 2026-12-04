@@ -71,10 +71,22 @@ export async function PATCH(req: Request) {
     if (!id) return json({ error: "Payment id required" }, 400);
     const payment = await db.payment.findUnique({ where: { id }, include: { order: true } });
     if (!payment) return json({ error: "Payment not found" }, 404);
-    if (payment.status !== "success")
-      return json({ error: "Only successful payments can be reconciled" }, 409);
-
     const raw = await req.json().catch(() => null);
+    const collect=z.object({action:z.literal("collect"),reference:z.string().trim().min(3).max(60)}).safeParse(raw);
+    if(collect.success){
+      if(payment.gateway==="razorpay"||!["cod","upi"].includes(payment.method))return json({error:"Only manual delivery payments can be recorded"},400);
+      const updated=await db.$transaction(async tx=>{
+        await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
+        const order=await tx.order.findUniqueOrThrow({where:{id:payment.orderId}});
+        if(order.status!=="delivered")throw json({error:"Delivery must be confirmed before collection"},409);
+        const change=await tx.payment.updateMany({where:{id,status:"pending",amount:order.total},data:{status:"success",settlementRef:collect.data.reference,reconciled:false}});
+        if(change.count!==1)throw json({error:"Payment already recorded or amount changed"},409);
+        return tx.payment.findUniqueOrThrow({where:{id}});
+      });
+      await audit(actor,"payment.manual_collection","payment",id,{after:{reference:collect.data.reference}});
+      return json({payment:updated});
+    }
+    if (payment.status !== "success") return json({ error: "Only successful payments can be reconciled" }, 409);
     const sync = syncSchema.safeParse(raw);
 
     // Gateway-driven reconciliation: pull fee, GST and settlement from Razorpay.

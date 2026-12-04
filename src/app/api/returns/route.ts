@@ -6,6 +6,10 @@ import { notify } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
 import { ownedPhotoRefs, readUploadBody, storePhoto } from "@/lib/server/attachments";
+import { allocateReturn } from "@/lib/server/return-allocation";
+import { getSettings } from "@/lib/server/settings";
+import { env } from "@/lib/env";
+import { randomUUID } from "node:crypto";
 
 const returnSchema = z.object({
   orderId: z.string().min(1),
@@ -65,57 +69,25 @@ export async function POST(req: Request) {
     if (!parsed.success) return json({ error: "Please check the return form" }, 400);
     const input = parsed.data;
 
-    const order = await db.order.findFirst({
-      where: { id: input.orderId, userId: user.id },
-      include: { items: true },
+    const settings=await getSettings();
+    const photos=await ownedPhotoRefs(user.id,"returns",input.photos);
+    const returnNo="RET-"+randomUUID();
+    const {order,request}=await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${input.orderId} FOR UPDATE`;
+      const order=await tx.order.findFirst({where:{id:input.orderId,userId:user.id},include:{items:true}});
+      if(!order)throw json({error:"Order not found"},404);
+      if(order.status!=="delivered")throw json({error:"Returns can be raised after delivery"},409);
+      if((env.isProduction&&!order.deliveredAt)||(order.deliveredAt&&Date.now()-+order.deliveredAt>settings.returnWindowDays*86400000))throw json({error:"Return window closed or delivery date unavailable; contact support"},409);
+      if(await tx.returnRequest.findFirst({where:{orderId:order.id,status:{in:["requested","approved","picked_up"]}}}))throw json({error:"A request for this order is already open"},409);
+      let allocations;
+      try{allocations=allocateReturn(order.items,input.items);}catch(e){throw json({error:(e as Error).message},400);}
+      const gross=allocations.reduce((n,x)=>n+x.gross,0);
+      // Legacy whole-rupee refund policy; round conservatively and cap at remaining merchandise.
+      const refundable=input.type==="return"?Math.max(0,Math.floor(gross*(order.subtotal-order.discount)/Math.max(1,order.subtotal))):0;
+      const request=await tx.returnRequest.create({data:{returnNo,orderId:order.id,userId:user.id,type:input.type,reason:REASON_LABEL[input.reason]??input.reason,comment:input.comment||null,photos:photos.length?JSON.stringify(photos):null,items:JSON.stringify(input.items),allocationSnapshot:JSON.stringify(allocations),status:"requested",refundable}});
+      for(const item of allocations)await tx.orderItem.update({where:{id:item.id},data:{qtyReturned:{increment:item.qty}}});
+      return {order,request};
     });
-    if (!order) return json({ error: "Order not found" }, 404);
-    if (order.status !== "delivered")
-      return json({ error: "Returns can be raised after delivery" }, 409);
-
-    const existing = await db.returnRequest.findFirst({
-      where: { orderId: order.id, userId: user.id, status: { in: ["requested", "approved", "picked_up"] } },
-    });
-    if (existing)
-      return json({ error: "A request for this order is already open" }, 409);
-
-    // refundable estimate: line totals of selected items (+ share of discount)
-    let refundable = 0;
-    for (const line of input.items) {
-      const item = order.items.find((i) => i.name === line.name && i.packLabel === line.packLabel);
-      if (!item) return json({ error: `Item not in this order: ${line.name}` }, 400);
-      refundable += item.unitPrice * Math.min(line.qty, item.qty - item.qtyReturned);
-    }
-    if (order.discount) {
-      refundable = Math.max(0, refundable - Math.round((refundable / order.subtotal) * order.discount));
-    }
-
-    // store uploaded photos (photo upload happens via ?upload first)
-    const photos = await ownedPhotoRefs(user.id, "returns", input.photos);
-
-    const returnNo = `RET-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-    const request = await db.returnRequest.create({
-      data: {
-        returnNo,
-        orderId: order.id,
-        userId: user.id,
-        type: input.type,
-        reason: REASON_LABEL[input.reason] ?? input.reason,
-        comment: input.comment || null,
-        photos: photos.length ? JSON.stringify(photos) : null,
-        items: JSON.stringify(input.items),
-        status: "requested",
-        refundable,
-      },
-    });
-
-    // mark item return quantities (partial returns supported)
-    for (const line of input.items) {
-      await db.orderItem.updateMany({
-        where: { orderId: order.id, name: line.name, packLabel: line.packLabel },
-        data: { qtyReturned: { increment: Math.min(line.qty, 20) } },
-      });
-    }
 
     await notify(
       user.id,
