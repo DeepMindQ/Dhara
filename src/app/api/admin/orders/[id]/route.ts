@@ -12,6 +12,7 @@ import { getSettings } from "@/lib/server/settings";
 import { notify } from "@/lib/server/notify";
 import { queueBusinessEmail } from "@/lib/server/outbox";
 import { z } from "zod";
+import {validAwb} from "@/lib/tracking";
 
 const patchSchema = z.object({
   status: z.string().min(3).optional(),
@@ -62,6 +63,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const parsed = patchSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: "Invalid update" }, 400);
     const input = parsed.data;
+    if(input.trackingNumber!==undefined&&!validAwb(input.trackingNumber))return json({error:"Enter a valid courier AWB (3–40 letters, digits or hyphens)"},400);
+    if(input.expectedDelivery&&(!Number.isFinite(+new Date(input.expectedDelivery))))return json({error:"Invalid expected delivery date"},400);
 
     if (input.action === "cancel" || input.status === "cancelled") {
       if (["delivered", "cancelled", "returned"].includes(order.status))
@@ -100,13 +103,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           data: {
             status: input.status!,
             ...(input.status==="delivered"?{deliveredAt:new Date()}:{}),
+            ...(input.status==="shipped"?{dispatchedAt:new Date()}:{}),
+            ...(input.expectedDelivery!==undefined?{expectedDelivery:input.expectedDelivery?new Date(input.expectedDelivery):null}:{}),
+            ...(input.notes!==undefined?{notes:input.notes||null}:{}),
             ...(input.trackingNumber!==undefined?{trackingNumber:input.trackingNumber||null}:{}),
             ...(input.courier!==undefined?{courier:input.courier||null}:{}),
             ...(invoiceNo ? { invoiceNo, invoiceAt: new Date() } : {}),
           },
         });
         if (updated.count !== 1) throw json({error:"Order status changed; refresh and retry"},409);
-        if(input.status==="shipped") await queueBusinessEmail(tx,"dispatch:"+order.id,order.email,"dispatched",{name:order.customerName,orderNo:order.orderNo,courier:input.courier??order.courier??"",tracking:input.trackingNumber??order.trackingNumber??"",eta:order.expectedDelivery?.toDateString()??"3–5 business days"});
+        if(input.status==="shipped") await queueBusinessEmail(tx,"dispatch:"+order.id,order.email,"dispatched",{name:order.customerName,orderNo:order.orderNo,courier:input.courier??order.courier??"",tracking:input.trackingNumber??order.trackingNumber??"",eta:input.expectedDelivery?new Date(input.expectedDelivery).toDateString():order.expectedDelivery?.toDateString()??"Delivery date to be confirmed"});
         if(input.status==="delivered") await queueBusinessEmail(tx,"delivery:"+order.id,order.email,"delivered",{name:order.customerName,orderNo:order.orderNo,window:String(settings.returnWindowDays)});
       });
       await notify(
@@ -121,7 +127,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       });
     }
 
-    if (input.trackingNumber !== undefined || input.courier !== undefined || input.expectedDelivery !== undefined || input.notes !== undefined) {
+    if ((!input.status || input.status===order.status) && (input.trackingNumber !== undefined || input.courier !== undefined || input.expectedDelivery !== undefined || input.notes !== undefined)) {
       const updated = await db.order.update({
         where: { id: order.id },
         data: {

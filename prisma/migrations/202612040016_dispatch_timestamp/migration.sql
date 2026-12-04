@@ -1,0 +1,1 @@
+ALTER TABLE "Order" ADD COLUMN "dispatchedAt" TIMESTAMP(3);

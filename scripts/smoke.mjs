@@ -165,6 +165,12 @@ try {
   assert.equal((await request("/api/admin/tax-documents",finance,"POST",taxDoc)).status,409);
   assert.equal((await request("/api/orders/"+replaceOrder.id+"/tax-document",a)).status,200);
   assert.equal((await request("/api/orders/"+replaceOrder.id+"/tax-document",b)).status,404);
+  const printed=await request("/api/admin/fulfilment/print?kind=label&size=thermal&ids="+replaceOrder.id,ops);
+  assert.equal(printed.status,200);
+  assert.ok((await printed.text()).includes("4in 6in"));
+  assert.equal((await request("/api/admin/fulfilment/print?kind=label&ids="+replaceOrder.id,a)).status,401);
+  assert.equal((await request("/api/admin/fulfilment/print?kind=label&ids="+rows[0].orderId,ops)).status,409);
+  console.log("D4 smoke passed: authorized label, thermal page size, cancelled order rejection, customer isolation");
   console.log("M5/M6 additional smoke passed: fractional settlement, replacement allocation, support isolation and expired email retry protection");
   assert.equal((await request("/api/auth/logout",a,"POST")).status,200);
   assert.equal((await request("/api/auth/me",a)).status,401);
