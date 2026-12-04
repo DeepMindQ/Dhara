@@ -28,7 +28,7 @@ type Coupon = {
   audience:"all"|"first"|"repeat";perCustomerLimit:number|null;eligibleCategory:string|null;eligibleProductId:string|null;
 };
 
-export function CouponsTab() {
+export function CouponsTab({request=api}:{request?:typeof api}={}) {
   const [rows, setRows] = React.useState<Coupon[]>([]);
   const [products,setProducts]=React.useState<{id:string;name:string;category:string}[]>([]);
   const [categories,setCategories]=React.useState<string[]>([]);
@@ -51,10 +51,10 @@ export function CouponsTab() {
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const { data } = await api<{ coupons: Coupon[];products:{id:string;name:string;category:string}[];categories:string[] }>(`/api/admin/coupons?q=${encodeURIComponent(q)}`);
+    const { data } = await request<{ coupons: Coupon[];products:{id:string;name:string;category:string}[];categories:string[] }>(`/api/admin/coupons?q=${encodeURIComponent(q)}`);
     setRows(data.coupons ?? []);setProducts(data.products??[]);setCategories(data.categories??[]);
     setLoading(false);
-  }, [q]);
+  }, [q,request]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
@@ -63,7 +63,7 @@ export function CouponsTab() {
 
   const create = async () => {
     setBusy(true);
-    const { ok, data } = await api<{ error?: string }>(editing?"/api/admin/coupons?id="+editing:"/api/admin/coupons", {
+    const { ok, data } = await request<{ error?: string }>(editing?"/api/admin/coupons?id="+editing:"/api/admin/coupons", {
       method: editing?"PATCH":"POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -158,7 +158,7 @@ export function CouponsTab() {
                           variant="outline"
                           className="h-7 rounded-full"
                           onClick={async () => {
-                            const { ok, data } = await api<{ error?: string }>(`/api/admin/coupons?id=${c.id}`, {
+                            const { ok, data } = await request<{ error?: string }>(`/api/admin/coupons?id=${c.id}`, {
                               method: "PATCH",
                               headers: { "content-type": "application/json" },
                               body: JSON.stringify({ active: !c.active }),
@@ -178,7 +178,7 @@ export function CouponsTab() {
                           aria-label={`Delete ${c.code}`}
                           onClick={async () => {
                             if (!window.confirm(`Delete coupon ${c.code}? (used coupons get deactivated instead)`)) return;
-                            const { ok, data } = await api<{ error?: string; deleted?: boolean; deactivated?: boolean }>(
+                            const { ok, data } = await request<{ error?: string; deleted?: boolean; deactivated?: boolean }>(
                               `/api/admin/coupons?id=${c.id}`,
                               { method: "DELETE" }
                             );

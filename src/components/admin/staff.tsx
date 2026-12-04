@@ -31,7 +31,7 @@ const ROLE_SCOPE: Record<string, string> = {
   SUPPORT: "orders, tickets, customer view",
 };
 
-export function StaffTab({ meId }: { meId: string }) {
+export function StaffTab({ meId,request=api,demo=false }: { meId: string;request?:typeof api;demo?:boolean }) {
   const [rows, setRows] = React.useState<Staff[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error,setError]=React.useState(false);
@@ -47,8 +47,8 @@ export function StaffTab({ meId }: { meId: string }) {
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    try{const {ok,data}=await api<{staff:Staff[];permissions:{module:string;roles:Record<string,string>}[]}>("/api/admin/users");if(!ok)throw Error();setRows(data.staff??[]);setPermissions(data.permissions??[]);setError(false);}catch{setError(true);}finally{setLoading(false);}
-  }, []);
+    try{const {ok,data}=await request<{staff:Staff[];permissions:{module:string;roles:Record<string,string>}[]}>("/api/admin/users");if(!ok)throw Error();setRows(data.staff??[]);setPermissions(data.permissions??[]);setError(false);}catch{setError(true);}finally{setLoading(false);}
+  }, [request]);
 
   React.useEffect(() => {
     void load();
@@ -56,14 +56,14 @@ export function StaffTab({ meId }: { meId: string }) {
 
   const create = async () => {
     setBusy(true);
-    const { ok, data } = await api<{ error?: string }>("/api/admin/users", {
+    const { ok, data } = await request<{ error?: string }>("/api/admin/users", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(form),
     });
     setBusy(false);
     if (ok) {
-      toast.success(`${form.name} can sign in as ${form.role}`);
+      toast.success(demo?"Sample employee saved":`${form.name} can sign in as ${form.role}`);
       setOpen(false);
       setForm({ name: "", email: "", password: "", role: "OPERATIONS" });
       void load();
@@ -73,7 +73,7 @@ export function StaffTab({ meId }: { meId: string }) {
   const patch = async (s: Staff, body: Record<string, unknown>, msg: string) => {
     if(!body.reason&&(body.role||body.isActive!==undefined)){const why=window.prompt("Record the reason for this access change (min 8 characters)");if(!why||why.trim().length<8)return;body={...body,reason:why.trim()};}
     if (!window.confirm(`${msg} for ${s.name}?`)) return;
-    const { ok, data } = await api<{ error?: string }>("/api/admin/users", {
+    const { ok, data } = await request<{ error?: string }>("/api/admin/users", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id: s.id, ...body }),
@@ -86,7 +86,7 @@ export function StaffTab({ meId }: { meId: string }) {
 
   const visible=rows.filter(s=>(s.name+" "+s.email+" "+s.role).toLowerCase().includes(query.toLowerCase())&&(!roleFilter||s.role===roleFilter)&&(!stateFilter||(stateFilter==="active"?s.isActive:stateFilter==="disabled"?!s.isActive:stateFilter==="mfa"?s.isActive&&!s.totpEnabled:Boolean(s.lockedUntil&&new Date(s.lockedUntil)>new Date()))));
   const strong=newPassword.length>=12&&newPassword.length<=72&&/[A-Z]/.test(newPassword)&&/[a-z]/.test(newPassword)&&/[0-9]/.test(newPassword)&&/[^A-Za-z0-9]/.test(newPassword);
-  async function recover(){if(!recovery||!strong||newPassword!==confirmPassword||reason.trim().length<8)return;setBusy(true);try{const {ok,data}=await api<{error?:string}>("/api/admin/users",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({id:recovery.id,resetPassword:newPassword,reason})});if(!ok)throw Error(data.error??"Recovery failed");toast.success("Password changed; existing sessions revoked. MFA unchanged.");setRecovery(null);setNewPassword("");setConfirmPassword("");setReason("");void load();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}
+  async function recover(){if(!recovery||!strong||newPassword!==confirmPassword||reason.trim().length<8)return;setBusy(true);try{const {ok,data}=await request<{error?:string}>("/api/admin/users",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({id:recovery.id,resetPassword:newPassword,reason})});if(!ok)throw Error(data.error??"Recovery failed");toast.success("Password changed; existing sessions revoked. MFA unchanged.");setRecovery(null);setNewPassword("");setConfirmPassword("");setReason("");void load();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[["Employee accounts",rows.length],["Active employees",rows.filter(s=>s.isActive).length],["Awaiting MFA enrollment",rows.filter(s=>s.isActive&&!s.totpEnabled).length],["Suspended",rows.filter(s=>!s.isActive).length],["Login locked",rows.filter(s=>s.lockedUntil&&new Date(s.lockedUntil)>new Date()).length]].map(([label,value])=><div key={label} className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="text-2xl font-semibold">{value}</p></div>)}</div>
@@ -157,7 +157,7 @@ export function StaffTab({ meId }: { meId: string }) {
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex flex-wrap justify-end gap-1">
-                        {s.id!==meId&&<Button size="sm" variant="outline" onClick={()=>{setRecovery(s);setNewPassword("");setConfirmPassword("");setReason("");}}>Reset password</Button>}{s.id!==meId&&<Button size="sm" variant="outline" onClick={()=>{const name=window.prompt("Employee display name",s.name);if(name?.trim()&&name.trim()!==s.name)void patch(s,{name:name.trim()},"Update employee name");}}>Edit name</Button>}{s.id!==meId&&<details className="text-xs"><summary className="cursor-pointer rounded border px-2 py-1">Security</summary><div className="mt-1 flex flex-col gap-1">{[["revokeSessions","Revoke all sessions"],["unlock","Unlock login"],["resetMfa","Reset MFA enrollment"]].map(([key,label])=><Button key={key} size="sm" variant="outline" onClick={()=>{const reason=window.prompt("Identity verified? Record reason (min 8 characters)");if(reason&&reason.trim().length>=8)void patch(s,{[key]:true,reason},label);}}>{label}</Button>)}</div></details>}
+                        {!demo&&s.id!==meId&&<Button size="sm" variant="outline" onClick={()=>{setRecovery(s);setNewPassword("");setConfirmPassword("");setReason("");}}>Reset password</Button>}{s.id!==meId&&<Button size="sm" variant="outline" onClick={()=>{const name=window.prompt("Employee display name",s.name);if(name?.trim()&&name.trim()!==s.name)void patch(s,{name:name.trim()},"Update employee name");}}>Edit name</Button>}{s.id!==meId&&<details className="text-xs"><summary className="cursor-pointer rounded border px-2 py-1">Security</summary><div className="mt-1 flex flex-col gap-1">{[["revokeSessions","Revoke all sessions"],["unlock","Unlock login"],["resetMfa","Reset MFA enrollment"]].map(([key,label])=><Button key={key} size="sm" variant="outline" onClick={()=>{const reason=window.prompt("Identity verified? Record reason (min 8 characters)");if(reason&&reason.trim().length>=8)void patch(s,{[key]:true,reason},label);}}>{label}</Button>)}</div></details>}
                         <Button
                           size="sm"
                           variant="outline"

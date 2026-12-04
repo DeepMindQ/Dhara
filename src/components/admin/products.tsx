@@ -49,7 +49,7 @@ type AdminProduct = {
   fssaiLicence?: string | null;
 };
 
-export function ProductsTab() {
+export function ProductsTab({request=api,demo=false}:{request?:typeof api;demo?:boolean}={}) {
   const [rows, setRows] = React.useState<AdminProduct[]>([]);
   const [total, setTotal] = React.useState(0);
   const [category,setCategory]=React.useState("");
@@ -64,13 +64,13 @@ export function ProductsTab() {
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const { data } = await api<{ products: AdminProduct[]; total: number;categories:{name:string;count:number}[] }>(
+    const { data } = await request<{ products: AdminProduct[]; total: number;categories:{name:string;count:number}[] }>(
       `/api/admin/products?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}&category=${encodeURIComponent(category)}&active=${active}`
     );
     setRows(data.products ?? []);setCategories(data.categories??[]);
     setTotal(data.total ?? 0);
     setLoading(false);
-  }, [q, page,category,active]);
+  }, [q, page,category,active,request]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
@@ -148,7 +148,7 @@ export function ProductsTab() {
                             className="h-8 w-8"
                             aria-label={p.isActive ? `Hide ${p.name}` : `Show ${p.name}`}
                             onClick={async () => {
-                              const { ok, data } = await api<{ error?: string }>(`/api/admin/products/${p.id}`, {
+                              const { ok, data } = await request<{ error?: string }>(`/api/admin/products/${p.id}`, {
                                 method: "PATCH",
                                 headers: { "content-type": "application/json" },
                                 body: JSON.stringify({ isActive: !p.isActive }),
@@ -168,7 +168,7 @@ export function ProductsTab() {
                             aria-label={`Delete ${p.name}`}
                             onClick={async () => {
                               if (!window.confirm(`Delete ${p.name}? Products with order history get hidden instead.`)) return;
-                              const { ok, data } = await api<{ error?: string; deactivated?: boolean }>(
+                              const { ok, data } = await request<{ error?: string; deactivated?: boolean }>(
                                 `/api/admin/products/${p.id}`,
                                 { method: "DELETE" }
                               );
@@ -194,6 +194,7 @@ export function ProductsTab() {
 
       {(edit || creating) && (
         <ProductEditor
+          request={request} demo={demo}
           product={edit}
           onClose={() => {
             setEdit(null);
@@ -211,10 +212,11 @@ export function ProductsTab() {
 }
 
 function ProductEditor({
-  product,
+  request,demo,product,
   onClose,
   onSaved,
 }: {
+  request:typeof api;demo:boolean;
   product: AdminProduct | null;
   onClose: () => void;
   onSaved: () => void;
@@ -256,7 +258,7 @@ function ProductEditor({
   );
   const editing = Boolean(product);
   const [uploading,setUploading]=React.useState(false);
-  async function upload(file:File){if(file.size>5*1024*1024){toast.error("Image must be under 5 MB");return;}setUploading(true);try{const photo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});const {ok,data}=await api<{url:string;error?:string}>("/api/admin/catalogue-media",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({photo})});if(!ok)throw Error(data.error??"Upload failed");setForm(f=>({...f,image:data.url}));toast.success("Photo uploaded; save the product to publish");}catch(e){toast.error((e as Error).message);}finally{setUploading(false);}}
+  async function upload(file:File){if(file.size>5*1024*1024){toast.error("Image must be under 5 MB");return;}setUploading(true);try{const photo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});const {ok,data}=await request<{url:string;error?:string}>("/api/admin/catalogue-media",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({photo})});if(!ok)throw Error(data.error??"Upload failed");setForm(f=>({...f,image:data.url}));toast.success("Photo uploaded; save the product to publish");}catch(e){toast.error((e as Error).message);}finally{setUploading(false);}}
 
   const setPack = (idx: number, patch: Partial<Pack>) =>
     setForm((f) => ({
@@ -267,7 +269,7 @@ function ProductEditor({
   const save = async () => {
     setBusy(true);
     const url = editing ? `/api/admin/products/${product!.id}` : "/api/admin/products";
-    const { ok, data } = await api<{ error?: string }>(url, {
+    const { ok, data } = await request<{ error?: string }>(url, {
       method: editing ? "PATCH" : "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -282,7 +284,7 @@ function ProductEditor({
     });
     setBusy(false);
     if (ok) {
-      toast.success(editing ? "Product saved — storefront updated" : "Product created");
+      toast.success(editing ? (demo?"Sample product saved":"Product saved — storefront updated") : "Product created");
       onSaved();
     } else {
       toast.error(data.error ?? "Could not save the product");
