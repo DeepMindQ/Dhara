@@ -384,7 +384,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
-        <section className="mb-5 rounded-2xl bg-[#214334] p-5 text-white sm:p-7"><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#e1d1aa]">Your everyday essentials</p><h1 className="mt-2 font-display text-2xl sm:text-3xl">Welcome to My Dhara</h1><p className="mt-1 text-sm text-[#dce8df]">Track deliveries, manage your orders and get help in one place.</p></section>
+        {tab==="overview"&&<><section className="mb-5 rounded-2xl bg-[#214334] p-5 text-white sm:p-7"><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#e1d1aa]">Your everyday essentials</p><h1 className="mt-2 font-display text-2xl sm:text-3xl">Welcome to My Dhara</h1><p className="mt-1 text-sm text-[#dce8df]">Track deliveries, manage your orders and get help in one place.</p></section>
         {/* KPI cards */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {stats.map((s) => (
@@ -396,7 +396,8 @@ function AccountInner({ onShop }: { onShop: () => void }) {
           ))}
         </div>
 
-        <Tabs value={tab} onValueChange={setTab} className="mt-6">
+        </>}
+        <Tabs value={tab} onValueChange={setTab} className={tab==="overview"?"mt-6":"mt-0"}>
           <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-cream/60 p-1">
             {[
               ["overview", "Overview"],
@@ -1155,7 +1156,7 @@ function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onCha
   const save = async () => {
     setBusy(true);
     const url = edit ? `/api/account/addresses/${edit.id}` : "/api/account/addresses";
-    const { ok, data } = await api<{ error?: string }>(url, {
+    try{const { ok, data } = await api<{ error?: string }>(url, {
       method: edit ? "PATCH" : "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(form),
@@ -1167,7 +1168,7 @@ function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onCha
       onChanged();
     } else {
       toast.error(data.error ?? "Check the address fields");
-    }
+    }}catch{toast.error("Address could not be saved; please retry");}finally{setBusy(false);}
   };
 
   return (
@@ -1204,9 +1205,7 @@ function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onCha
                     aria-label={`Delete ${a.label} address`}
                     onClick={async () => {
                       if (!confirm(`Delete the ${a.label.toLowerCase()} address?`)) return;
-                      await api(`/api/account/addresses/${a.id}`, { method: "DELETE" });
-                      toast.success("Address deleted");
-                      onChanged();
+                      try{const {ok}=await api(`/api/account/addresses/${a.id}`,{method:"DELETE"});if(!ok)throw Error();toast.success("Address deleted");onChanged();}catch{toast.error("Address could not be deleted; retry");}
                     }}
                   >
                     <Trash2 className="h-4 w-4" aria-hidden />
@@ -1253,6 +1252,7 @@ function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onCha
                 <div>
                   <Label className="text-xs text-forest/70">Default</Label>
                   <button
+                    disabled={!!edit?.isDefault}
                     onClick={() => setForm({ ...form, isDefault: !form.isDefault })}
                     className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm font-semibold ${
                       form.isDefault ? "border-leaf-dark bg-leaf/10 text-forest" : "border-cream bg-linen text-forest/85"
