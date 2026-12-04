@@ -13,12 +13,13 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_BASE_PATH: isPagesExport ? "/Dhara" : "",
     // Server mode (Vercel / dev / node deploys): real backend — API routes,
     // Prisma, cookie sessions, admin panel. Static export: the storefront
-    // keeps working client-side with local accounts, as before.
+    // is browsing only; accounts and payment actions remain disabled.
     NEXT_PUBLIC_BACKEND: isPagesExport ? "" : "1",
   },
   // TypeScript errors FAIL the build (production requirement).
   typescript: {
     ignoreBuildErrors: false,
+    ...(isPagesExport ? { tsconfigPath: "tsconfig.pages.json" } : {}),
   },
   ...(!isPagesExport ? { async headers() { return [{ source: "/:path*", headers: [
     { key: "X-Content-Type-Options", value: "nosniff" },
