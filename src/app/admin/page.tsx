@@ -97,6 +97,7 @@ function NeedsServer() {
         when the app is deployed with its backend (dev server or any Node host) — not on the static
         GitHub Pages build.
       </p>
+      <Button asChild><Link href="/demo/admin/">Open interactive business console demo</Link></Button>
     </div>
   );
 }

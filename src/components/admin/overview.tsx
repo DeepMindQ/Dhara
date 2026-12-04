@@ -66,14 +66,14 @@ const monthName = (m: string) => {
   ];
 };
 
-export function Overview({onNavigate}:{onNavigate:(id:string,status?:string,query?:string)=>void}) {
+export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:string,status?:string,query?:string)=>void;request?:typeof api;demo?:boolean}) {
   const [stats, setStats] = React.useState<Stats | null>(null);
   const [error,setError]=React.useState(false);
   const [period,setPeriod]=React.useState("30");
 
   const load = React.useCallback(async () => {
-    try{const {ok,data}=await api<Stats>("/api/admin/stats?period="+period);if(!ok)throw Error("Unavailable");setStats(data);setError(false);}catch{setError(true);}
-  }, [period]);
+    try{const {ok,data}=await request<Stats>("/api/admin/stats?period="+period);if(!ok)throw Error("Unavailable");setStats(data);setError(false);}catch{setError(true);}
+  }, [period,request]);
 
   React.useEffect(() => {
     void load();
@@ -112,7 +112,7 @@ export function Overview({onNavigate}:{onNavigate:(id:string,status?:string,quer
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl bg-[#214334] px-5 py-4 text-white"><p className="text-xs uppercase tracking-widest text-[#c6d9c9]">Business overview · {stats.period.days?`last ${stats.period.days} calendar days (IST)`:"all time"}</p><h2 className="mt-1 text-xl font-semibold">Your operations at a glance</h2><p className="mt-1 text-xs text-[#d8e7db]">Database-backed figures · operational queues and stock are current, not period-filtered.</p><div className="mt-3 flex flex-wrap items-center gap-2">{[["7","7 days"],["30","30 days"],["90","90 days"],["all","All time"]].map(([id,label])=><button key={id} type="button" onClick={()=>setPeriod(id)} className={`rounded-md border px-3 py-1.5 text-xs ${period===id?"bg-white text-[#214334]":"border-white/30 text-white"}`}>{label}</button>)}</div>{stats.period.days>0&&<p className="mt-2 text-xs text-[#d8e7db]">Previous equivalent period: confirmed order value {rupees(stats.period.previousGross)} · {stats.period.previousOrders} confirmed orders</p>}</div>
+      <div className="rounded-xl bg-[#214334] px-5 py-4 text-white"><p className="text-xs uppercase tracking-widest text-[#c6d9c9]">Business overview · {stats.period.days?`last ${stats.period.days} calendar days (IST)`:"all time"}</p><h2 className="mt-1 text-xl font-semibold">Your operations at a glance</h2><p className="mt-1 text-xs text-[#d8e7db]">{demo?"Fictional demonstration figures":"Database-backed figures"} · operational queues and stock are current, not period-filtered.</p><div className="mt-3 flex flex-wrap items-center gap-2">{[["7","7 days"],["30","30 days"],["90","90 days"],["all","All time"]].map(([id,label])=><button key={id} type="button" onClick={()=>setPeriod(id)} className={`rounded-md border px-3 py-1.5 text-xs ${period===id?"bg-white text-[#214334]":"border-white/30 text-white"}`}>{label}</button>)}</div>{stats.period.days>0&&<p className="mt-2 text-xs text-[#d8e7db]">Previous equivalent period: confirmed order value {rupees(stats.period.previousGross)} · {stats.period.previousOrders} confirmed orders</p>}</div>
       {/* KPI grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {kpis.map((k) => (

@@ -39,6 +39,10 @@ jobs:
           if grep -q 'DEVELOPMENT PREVIEW — catalogue' out/index.html; then echo 'Unexpected preview banner'; exit 1; fi
           grep -q 'noindex' out/index.html
           test ! -d out/api
+          test -s out/demo/admin/index.html
+          test -s out/demo/customer/index.html
+          grep -q "Interactive demo" out/demo/admin/index.html
+          grep -q "Interactive demo" out/demo/customer/index.html
           printf '%s\n' "${{ github.event.workflow_run.head_sha }}" > out/revision.txt
       - uses: actions/upload-pages-artifact@v3
         with:

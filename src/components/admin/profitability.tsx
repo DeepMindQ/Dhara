@@ -9,12 +9,12 @@ type Row={id:string;orderNo:string;grossPaise:number;refundPaise:number;knownCos
 type Data={summary:{delivered:number;grossPaise:number;refundPaise:number;knownCostPaise:number;complete:number;overheadPaise:number;contributionPaise:number|null;codOutstandingPaise:number;unreconciledGrossPaise:number;legacyMissingDeliveryDate:number};rows:Row[];products:{product:string;units:number;grossPaise:number;knownCostPaise:number;missingUnits:number;marginPaise:number|null}[];expenses:{id:string;category:string;amountPaise:number;reference:string;incurredAt:string;reversedAt:string|null}[]};
 const money=(p:number|null)=>p===null?"Needs evidence":rupees(p/100);
 const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
-export function ProfitabilityTab(){
+export function ProfitabilityTab({request=api}:{request?:typeof api}={}){
  const [month,setMonth]=React.useState(today().slice(0,7)),[data,setData]=React.useState<Data|null>(null),[error,setError]=React.useState(false),[view,setView]=React.useState("orders"),[busy,setBusy]=React.useState(false);
  const [form,setForm]=React.useState({category:"courier",orderNo:"",amount:"",date:today(),reference:"",note:""});
- const load=React.useCallback(async()=>{try{const {ok,data}=await api<Data>("/api/admin/profitability?month="+month);if(!ok)throw Error();setData(data);setError(false);}catch{setError(true);}},[month]);
+ const load=React.useCallback(async()=>{try{const {ok,data}=await request<Data>("/api/admin/profitability?month="+month);if(!ok)throw Error();setData(data);setError(false);}catch{setError(true);}},[month,request]);
  React.useEffect(()=>{void load();},[load]);
- async function post(body:unknown){setBusy(true);try{const {ok,data}=await api<{error?:string}>("/api/admin/profitability",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});if(!ok)throw Error(data.error??"Record failed");toast.success("Expense journal updated");setForm(prev=>({...prev,amount:"",reference:"",note:""}));void load();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}
+ async function post(body:unknown){setBusy(true);try{const {ok,data}=await request<{error?:string}>("/api/admin/profitability",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});if(!ok)throw Error(data.error??"Record failed");toast.success("Expense journal updated");setForm(prev=>({...prev,amount:"",reference:"",note:""}));void load();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}
  if(error)return <div className="rounded-xl border p-5">Finance data unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>;
  if(!data)return <p role="status">Loading finance workspace…</p>;
  const s=data.summary,cell="border-b p-3 text-left";

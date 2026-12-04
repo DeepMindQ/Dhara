@@ -242,10 +242,10 @@ function StaticNotice() {
         <h1 className="mt-3 font-display text-2xl text-forest">My account needs the server</h1>
         <p className="mt-2 text-sm text-forest/70">
           The full dashboard — orders, tracking, returns, refunds and invoices — runs on the
-          server-mode backend. This static GitHub Pages build keeps a lightweight account in
-          your browser instead.
+          server-mode backend. Use the isolated fictional demo to explore the customer experience.
         </p>
-        <Button asChild className="mt-5 bg-leaf-dark text-cream">
+        <Button asChild className="mt-5 bg-leaf-dark text-cream"><Link href="/demo/customer/">Open My Dhara demo</Link></Button>
+        <Button asChild variant="outline" className="mt-2">
           <Link href="/">Back to the storefront</Link>
         </Button>
       </div>

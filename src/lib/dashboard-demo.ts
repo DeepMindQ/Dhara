@@ -1,0 +1,55 @@
+// Fictional data only. This adapter cannot call fetch, a database, or a payment/email provider.
+// It is used exclusively by static demo pages; changes are held in memory.
+import {contribution} from "@/lib/server/profitability";
+export type DemoOrder={id:string;orderNo:string;customer:string;city:string;status:string;total:number;source:string;payment:string;awb:string;product:string;qty:number;createdAt:string};
+export const demoOrders:DemoOrder[]=[
+ {id:"sample1",orderNo:"DHN-1048",customer:"Sample Customer A",city:"Hyderabad",status:"ready",total:1250,source:"website",payment:"COD",awb:"",product:"Groundnut oil · 1 L",qty:2,createdAt:"2026-12-03T10:00:00Z"},
+ {id:"sample2",orderNo:"DHN-1047",customer:"Sample Customer B",city:"Vijayawada",status:"processing",total:849.95,source:"whatsapp",payment:"COD",awb:"",product:"Sesame oil · 1 L",qty:2,createdAt:"2026-12-02T10:00:00Z"},
+ {id:"sample3",orderNo:"DHN-1046",customer:"Sample Customer C",city:"Hyderabad",status:"shipped",total:2100,source:"website",payment:"Prepaid",awb:"DEMO-AWB-1046",product:"Groundnut oil · 5 L",qty:1,createdAt:"2026-12-01T10:00:00Z"},
+ {id:"sample4",orderNo:"DHN-1045",customer:"Sample Customer D",city:"Guntur",status:"delivered",total:649,source:"phone",payment:"COD",awb:"DEMO-AWB-1045",product:"Coconut oil · 1 L",qty:1,createdAt:"2026-11-29T10:00:00Z"},
+ {id:"sample5",orderNo:"DHN-1044",customer:"Sample Customer E",city:"Warangal",status:"placed",total:780,source:"website",payment:"COD",awb:"",product:"Groundnut oil · 1 L",qty:2,createdAt:"2026-12-04T10:00:00Z"}
+];
+const inventory={
+ summary:{sellable:126,allocated:5,remaining:147,notSellable:21,expiring:12,expired:3,quarantined:6,unknownUnits:15,knownValue:2873500},
+ packs:[{productId:"p1",product:"Groundnut oil",packId:"1l",pack:"1 L",stock:84,minimum:20},{productId:"p2",product:"Sesame oil",packId:"1l",pack:"1 L",stock:8,minimum:15},{productId:"p3",product:"Coconut oil",packId:"1l",pack:"1 L",stock:34,minimum:12}],
+ suppliers:[{id:"s1",name:"Sample mill",contact:"Fictional supplier"},{id:"s2",name:"Sample farm",contact:"Fictional source"}],
+ movements:[{id:"m1",batchId:"b1",batchCode:"GO-DEMO-01",kind:"received",delta:100,quantityAfter:100,statusAfter:"active",reference:"DEMO-PUR-01",note:null,createdAt:"2026-11-25"},{id:"m2",batchId:"b1",batchCode:"GO-DEMO-01",kind:"allocated",delta:-16,quantityAfter:84,statusAfter:"active",reference:"Demo orders",note:null,createdAt:"2026-12-04"}],
+ receipts:[{id:"r1",batchCode:"GO-DEMO-01",supplier:"Sample mill",reference:"DEMO-PUR-01",receivedQty:100,unitCostPaise:18550,receivedAt:"2026-11-25"},{id:"r2",batchCode:"SO-DEMO-02",supplier:"Sample farm",reference:"DEMO-PUR-02",receivedQty:30,unitCostPaise:22000,receivedAt:"2026-11-20"}],
+ ageing:[{id:"b2",batchCode:"SO-DEMO-02",product:"Sesame oil",qty:8,status:"active",daysInStock:14,daysToExpiry:20},{id:"b1",batchCode:"GO-DEMO-01",product:"Groundnut oil",qty:84,status:"active",daysInStock:9,daysToExpiry:96},{id:"b3",batchCode:"CO-DEMO-03",product:"Coconut oil",qty:6,status:"quarantined",daysInStock:25,daysToExpiry:43}]
+};
+type DemoExpense={id:string;category:string;orderNo:string;amountPaise:number;reference:string;incurredAt:string;reversedAt:string|null};
+const initialExpenses:DemoExpense[]=[{id:"e1",category:"courier",orderNo:"DHN-1045",amountPaise:6500,reference:"DEMO-COURIER-01",incurredAt:"2026-12-04",reversedAt:null},{id:"e2",category:"packaging",orderNo:"DHN-1045",amountPaise:2000,reference:"DEMO-PACK-01",incurredAt:"2026-12-04",reversedAt:null}];
+export function makeDemoAdapter(getOrders:()=>DemoOrder[]){
+ const stock=structuredClone(inventory);const expenses=structuredClone(initialExpenses);
+ return async <T,>(url:string,init?:RequestInit):Promise<{ok:boolean;data:T}>=>{
+  const ok=(data:unknown)=>({ok:true,data:data as T}),fail=(error:string)=>({ok:false,data:{error} as T});
+  const u=new URL(url,"https://demo.invalid");const input=init?.body?JSON.parse(String(init.body)):null;
+  if(u.pathname==="/api/admin/stats"){
+   const orders=getOrders(),confirmed=orders.filter(o=>o.status!=="cancelled"),value=confirmed.reduce((n,o)=>n+Math.round(o.total*100),0)/100;
+   const breakdown:Record<string,number>={};for(const o of orders)breakdown[o.status]=(breakdown[o.status]??0)+1;
+   const low=stock.packs.filter(p=>p.stock<=p.minimum);
+   const days=u.searchParams.get("period")==="all"?0:Number(u.searchParams.get("period")??30);
+   return ok({period:{days,from:null,to:"2026-12-05",previousGross:4500,previousOrders:4},kpis:{grossSales:value,netSales:value,totalOrders:orders.length,customers:orders.length,pendingOrders:orders.filter(o=>["placed","confirmed","processing","ready"].includes(o.status)).length,refundAmount:0,activeProducts:3,lowStockSkus:low.length,pendingSettlements:2100,cancelledOrders:breakdown.cancelled??0,couponUsage:0},salesSeries:[{month:"2026-07",total:1200},{month:"2026-08",total:1500},{month:"2026-09",total:2750},{month:"2026-10",total:3200},{month:"2026-11",total:649},{month:"2026-12",total:Math.max(0,value-649)}],statusBreakdown:breakdown,actionRequired:{newOrders:breakdown.placed??0,lowStock:low.length,returnRequests:0,pendingRefunds:0,supportTickets:0,paymentExceptions:0,overdue:0,stalePacking:1},lowStockList:low,recentOrders:orders.map(o=>({...o,items:o.qty}))});
+  }
+  if(u.pathname==="/api/admin/inventory-intelligence"){
+   if(input?.action==="supplier"){if(!input.name||stock.suppliers.some(s=>s.name===input.name))return fail("Enter a unique sample supplier name");stock.suppliers.push({id:"demo-"+crypto.randomUUID(),name:input.name,contact:input.contact??""});}
+   if(input?.action==="reorder"){const p=stock.packs.find(p=>p.productId===input.productId&&p.packId===input.packId);if(!p||!Number.isInteger(input.minimum)||input.minimum<0)return fail("Invalid threshold");p.minimum=input.minimum;}
+   const batch=u.searchParams.get("batchId");return ok({...stock,movements:stock.movements.filter(m=>!batch||m.batchId===batch)});
+  }
+  if(u.pathname==="/api/admin/profitability"){
+   if(input?.action==="record"){
+    if(!/^\d+(\.\d{1,2})?$/.test(input.amount)||!input.reference||!input.date)return fail("Complete sample expense evidence");
+    if(expenses.some(e=>e.category===input.category&&e.reference===input.reference))return fail("Duplicate sample reference");
+    expenses.push({id:"demo-"+crypto.randomUUID(),category:input.category,orderNo:input.orderNo??"",amountPaise:Math.round(Number(input.amount)*100),reference:input.reference,incurredAt:input.date,reversedAt:null});
+   }
+   if(input?.action==="reverse"){const row=expenses.find(e=>e.id===input.id&&!e.reversedAt);if(!row)return fail("Expense already reversed");row.reversedAt=new Date().toISOString();}
+   const month=u.searchParams.get("month")??"2026-12",active=expenses.filter(e=>!e.reversedAt);
+   const total=(kind:string)=>{const rows=active.filter(e=>e.orderNo==="DHN-1045"&&e.category===kind);return rows.length?rows.reduce((n,e)=>n+e.amountPaise,0):null;};
+   const x={grossPaise:64900,refundPaise:0,itemCostPaise:32500,replacementCostPaise:0,feePaise:0,courierPaise:total("courier"),packagingPaise:total("packaging"),otherPaise:total("order_other")??0,taxPaise:3090};
+   const r=contribution(x),rows=month==="2026-12"?[{id:"sample4",orderNo:"DHN-1045",...x,...r,pendingRefund:false,collectionRecorded:true}]:[];
+   const overhead=active.filter(e=>!e.orderNo&&e.incurredAt.startsWith(month)).reduce((n,e)=>n+e.amountPaise,0);
+   return ok({summary:{delivered:rows.length,grossPaise:rows.length?64900:0,refundPaise:0,knownCostPaise:rows.length?r.knownCost:0,complete:rows.length&&r.afterOutputTax!==null?1:0,overheadPaise:overhead,contributionPaise:rows.length&&r.afterOutputTax!==null?r.afterOutputTax-overhead:null,codOutstandingPaise:125000,unreconciledGrossPaise:210000,legacyMissingDeliveryDate:0},rows,products:rows.length?[{product:"Coconut oil",units:1,grossPaise:64900,knownCostPaise:32500,missingUnits:0,marginPaise:32400}]:[],expenses:expenses.filter(e=>e.incurredAt.startsWith(month))});
+  }
+  return fail("This operation is not included in the isolated demo");
+ };
+}

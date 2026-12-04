@@ -547,7 +547,7 @@ model OrderEvent {
 }
 
 model StockMovement {
- id String @id @default(dbgenerated("gen_random_uuid()::text"))
+ id String @id @default(dbgenerated("(gen_random_uuid())::text"))
  batchId String
  batchCode String
  productId String
