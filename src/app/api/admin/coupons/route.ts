@@ -9,7 +9,9 @@ import { z } from "zod";
 const validDate=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(+new Date(s))&&new Date(s).toISOString().slice(0,10)===s;
 const startDate=(s:string)=>new Date(s+"T00:00:00+05:30");
 const endDate=(s:string)=>new Date(+startDate(s)+86400000-1);
+const eligibility={audience:z.enum(["all","first","repeat"]).optional(),perCustomerLimit:z.number().int().min(1).max(1000).nullable().optional(),eligibleCategory:z.string().trim().min(1).max(40).nullable().optional(),eligibleProductId:z.string().trim().min(1).max(100).nullable().optional()};
 const couponSchema = z.object({
+  ...eligibility,
   code: z.string().trim().min(3).max(20).regex(/^[A-Z0-9]+$/),
   kind: z.enum(["flat", "pct"]),
   value: z.number().int().min(1).max(100000),
@@ -30,7 +32,8 @@ export async function GET(req: Request) {
       where: q ? { code: { contains: q.toUpperCase() } } : {},
       orderBy: { createdAt: "desc" },
     });
-    return json({ coupons });
+    const products=await db.product.findMany({select:{id:true,name:true,category:true},orderBy:{name:"asc"},take:2000});
+    return json({ coupons,products,categories:[...new Set(products.map(p=>p.category))].sort() });
   });
 }
 
@@ -45,6 +48,8 @@ export async function POST(req: Request) {
     if((input.kind==="pct"&&input.value>100)||(input.validFrom&&!validDate(input.validFrom))||(input.validTo&&!validDate(input.validTo))||(input.validFrom&&input.validTo&&input.validFrom>input.validTo))return json({error:"Invalid discount or date range"},400);
     const exists = await db.coupon.findUnique({ where: { code: input.code } });
     if (exists) return json({ error: `Code already exists: ${input.code}` }, 409);
+    if(input.eligibleProductId&&!await db.product.findFirst({where:{id:input.eligibleProductId,...(input.eligibleCategory?{category:input.eligibleCategory}:{})}}))return json({error:"Product does not match the selected restriction"},400);
+    if(input.eligibleCategory&&!await db.product.count({where:{category:input.eligibleCategory}}))return json({error:"Unknown category"},400);
     const coupon = await db.coupon.create({
       data: {
         code: input.code,
@@ -56,6 +61,7 @@ export async function POST(req: Request) {
         validFrom: input.validFrom ? startDate(input.validFrom) : null,
         validTo: input.validTo ? endDate(input.validTo) : null,
         active: input.active,
+        audience:input.audience??"all",perCustomerLimit:input.perCustomerLimit??null,eligibleCategory:input.eligibleCategory??null,eligibleProductId:input.eligibleProductId??null,
       },
     });
     await audit(actor, "coupon.create", "coupon", coupon.id, { after: { code: input.code } });
@@ -64,6 +70,7 @@ export async function POST(req: Request) {
 }
 
 const patchSchema = z.object({
+  ...eligibility,
   active: z.boolean().optional(),
   value: z.number().int().min(1).max(100000).optional(),
   minSubtotal: z.number().int().min(0).max(1000000).optional(),
@@ -86,9 +93,21 @@ export async function PATCH(req: Request) {
     const input = parsed.data;
     const from=input.validFrom===undefined?coupon.validFrom:input.validFrom?startDate(input.validFrom):null;const to=input.validTo===undefined?coupon.validTo:input.validTo?endDate(input.validTo):null;
     if((coupon.kind==="pct"&&input.value!==undefined&&input.value>100)||(input.validFrom&&!validDate(input.validFrom))||(input.validTo&&!validDate(input.validTo))||(from&&to&&from>to)||(input.maxUses!=null&&input.maxUses<coupon.usedCount))return json({error:"Invalid discount or date range"},400);
-    const updated = await db.coupon.update({
+    const productId=input.eligibleProductId===undefined?coupon.eligibleProductId:input.eligibleProductId;const category=input.eligibleCategory===undefined?coupon.eligibleCategory:input.eligibleCategory;
+    if(productId&&!await db.product.findFirst({where:{id:productId,...(category?{category}:{})}}))return json({error:"Product does not match category restriction"},400);
+    if(category&&!await db.product.count({where:{category}}))return json({error:"Unknown category"},400);
+    const updated = await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${id} FOR UPDATE`;
+      const fresh=await tx.coupon.findUnique({where:{id}});if(!fresh)throw json({error:"Coupon not found"},404);
+      if(input.maxUses!=null&&input.maxUses<fresh.usedCount)throw json({error:"Limit cannot be below existing redemptions"},409);
+      if(JSON.stringify(fresh)!==JSON.stringify(coupon))throw json({error:"Coupon changed; refresh and retry"},409);
+      return tx.coupon.update({
       where: { id },
       data: {
+        ...(input.audience!==undefined?{audience:input.audience}:{}),
+        ...(input.perCustomerLimit!==undefined?{perCustomerLimit:input.perCustomerLimit}:{}),
+        ...(input.eligibleCategory!==undefined?{eligibleCategory:input.eligibleCategory}:{}),
+        ...(input.eligibleProductId!==undefined?{eligibleProductId:input.eligibleProductId}:{}),
         ...(input.active !== undefined ? { active: input.active } : {}),
         ...(input.value !== undefined ? { value: input.value } : {}),
         ...(input.minSubtotal !== undefined ? { minSubtotal: input.minSubtotal } : {}),
@@ -97,7 +116,7 @@ export async function PATCH(req: Request) {
         ...(input.maxDiscount!==undefined?{maxDiscount:input.maxDiscount}:{}),
         ...(input.maxUses!==undefined?{maxUses:input.maxUses}:{}),
       },
-    });
+    });});
     await audit(actor, "coupon.update", "coupon", id, {
       before: coupon,
       after: updated,

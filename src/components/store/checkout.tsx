@@ -203,7 +203,7 @@ export function CheckoutDialog({
     if (BACKEND_ON) {
       // server mode: validate against the live coupon table
       try {
-        const res = await fetch(`/api/coupons?code=${code}&subtotal=${subtotal}`);
+        const res = await fetch("/api/coupons",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code,items:items.map(i=>({productId:i.productId,packId:i.packId,qty:i.qty}))})});
         const data = await res.json();
         if (data.valid) {
           setCoupon({ code, kind: "flat", value: data.discount, minSubtotal: 0, label: code });
@@ -353,6 +353,7 @@ export function CheckoutDialog({
             notes: values.notes || "",
             paymentMethod: values.paymentMethod,
             couponCode: coupon?.code ?? "",
+            ...(coupon?{expectedCouponDiscount:discount}:{}),
             items: items.map((i) => ({
               productId: i.productId,
               packId: i.packId,

@@ -5,6 +5,7 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getSettings } from "./settings";
+import {promotionRejection,type PromotionContext} from "@/lib/promotion-rules";
 import { paise } from "@/lib/money";
 
 /* ——— lifecycle ——— */
@@ -156,7 +157,8 @@ export type CouponInfo = { code: string; kind: "flat" | "pct"; value: number };
 export async function validateCoupon(
   code: string,
   subtotal: number,
-  client: Pick<Prisma.TransactionClient,"coupon"> = db
+  client: Pick<Prisma.TransactionClient,"coupon"> & Partial<Pick<Prisma.TransactionClient,"order">> = db,
+  context?:Pick<PromotionContext,"lines"|"customerId">
 ): Promise<{ ok: boolean; discount: number; error?: string; couponId?: string }> {
   const row = await client.coupon.findUnique({ where: { code: code.toUpperCase() } });
   if (!row || !row.active) return { ok: false, discount: 0, error: "This code is not valid" };
@@ -173,6 +175,18 @@ export async function validateCoupon(
       discount: 0,
       error: `Add items worth ₹${row.minSubtotal - subtotal} more to use this code`,
     };
+  let contextWithHistory:PromotionContext|undefined=context;
+  if((row.audience!=="all"||row.perCustomerLimit!==null)&&context?.customerId&&client.order){
+    const userId=context.customerId;
+    const [previousOrders,deliveredOrders,previousRedemptions]=await Promise.all([
+      row.audience==="first"?client.order.count({where:{userId,status:{not:"cancelled"}}}):Promise.resolve(0),
+      row.audience==="repeat"?client.order.count({where:{userId,deliveredAt:{not:null}}}):Promise.resolve(0),
+      row.perCustomerLimit!==null?client.order.count({where:{userId,couponCode:row.code,status:{not:"cancelled"}}}):Promise.resolve(0)
+    ]);
+    contextWithHistory={...context,previousOrders,deliveredOrders,previousRedemptions};
+  }
+  const rejection=promotionRejection(row,contextWithHistory);
+  if(rejection)return {ok:false,discount:0,error:rejection};
   let discount =
     row.kind === "flat" ? Math.min(row.value, subtotal) : Math.round(paise(subtotal)*row.value/100)/100;
   if (row.maxDiscount) discount = Math.min(discount, row.maxDiscount);

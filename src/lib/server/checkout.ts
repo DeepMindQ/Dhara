@@ -46,6 +46,7 @@ const orderSchema = z.object({
   notes: z.string().trim().max(500).optional().or(z.literal("")),
   paymentMethod: z.enum(["cod", "upi", "razorpay"]),
   couponCode: z.string().trim().uppercase().optional().or(z.literal("")),
+  expectedCouponDiscount:z.number().optional(),
   items: z.array(itemSchema).min(1).max(30),
 });
 
@@ -79,6 +80,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
     let subtotal = 0;
     const lines: {
       productId: string;
+      category:string;
       packId: string;
       name: string;
       packLabel: string;
@@ -115,6 +117,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       const lineTotal = paise(pack.price)*it.qty/100;
       lines.push({
         productId: product.id,
+        category:product.category,
         packId: it.packId,
         name: product.name,
         packLabel: pack.label,
@@ -134,11 +137,13 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
     if(bundleNet!==null){try{discount=bundleDiscount(paise(subtotal),bundleNet);}catch(e){return json({error:(e as Error).message},409);}}
     let couponCode: string | null = null;
     let couponId: string | undefined;
+    const couponContext={lines,customerId:!offline&&user?.role==="CUSTOMER"?user.id:null};
     if (input.couponCode) {
-      const c = await validateCoupon(input.couponCode, subtotal);
+      const c = await validateCoupon(input.couponCode, subtotal,db,couponContext);
       if (c.ok) {
         couponCode = input.couponCode;
         discount = c.discount;
+        if(input.expectedCouponDiscount!==undefined&&(!validMoney(input.expectedCouponDiscount)||paise(input.expectedCouponDiscount)!==paise(discount)))return json({error:"Coupon value changed; apply the coupon again"},409);
         couponId = c.couponId;
       } else {
         return json({ error: c.error ?? "Coupon not valid" }, 400);
@@ -174,6 +179,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
               replayed = true; return prior;
             }
           }
+          if(user?.id)await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"customer-commerce:"+user.id}))`;
           if(bundleRow){
             await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"bundle-plan:"}))`;
             const fresh=await tx.setting.findUnique({where:{key:bundleRow.key}});
@@ -182,7 +188,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
           for(const pid of [...new Set(lines.map(l=>l.productId))].sort()){
             await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${pid} FOR SHARE`;
             const fresh=await tx.product.findUnique({where:{id:pid}});
-            if(!fresh||!fresh.isActive||lines.filter(l=>l.productId===pid).some(l=>fresh.taxRate!==l.taxRate||!packsOf(fresh).some(pk=>pk.id===l.packId&&paise(pk.price)===paise(l.unitPrice))))throw json({error:"Catalogue changed; review your basket"},409);
+            if(!fresh||!fresh.isActive||lines.filter(l=>l.productId===pid).some(l=>fresh.taxRate!==l.taxRate||fresh.category!==l.category||!packsOf(fresh).some(pk=>pk.id===l.packId&&paise(pk.price)===paise(l.unitPrice))))throw json({error:"Catalogue changed; review your basket"},409);
           }
           await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${checkoutKey??"checkout"},true)`;
           const allocations = await planAndReserveBatches(
@@ -195,8 +201,8 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
 
           if (couponId) {
             await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${couponId} FOR UPDATE`;
-            const fresh = await validateCoupon(couponCode!, subtotal, tx);
-            if (!fresh.ok || fresh.discount !== discount || fresh.couponId !== couponId) throw new Error("This code just reached its usage limit or changed");
+            const fresh = await validateCoupon(couponCode!, subtotal, tx,couponContext);
+            if (!fresh.ok || fresh.discount !== discount || fresh.couponId !== couponId) throw json({error:fresh.error??"Coupon changed; review your basket"},409);
             const used = await tx.coupon.updateMany({
               where: {
                 id: couponId,
