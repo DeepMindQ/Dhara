@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ConsoleWorkspace } from "@/components/admin/console-workspace";
 import { Leaf, Store, Lock, Loader2 } from "lucide-react";
+import {SalesIntelligenceTab} from "@/components/admin/sales-intelligence";
 import { Overview } from "@/components/admin/overview";
 import { OrdersTab } from "@/components/admin/orders";
 import {WebsiteContent} from "@/components/admin/website-content";
@@ -157,6 +158,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"reviews",label:"Reviews",module:"reviews",group:"Customer experience",node:<ReviewsTab/>},
     {id:"coupons",label:"Coupons & offers",module:"coupons",group:"Growth",node:<CouponsTab/>},
     {id:"campaigns",label:"Campaigns & marketing",module:"coupons",group:"Growth",node:<CampaignsTab canManage={["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)}/>},
+    ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"sales-intelligence",label:"Sales & customer intelligence",module:"reports",group:"Growth",node:<SalesIntelligenceTab onOrder={no=>navigate("orders","all",no)}/>}]:[]),
     {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab restricted={!["SUPER_ADMIN","FINANCE"].includes(me.role)}/>},
     {id:"payments",label:"Payments & collections",module:"payments",group:"Finance",node:<PaymentsTab/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"profitability",label:"Finance & profitability",module:"payments",group:"Finance",node:<ProfitabilityTab/>}]:[]),
