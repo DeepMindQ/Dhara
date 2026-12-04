@@ -1,0 +1,4 @@
+import {expect,test} from "bun:test";import {verifyCheckoutCapture} from "../src/lib/checkout-payment";
+const callback={razorpay_order_id:"order_QA",razorpay_payment_id:"pay_QA",razorpay_signature:"test"};
+const mock=(status:number,body:unknown)=>((async()=>new Response(JSON.stringify(body),{status})) as unknown as typeof fetch);
+test("only explicit successful server capture verification confirms checkout",async()=>{expect(await verifyCheckoutCapture(callback,mock(200,{ok:true}))).toBe(true);expect(await verifyCheckoutCapture(callback,mock(200,{ok:false}))).toBe(false);expect(await verifyCheckoutCapture(callback,mock(409,{ok:true}))).toBe(false);expect(await verifyCheckoutCapture(callback,mock(400,{error:"bad signature"}))).toBe(false);expect(await verifyCheckoutCapture(callback,mock(502,{error:"uncertain"}))).toBe(false);expect(await verifyCheckoutCapture(callback,(async()=>{throw Error("offline");}) as unknown as typeof fetch)).toBe(false);});
