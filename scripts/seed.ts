@@ -1,4 +1,4 @@
-// Seed — two tiers, production-safe:
+// Development/staging fixture seed — prohibited in commercial production:
 //
 //  BASE (always runs, safe in production):
 //    • products from the catalog with SKU/MRP/tax + food-label fields
@@ -14,7 +14,7 @@
 //      `bun run provision:admin` (one-time token), never by this script.
 //
 // Usage:
-//   bun scripts/seed.ts            → base only (production-safe)
+//   bun scripts/seed.ts            → base fixture only (development/staging)
 //   ALLOW_DEMO_SEED=true bun scripts/seed.ts  → base + demo (dev/staging)
 import { PrismaClient } from "@prisma/client";
 import { CATALOG } from "../src/lib/catalog";
@@ -60,6 +60,7 @@ const FOOD: Record<string, { ingredients: string; allergens: string; hsn: string
 };
 
 async function main() {
+  if(process.env.NODE_ENV==="production"||process.env.APP_ENV==="production")throw Error("Bundled seed contains illustrative stock and product metadata. Commercial databases must be initialized by migrations and owner-approved admin entry, never this seed.");
   /* ——— products (SKU, MRP, tax, food-label fields) ——— */
   for (const c of CATALOG) {
     const packs = c.packs.map((p) => ({

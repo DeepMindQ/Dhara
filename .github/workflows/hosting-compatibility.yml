@@ -1,0 +1,59 @@
+name: Managed Node hosting compatibility
+on:
+  push:
+    branches: [main]
+    paths: ['package.json','bun.lock','next.config.ts','prisma/**','src/**','.github/workflows/hosting-compatibility.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dhara-hosting-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  npm-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dhara_ci
+          POSTGRES_PASSWORD: dhara_ci
+          POSTGRES_DB: dhara_hosting
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U dhara_ci -d dhara_hosting"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_hosting
+      DIRECT_DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_hosting
+      SESSION_SECRET: ci-only-not-a-production-secret-000000000000
+      CRON_SECRET: ci-only-scheduler-secret-000000000000
+      APP_ENV: production
+      ALLOW_DEMO_SEED: 'false'
+      RAZORPAY_MODE: 'off'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Install production dependencies using npm
+        run: npm install --omit=dev --no-audit --no-fund
+      - run: npm run db:deploy
+      - run: npm run build
+      - name: Verify assigned port, database readiness and private administration shell
+        run: |
+          PORT=3456 SITE_URL=http://127.0.0.1:3456 npm start > /tmp/dhara-hosting.log 2>&1 &
+          pid=$!
+          trap 'kill $pid 2>/dev/null || true; cat /tmp/dhara-hosting.log' EXIT
+          for i in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:3456/api/health | grep -q '"status":"ok"'; then break; fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:3456/api/health | grep -q '"status":"ok"'
+          curl --fail --silent http://127.0.0.1:3456/admin > /tmp/admin.html
+          test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:3456/api/admin/users)" = 401
+          test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:3456/api/cron/maintenance)" = 401
+          curl --fail --silent -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:3456/api/cron/maintenance | grep -q '"ok":true'
+          npm run smoke

@@ -52,7 +52,7 @@ const sessionSecret =
   e.SESSION_SECRET ?? (isProduction ? undefined : "dhara-local-dev-secret-not-for-deployment");
 if (!sessionSecret) {
   throw new Error(
-    "SESSION_SECRET is required in production. Generate one with `openssl rand -base64 48` and set it in Vercel → Settings → Environment Variables."
+    "SESSION_SECRET is required in production. Generate one with `openssl rand -base64 48` and set it in encrypted hosting environment variables."
   );
 }
 if (isProduction && sessionSecret.length < 32) {
