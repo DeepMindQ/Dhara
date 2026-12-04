@@ -68,3 +68,4 @@ scripts/.git-creds
 .env
 prisma/dev.db
 *.db
+public/uploads/
