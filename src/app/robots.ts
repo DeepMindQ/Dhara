@@ -7,6 +7,7 @@ export const revalidate = 3600;
 
 export default function robots(): MetadataRoute.Robots {
   const isPagesExport = process.env.PAGES_EXPORT === "1";
+  if (isPagesExport) return { rules: { userAgent: "*", disallow: "/" } };
   const base = isPagesExport ? "https://deepmindq.github.io/Dhara" : env.siteUrl;
   return {
     rules: [

@@ -189,7 +189,6 @@ export function ReturnsTab() {
               {open.photos.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {open.photos.map((p) => (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img key={p} src={p} alt="Return evidence" className="h-20 w-20 rounded-lg object-cover" />
                   ))}
                 </div>

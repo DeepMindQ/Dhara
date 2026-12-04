@@ -3,7 +3,7 @@
 // - Server mode (NEXT_PUBLIC_BACKEND=1): real accounts — scrypt hashes,
 //   httpOnly cookie sessions, orders and reviews tied to the account.
 // - Static export (GitHub Pages): the storefront has no backend, so
-//   accounts stay in this browser's localStorage (demo-grade).
+//   account operations are disabled in the public preview.
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -37,16 +37,6 @@ type AuthState = {
   resetPassword: (email: string, code: string, password: string) => Promise<AuthResult>;
   changePassword: (current: string, password: string) => Promise<AuthResult>;
   /** True once the server backend is available. */
-};
-
-const key = (email: string) => `dhara-account:${email.toLowerCase().trim()}`;
-
-const localUser = (email: string): User | null => {
-  try {
-    return JSON.parse(localStorage.getItem(key(email)) ?? "null") as User | null;
-  } catch {
-    return null;
-  }
 };
 
 export const useAuth = create<AuthState>()(
@@ -87,16 +77,7 @@ export const useAuth = create<AuthState>()(
           }
         }
 
-        // local mode
-        if (localStorage.getItem(key(clean.email))) return { ok: false, error: "An account with this email already exists" };
-        const user: User = {
-          ...clean,
-          secret: btoa(secret),
-          joinedAt: new Date().toISOString(),
-        };
-        localStorage.setItem(key(clean.email), JSON.stringify(user));
-        set({ user });
-        return { ok: true };
+        return { ok: false, error: "Accounts are unavailable on the public preview" };
       },
 
       login: async (email, secret) => {
@@ -131,11 +112,7 @@ export const useAuth = create<AuthState>()(
           }
         }
 
-        const user = localUser(cleanEmail);
-        if (!user || user.secret !== btoa(secret))
-          return { ok: false, error: "No account found — please sign up first" };
-        set({ user });
-        return { ok: true };
+        return { ok: false, error: "Accounts are unavailable on the public preview" };
       },
 
       logout: () => {
@@ -146,7 +123,7 @@ export const useAuth = create<AuthState>()(
       },
 
       verifyOtp: async (email, code) => {
-        if (!BACKEND_ON) return { ok: true };
+        if (!BACKEND_ON) return { ok: false, error: "Accounts are unavailable on the public preview" };
         try {
           const res = await fetch("/api/auth/verify?action=verify", {
             method: "POST",
@@ -163,7 +140,7 @@ export const useAuth = create<AuthState>()(
       },
 
       resendOtp: async (email) => {
-        if (!BACKEND_ON) return { ok: true };
+        if (!BACKEND_ON) return { ok: false, error: "Accounts are unavailable on the public preview" };
         const res = await fetch("/api/auth/verify?action=resend", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -235,7 +212,8 @@ export const useAuth = create<AuthState>()(
     }),
     {
       name: "dhara-user",
-      partialize: (s) => ({ user: s.user }) as AuthState,
+      partialize: (s) => ({ user: process.env.NEXT_PUBLIC_BACKEND === "1" ? s.user : null }) as AuthState,
+      merge: (persisted, current) => process.env.NEXT_PUBLIC_BACKEND === "1" ? { ...current, ...(persisted as Partial<AuthState>) } : { ...current, user: null },
     }
   )
 );

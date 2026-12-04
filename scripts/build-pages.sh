@@ -16,6 +16,8 @@ set -euo pipefail
 # (The export contains no server runtime — these values never ship.)
 export DATABASE_URL="${DATABASE_URL:-postgresql://placeholder:placeholder@localhost:5432/placeholder}"
 export SESSION_SECRET="${SESSION_SECRET:-static-export-placeholder-not-used-0123456789}"
+export DIRECT_DATABASE_URL="${DIRECT_DATABASE_URL:-$DATABASE_URL}"
+export SITE_URL="https://deepmindq.github.io/Dhara"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
@@ -42,7 +44,7 @@ touch out/.nojekyll
 
 # Next 16 emits `admin.html` + `admin/` payload dirs; GitHub Pages needs
 # admin/index.html and account/index.html so clean URLs resolve.
-for route in admin account; do
+for route in admin account admin/setup; do
   if [ -f "out/${route}.html" ]; then
     mkdir -p "out/${route}"
     cp "out/${route}.html" "out/${route}/index.html"

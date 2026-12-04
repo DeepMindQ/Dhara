@@ -23,10 +23,17 @@ import { AuthDialog } from "./auth-dialog";
 import { AccountDrawer } from "./account-drawer";
 import { useProductStore } from "@/lib/product-store";
 import type { Product } from "@/lib/types";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useUI } from "@/lib/ui";
+const PREVIEW = process.env.NEXT_PUBLIC_BACKEND !== "1";
 
 export function Storefront({ products }: { products: Product[] }) {
   const [checkoutOpen, setCheckoutOpen] = React.useState(false);
   const hydrate = useProductStore((s) => s.hydrate);
+  const authOpen = useUI(s => s.authOpen);
+  const accountOpen = useUI(s => s.accountOpen);
+  const setAuthOpen = useUI(s => s.setAuthOpen);
+  const setAccountOpen = useUI(s => s.setAccountOpen);
 
   React.useEffect(() => {
     hydrate(products);
@@ -52,10 +59,21 @@ export function Storefront({ products }: { products: Product[] }) {
       <Footer />
       <WhatsAppFab />
       <CartDrawer onCheckout={() => setCheckoutOpen(true)} />
-      <CheckoutDialog open={checkoutOpen} onOpenChange={setCheckoutOpen} />
       <ProductDialog />
-      <AuthDialog />
-      <AccountDrawer />
+      {PREVIEW ? (
+        <Dialog open={checkoutOpen || authOpen || accountOpen} onOpenChange={(open) => {
+          if (!open) { setCheckoutOpen(false); setAuthOpen(false); setAccountOpen(false); }
+        }}>
+          <DialogContent>
+            <DialogTitle>Storefront preview</DialogTitle>
+            <DialogDescription>Explore the catalogue and basket. Customer accounts, order placement and payments will be available on the commercial server. Do not enter real personal or payment details on this preview.</DialogDescription>
+          </DialogContent>
+        </Dialog>
+      ) : <>
+        <CheckoutDialog open={checkoutOpen} onOpenChange={setCheckoutOpen} />
+        <AuthDialog />
+        <AccountDrawer />
+      </>}
     </div>
   );
 }

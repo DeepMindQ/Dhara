@@ -177,7 +177,6 @@ export function CheckoutDialog({
         saveAddress: true,
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.email]);
 
   // Load saved addresses for one-tap selection (server mode, logged in).

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- intentional CommonJS maintenance script */
 // Dhara Naturals — Vercel Deployment Readiness Report (.docx)
 // Cover: R1 recipe (design-system.md), FG-1 Forest Mint palette.
 // Run: bun scripts/readiness-report.js

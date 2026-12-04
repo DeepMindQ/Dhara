@@ -42,6 +42,7 @@ export default function AdminSetupPage() {
 
   // The token lives in the query string (?token=…). Read it client-side.
   React.useEffect(() => {
+    if (!BACKEND) { setChecking(false); return; }
     const params = new URLSearchParams(window.location.search);
     setToken(params.get("token") ?? "");
     void (async () => {
@@ -80,6 +81,8 @@ export default function AdminSetupPage() {
       setBusy(false);
     }
   };
+
+  if (!BACKEND) return <main className="p-10 text-center">Administrator setup requires the commercial server. <Link href="/">Return to storefront</Link></main>;
 
   return (
     <div className="min-h-screen bg-background text-foreground">

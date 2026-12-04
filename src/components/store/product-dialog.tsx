@@ -48,6 +48,7 @@ import { Stars } from "./stars";
 import type { CatalogItem, Pack } from "@/lib/catalog";
 import type { Product } from "@/lib/types";
 
+const PREVIEW = process.env.NEXT_PUBLIC_BACKEND !== "1";
 type Mode = "once" | "sub";
 
 function MiniCard({
@@ -655,6 +656,7 @@ export function ProductDialog() {
               </button>
               <button
                 type="button"
+                disabled={PREVIEW}
                 onClick={() => setMode("sub")}
                 aria-pressed={mode === "sub"}
                 className={`rounded-xl border p-3 text-left transition-colors ${
@@ -799,6 +801,7 @@ export function ProductDialog() {
                     <Button
                       variant="outline"
                       size="sm"
+                      disabled={PREVIEW}
                       onClick={() => setWriting(true)}
                       className="h-9 w-full rounded-full border-gold/50 text-[0.78rem] font-bold text-gold-dark hover:bg-accent/40"
                     >

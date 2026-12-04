@@ -1,0 +1,57 @@
+name: Publish storefront preview
+on:
+  workflow_run:
+    workflows: ["Application CI"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: dhara-pages-preview
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: "postgresql://placeholder:placeholder@localhost:5432/placeholder"
+      DIRECT_DATABASE_URL: "postgresql://placeholder:placeholder@localhost:5432/placeholder"
+      SESSION_SECRET: "static-export-placeholder-not-used-0123456789"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.4"
+      - run: bun install --frozen-lockfile
+      - run: bun run build:pages
+      - name: Validate static output
+        run: |
+          test -s out/index.html
+          test -f out/.nojekyll
+          grep -q 'DEVELOPMENT PREVIEW' out/index.html
+          test ! -d out/api
+          printf '%s\n' "${{ github.event.workflow_run.head_sha }}" > out/revision.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish static site
+        id: deployment
+        uses: actions/deploy-pages@v4

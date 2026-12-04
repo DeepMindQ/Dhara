@@ -51,8 +51,7 @@ jobs:
       - run: bun run test
         env:
           NODE_ENV: test
-      - name: Advisory lint baseline (must be resolved before release)
-        run: bun run lint
-        continue-on-error: true
+      - name: Enforce lint (zero errors or warnings)
+        run: bun run lint --max-warnings=0
       - run: bun run build
       - run: bun run smoke

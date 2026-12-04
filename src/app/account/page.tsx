@@ -477,7 +477,6 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                     onClick={() => setTab(k as string)}
                     className="flex flex-col items-center gap-2 rounded-xl border border-cream bg-background p-4 text-sm font-semibold text-forest shadow-sm transition hover:border-leaf/50 hover:shadow"
                   >
-                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     <Icon className="h-5 w-5 text-leaf-dark" aria-hidden />
                     {label as string}
                   </button>
@@ -513,7 +512,6 @@ function AccountInner({ onShop }: { onShop: () => void }) {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {wishlist.map((w) => (
                   <div key={w.id} className="flex gap-3 rounded-xl border border-cream bg-background p-3 shadow-sm">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={w.product.image} alt={w.product.name} className="h-20 w-20 rounded-lg object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-forest">{w.product.name}</p>
@@ -1065,7 +1063,6 @@ function ReturnDialog({
                 Add photos
               </label>
               {photos.map((p) => (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img key={p} src={p} alt="Return evidence" className="h-10 w-10 rounded-md object-cover" />
               ))}
             </div>

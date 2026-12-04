@@ -116,7 +116,6 @@ export function ReviewsTab() {
           {r.photos && r.photos.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {r.photos.map((p) => (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img key={p} src={p} alt="Review photo" className="h-16 w-16 rounded-lg object-cover" />
               ))}
             </div>

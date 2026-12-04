@@ -35,6 +35,8 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+const PREVIEW = process.env.NEXT_PUBLIC_BACKEND !== "1";
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? (process.env.NODE_ENV === "production" ? "https://dharanatural.com" : "http://localhost:3000")),
   title: {
@@ -65,7 +67,7 @@ export const metadata: Metadata = {
   alternates: {
     canonical: `${BASE_PATH}/`,
   },
-  robots: {
+  robots: PREVIEW ? { index: false, follow: false } : {
     index: true,
     follow: true,
     googleBot: {
@@ -121,6 +123,7 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
+          {PREVIEW && <div role="status" className="bg-espresso-deep px-4 py-2 text-center text-xs font-semibold text-cream">DEVELOPMENT PREVIEW — catalogue and prices are illustrative. No real orders, accounts or payments.</div>}
           {children}
           <Toaster position="bottom-center" richColors />
         </ThemeProvider>
