@@ -98,6 +98,7 @@ type Order = {
   payments: { id: string; method: string; status: string; gatewayPaymentId: string | null; amount: number }[];
   returnRequests: { id: string; returnNo: string; status: string; type: string }[];
   refunds: { id: string; refundNo: string; amount: number; status: string; reference: string | null }[];
+  events?:{kind:string;status:string;createdAt:string}[];
   canCancel?: boolean;
   canReturn?: boolean;
 };
@@ -745,6 +746,7 @@ function OrderDialog({
 
         <div className="space-y-5">
           <StatusTrack status={order.status} />
+          {Boolean(order.events?.length)&&<details className="rounded-xl border bg-background p-3"><summary className="cursor-pointer text-sm font-semibold">Recorded order updates</summary><ol className="mt-2 space-y-1 text-xs">{order.events?.map((event,i)=><li key={i}>{STATUS_LABEL[event.status]??event.status} · {new Date(event.createdAt).toLocaleString("en-IN")}</li>)}</ol></details>}
 
           {(order.trackingNumber || order.expectedDelivery) && (
             <div className="rounded-xl border border-cream bg-background p-3.5">

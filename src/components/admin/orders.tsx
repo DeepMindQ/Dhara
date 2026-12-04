@@ -39,6 +39,12 @@ type AdminOrder = {
   cancelReason?: string | null;
   invoiceNo?: string | null;
   createdAt: string;
+  packingEvidence?:string|null;
+  dispatchedAt?:string|null;
+  deliveredAt?:string|null;
+  handoverReference?:string|null;
+  deliveryReference?:string|null;
+  events?:{id:string;kind:string;status:string;actorName:string;detail:string|null;createdAt:string}[];
   items: { name: string; packLabel: string; qty: number; unitPrice: number; lineTotal: number; sku?: string | null; qtyReturned: number }[];
   payments: { id: string; method: string; status: string; gatewayPaymentId?: string | null; gatewayOrderId?: string | null; amount: number; charges?: number | null; netSettlement?: number | null; settlementDate?: string | null; settlementRef?: string | null; reconciled: boolean }[];
   returnRequests?: { returnNo: string; type: string; status: string; refundable: number }[];
@@ -210,6 +216,13 @@ function OrderDetail({
   const [courier, setCourier] = React.useState(order.courier ?? "Xpressbees");
   const [eta, setEta] = React.useState(order.expectedDelivery?.slice(0, 10) ?? "");
   const [cancelOpen, setCancelOpen] = React.useState(false);
+  const [checks,setChecks]=React.useState([false,false,false]);
+  const [grams,setGrams]=React.useState("");
+  const [handover,setHandover]=React.useState("");
+  const [delivery,setDelivery]=React.useState("");
+  const [exception,setException]=React.useState("");
+  const packing={itemsVerified:checks[0],conditionVerified:checks[1],labelAttached:checks[2],weightGrams:Number(grams)};
+  const packingValid=checks.every(Boolean)&&Number.isInteger(Number(grams))&&Number(grams)>0&&Number(grams)<=100000;
   const [cancelReason, setCancelReason] = React.useState("");
 
   const patch = async (body: Record<string, unknown>, okMsg: string) => {
@@ -351,12 +364,16 @@ function OrderDetail({
             </p>
           )}
 
+          <section className="rounded-xl border bg-card p-4"><h3 className="font-semibold text-forest">Order 360 · recorded activity</h3><p className="text-xs text-muted-foreground">Created {fmtDate(order.createdAt)}. Only recorded events are shown; older orders may have incomplete history.</p>{order.dispatchedAt&&<p className="mt-2 text-xs">Dispatched {fmtDate(order.dispatchedAt)} · {order.handoverReference}</p>}{order.deliveredAt&&<p className="text-xs">Delivered {fmtDate(order.deliveredAt)} · {order.deliveryReference}</p>}<ol className="mt-3 space-y-2 border-l pl-4">{order.events?.map(event=><li key={event.id} className="text-sm"><StatusChip status={event.status}/> <span className="text-xs text-muted-foreground">{fmtDate(event.createdAt)} · {event.actorName} · {event.kind}</span>{event.detail&&<p className="text-xs">{event.detail}</p>}</li>)}</ol></section>
+          {["processing","ready"].includes(order.status)&&<section className="space-y-2 rounded-xl border bg-card p-4"><h3 className="font-semibold">Packing verification</h3>{order.packingEvidence&&<p className="text-xs text-leaf-dark">Packing evidence recorded.</p>}{["Product and batch quantities checked","Seal and packaging condition verified","Address label attached"].map((label,i)=><label key={label} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={checks[i]} onChange={e=>setChecks(prev=>prev.map((v,j)=>i===j?e.target.checked:v))}/>{label}</label>)}<Label>Parcel weight (grams)</Label><Input type="number" min="1" max="100000" value={grams} onChange={e=>setGrams(e.target.value)}/><Button disabled={busy||!packingValid} onClick={()=>void patch({packing,...(order.status==="processing"?{status:"ready"}:{})},"Packing evidence recorded")}>{order.status==="processing"?"Verify packing & mark ready":"Save packing evidence"}</Button></section>}
+          {transitions.includes("delivered")&&<section className="space-y-2 rounded-xl border p-3"><Label>Delivery confirmation (courier evidence reference)</Label><Input value={delivery} onChange={e=>setDelivery(e.target.value)} placeholder="Courier delivery acknowledgement"/><Button disabled={busy||delivery.trim().length<3} onClick={()=>void patch({status:"delivered",deliveryReference:delivery},"Delivery confirmed")}>Confirm delivered</Button></section>}
+          {transitions.some(t=>["delivery_failed","returned_to_origin","partially_delivered"].includes(t))&&<section className="space-y-2 rounded-xl border p-3"><Label>Delivery exception reason</Label><Textarea value={exception} onChange={e=>setException(e.target.value)}/><div className="flex flex-wrap gap-2">{transitions.filter(t=>["delivery_failed","returned_to_origin","partially_delivered"].includes(t)).map(t=><Button key={t} size="sm" variant="outline" disabled={busy||exception.trim().length<3} onClick={()=>void patch({status:t,exceptionReason:exception},"Exception recorded")}>{t.replaceAll("_"," ")}</Button>)}</div></section>}
           {/* lifecycle transitions */}
           {transitions.length > 0 && (
             <div>
               <p className="mb-1.5 font-semibold text-forest">Move order forward</p>
               <div className="flex flex-wrap gap-2">
-                {transitions.filter(t=>t!=="shipped"&&t!=="returned").map((t) => (
+                {transitions.filter(t=>!["shipped","returned","ready","delivered","delivery_failed","returned_to_origin","partially_delivered"].includes(t)).map((t) => (
                   <Button
                     key={t}
                     size="sm"
@@ -415,7 +432,8 @@ function OrderDetail({
               <Truck className="mr-1 h-3.5 w-3.5" aria-hidden />
               Save tracking & notify buyer
             </Button>
-            {transitions.includes("shipped")&&<Button className="sm:col-span-3" disabled={busy||!tracking.trim()||!courier.trim()} onClick={()=>{if(window.confirm("Confirm the packed parcel has been physically handed over to the courier?"))void patch({status:"shipped",trackingNumber:tracking,courier,expectedDelivery:eta?new Date(eta).toISOString():""},"Dispatch recorded");}}>Confirm courier handover</Button>}
+            {transitions.includes("shipped")&&<div className="sm:col-span-3"><Label>Courier handover reference</Label><Input value={handover} onChange={e=>setHandover(e.target.value)} placeholder="Pickup receipt / handover record"/></div>}
+            {transitions.includes("shipped")&&<Button className="sm:col-span-3" disabled={busy||!tracking.trim()||!courier.trim()||!order.packingEvidence||handover.trim().length<3} onClick={()=>{if(window.confirm("Confirm the packed parcel has been physically handed over to the courier?"))void patch({status:"shipped",handoverReference:handover,trackingNumber:tracking,courier,expectedDelivery:eta?new Date(eta).toISOString():""},"Dispatch recorded");}}>Confirm courier handover</Button>}
           </div>
 
           {/* footer actions */}

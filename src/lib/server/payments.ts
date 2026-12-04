@@ -76,6 +76,7 @@ export async function markPaymentCaptured(opts: {
         where: { id: order.id },
         data: { status: "placed", invoiceNo, invoiceAt: new Date() },
       });
+      await tx.orderEvent.create({data:{orderId:order.id,kind:"payment",status:"placed",actorName:"Payment gateway"}});
       await queueBusinessEmail(tx,"payment:"+payment.id,order.email,"payment_confirmed",{name:order.customerName,orderNo:order.orderNo,total:`₹${payment.amount}`,invoiceNo,eta:order.expectedDelivery?.toDateString()??"3–5 business days"});
     }
 
@@ -132,6 +133,7 @@ export async function markPaymentFailed(opts: {
     });
     if (order && order.status === "payment_pending") {
       await tx.order.update({ where: { id: order.id }, data: { status: "payment_failed" } });
+      await tx.orderEvent.create({data:{orderId:order.id,kind:"payment",status:"payment_failed",actorName:"Payment gateway"}});
     }
     return { ok: true, already: false };
   });

@@ -46,7 +46,7 @@ export const TRANSITIONS: Record<string, OrderStatus[]> = {
   confirmed: ["processing", "cancelled"],
   processing: ["ready", "cancelled"],
   ready: ["shipped", "cancelled"],
-  shipped: ["out_for_delivery", "delivery_failed", "returned_to_origin"],
+  shipped: ["out_for_delivery", "delivered", "delivery_failed", "returned_to_origin"],
   out_for_delivery: ["delivered", "delivery_failed", "returned_to_origin", "partially_delivered"],
   delivered: ["returned"],
   partially_delivered: ["delivered", "returned"],

@@ -170,6 +170,18 @@ try {
   assert.ok((await printed.text()).includes("4in 6in"));
   assert.equal((await request("/api/admin/fulfilment/print?kind=label&ids="+replaceOrder.id,a)).status,401);
   assert.equal((await request("/api/admin/fulfilment/print?kind=label&ids="+rows[0].orderId,ops)).status,409);
+  const handoverOrder=await db.order.create({data:{userId:a.user.id,orderNo:"CI-"+randomUUID(),customerName:"CI",phone:"9999999999",address:"CI address",city:"Test",pincode:"500001",paymentMethod:"cod",subtotal:100.17,shipping:0,total:100.17,status:"processing",items:{create:{name:"CI oil",packLabel:"1L",unitPrice:100.17,qty:1,lineTotal:100.17,productId:product.id,batchId:batch.id}},payments:{create:{method:"cod",amount:100.17,status:"pending"}}}});
+  const opath="/api/admin/orders/"+handoverOrder.id;
+  assert.equal((await request(opath,ops,"PATCH",{status:"ready"})).status,400);
+  assert.equal((await request(opath,ops,"PATCH",{status:"ready",packing:{itemsVerified:true,conditionVerified:true,labelAttached:true,weightGrams:1000}})).status,200);
+  assert.equal((await request(opath,ops,"PATCH",{status:"shipped",courier:"Xpressbees",trackingNumber:"CI-"+randomUUID().slice(0,12)})).status,400);
+  const handover={status:"shipped",courier:"Xpressbees",trackingNumber:"CI-"+randomUUID().slice(0,12),handoverReference:"CI pickup evidence"};
+  assert.equal((await request(opath,ops,"PATCH",handover)).status,200);
+  assert.equal((await request(opath,ops,"PATCH",{status:"delivered"})).status,400);
+  assert.equal((await request(opath,ops,"PATCH",{status:"delivered",deliveryReference:"CI delivery evidence"})).status,200);
+  const history=await request("/api/orders/"+handoverOrder.id,a);
+  assert.equal(history.status,200);const h=(await history.json()).order.events;assert.equal(h.length,3);assert.equal(h.some(e=>e.actorName||e.detail),false);
+  console.log("D3/D4 smoke passed: packing, handover and delivery evidence, safe customer timeline");
   console.log("D4 smoke passed: authorized label, thermal page size, cancelled order rejection, customer isolation");
   console.log("M5/M6 additional smoke passed: fractional settlement, replacement allocation, support isolation and expired email retry protection");
   assert.equal((await request("/api/auth/logout",a,"POST")).status,200);

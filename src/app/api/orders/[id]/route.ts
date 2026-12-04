@@ -23,6 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
           orderBy: { createdAt: "desc" },
         },
         refunds: true,
+        events:{where:{kind:{in:["created","status","payment"]}},select:{kind:true,status:true,createdAt:true},orderBy:{createdAt:"asc"},take:100},
       },
     });
     if (!order) return json({ error: "Order not found" }, 404);

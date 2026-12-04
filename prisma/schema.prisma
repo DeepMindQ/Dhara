@@ -175,6 +175,10 @@ model Order {
   expectedDelivery DateTime?
   deliveredAt      DateTime?
   dispatchedAt     DateTime?
+  packingEvidence String?
+  handoverReference String?
+  deliveryReference String?
+  events OrderEvent[]
   cancelledAt     DateTime?
   cancelReason    String?
   invoiceNo       String?   @unique
@@ -526,4 +530,16 @@ model TaxDocument {
  createdAt DateTime @default(now())
  @@unique([supplierGstin,financialYear,number])
  @@index([orderId,kind])
+}
+
+model OrderEvent {
+ id String @id @default(cuid())
+ orderId String
+ order Order @relation(fields:[orderId],references:[id],onDelete:Cascade)
+ kind String
+ status String
+ actorName String
+ detail String?
+ createdAt DateTime @default(now())
+ @@index([orderId,createdAt])
 }

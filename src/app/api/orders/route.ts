@@ -238,6 +238,7 @@ export async function POST(req: Request) {
             },
             include: { items: true, payments: true },
           });
+          await tx.orderEvent.create({data:{orderId:created.id,kind:"created",status,actorName:"Customer"}});
           if(status==="placed") await queueBusinessEmail(tx,"order:"+created.id,created.email,"order_confirmed",{orderNo:created.orderNo,total:`₹${total}`,eta:eta.toDateString(),name:created.customerName,items:String(itemCountOf(created))});
           return created;
         },
@@ -290,6 +291,7 @@ export async function GET() {
         items: true,
         payments: { orderBy: { createdAt: "desc" } },
         returnRequests: { select: { id: true, returnNo: true, status: true, type: true } },
+        events:{where:{kind:{in:["created","status","payment"]}},select:{kind:true,status:true,createdAt:true},orderBy:{createdAt:"asc"},take:100},
       },
     });
     return json({ orders });

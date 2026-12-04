@@ -16,6 +16,10 @@ import {validAwb} from "@/lib/tracking";
 
 const patchSchema = z.object({
   status: z.string().min(3).optional(),
+  packing:z.object({itemsVerified:z.literal(true),conditionVerified:z.literal(true),labelAttached:z.literal(true),weightGrams:z.number().int().min(1).max(100000)}).optional(),
+  handoverReference:z.string().trim().min(3).max(150).optional(),
+  deliveryReference:z.string().trim().min(3).max(150).optional(),
+  exceptionReason:z.string().trim().min(3).max(300).optional(),
   trackingNumber: z.string().trim().max(40).optional(),
   courier: z.string().trim().max(40).optional(),
   expectedDelivery: z.string().datetime().optional().or(z.literal("")),
@@ -35,6 +39,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         payments: { orderBy: { createdAt: "desc" } },
         returnRequests: { include: { refunds: true }, orderBy: { createdAt: "desc" } },
         refunds: true,
+        events:{orderBy:{createdAt:"desc"},take:100},
       },
     });
     if (!order) return json({ error: "Order not found" }, 404);
@@ -81,6 +86,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
 
     if (input.status && input.status !== order.status) {
+      if(input.status==="ready"&&!input.packing)return json({error:"Complete the packing checklist and parcel weight before marking ready"},400);
+      if(input.status==="shipped"&&!input.handoverReference)return json({error:"Record courier handover evidence"},400);
+      if(input.status==="delivered"&&!input.deliveryReference)return json({error:"Record delivery confirmation reference"},400);
+      if(["delivery_failed","returned_to_origin","partially_delivered"].includes(input.status)&&!input.exceptionReason)return json({error:"Record delivery exception reason"},400);
       if(input.status==="returned") return json({error:"Use the return workflow to record accepted returned goods"},409);
       if(input.status==="shipped"&&(!(input.trackingNumber??order.trackingNumber)||!(input.courier??order.courier)))return json({error:"Courier and tracking number required before dispatch"},400);
       if (!canTransition(order.status, input.status))
@@ -96,12 +105,24 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       const settings = await getSettings();
       await db.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+        const fresh=await tx.order.findUniqueOrThrow({where:{id:order.id}});
+        if(fresh.status!==order.status)throw json({error:"Order changed; refresh"},409);
+        if(input.status==="shipped"){
+          if(!fresh.packingEvidence)throw json({error:"Packing evidence missing; record checklist before dispatch"},409);
+          const awb=input.trackingNumber??fresh.trackingNumber??"",carrier=input.courier??fresh.courier??"";
+          if(!validAwb(awb)||!carrier.trim())throw json({error:"Valid courier and AWB required"},400);
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${awb.toUpperCase()}))`;
+          if(await tx.order.findFirst({where:{id:{not:order.id},trackingNumber:{equals:awb,mode:"insensitive"},status:{not:"cancelled"}}}))throw json({error:"Tracking reference already assigned to another order"},409);
+        }
         if (input.status === "shipped" && !await dispatchBatchesEligible(tx,order.id,settings.minShelfLifeDays)) throw json({error:"Allocated stock is expired, recalled, missing or too close to expiry; resolve before dispatch"},409);
         const invoiceNo = needsInvoice ? await nextInvoiceNo(tx) : undefined;
         const updated = await tx.order.updateMany({
           where: { id: order.id, status: order.status },
           data: {
             status: input.status!,
+            ...(input.packing?{packingEvidence:JSON.stringify({...input.packing,verifiedBy:actor.name,verifiedAt:new Date()})}:{}),
+            ...(input.status==="shipped"?{handoverReference:input.handoverReference}:{}),
+            ...(input.status==="delivered"?{deliveryReference:input.deliveryReference}:{}),
             ...(input.status==="delivered"?{deliveredAt:new Date()}:{}),
             ...(input.status==="shipped"?{dispatchedAt:new Date()}:{}),
             ...(input.expectedDelivery!==undefined?{expectedDelivery:input.expectedDelivery?new Date(input.expectedDelivery):null}:{}),
@@ -112,6 +133,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           },
         });
         if (updated.count !== 1) throw json({error:"Order status changed; refresh and retry"},409);
+        await tx.orderEvent.create({data:{orderId:order.id,kind:"status",status:input.status!,actorName:actor.name,detail:input.exceptionReason??input.handoverReference??input.deliveryReference??null}});
         if(input.status==="shipped") await queueBusinessEmail(tx,"dispatch:"+order.id,order.email,"dispatched",{name:order.customerName,orderNo:order.orderNo,courier:input.courier??order.courier??"",tracking:input.trackingNumber??order.trackingNumber??"",eta:input.expectedDelivery?new Date(input.expectedDelivery).toDateString():order.expectedDelivery?.toDateString()??"Delivery date to be confirmed"});
         if(input.status==="delivered") await queueBusinessEmail(tx,"delivery:"+order.id,order.email,"delivered",{name:order.customerName,orderNo:order.orderNo,window:String(settings.returnWindowDays)});
       });
@@ -127,8 +149,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       });
     }
 
-    if ((!input.status || input.status===order.status) && (input.trackingNumber !== undefined || input.courier !== undefined || input.expectedDelivery !== undefined || input.notes !== undefined)) {
-      const updated = await db.order.update({
+    if ((!input.status || input.status===order.status) && (input.trackingNumber !== undefined || input.courier !== undefined || input.expectedDelivery !== undefined || input.notes !== undefined || input.packing)) {
+      const updated = await db.$transaction(async tx=>{
+        await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+        const fresh=await tx.order.findUniqueOrThrow({where:{id:order.id}});
+        if(fresh.status!==order.status)throw json({error:"Order changed; refresh"},409);
+        if(input.packing&&!["processing","ready"].includes(fresh.status))throw json({error:"Packing evidence can only be recorded before dispatch"},409);
+        if(input.trackingNumber!==undefined||input.courier!==undefined){
+          if(!["placed","confirmed","processing","ready"].includes(fresh.status))throw json({error:"Dispatched tracking is locked; contact administrator for correction"},409);
+          if(input.trackingNumber){await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${input.trackingNumber.toUpperCase()}))`;if(await tx.order.findFirst({where:{id:{not:order.id},trackingNumber:{equals:input.trackingNumber,mode:"insensitive"},status:{not:"cancelled"}}}))throw json({error:"Tracking reference already assigned"},409);}
+        }
+        const result=await tx.order.update({
         where: { id: order.id },
         data: {
           ...(input.trackingNumber !== undefined ? { trackingNumber: input.trackingNumber || null } : {}),
@@ -137,13 +168,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             ? { expectedDelivery: input.expectedDelivery ? new Date(input.expectedDelivery) : null }
             : {}),
           ...(input.notes !== undefined ? { notes: input.notes || null } : {}),
+          ...(input.packing?{packingEvidence:JSON.stringify({...input.packing,verifiedBy:actor.name,verifiedAt:new Date()})}:{}),
         },
+      });
+      await tx.orderEvent.create({data:{orderId:order.id,kind:input.packing?"packing":"details",status:fresh.status,actorName:actor.name,detail:input.packing?"Packing verified":null}});
+      return result;
       });
       if (input.trackingNumber) {
         await notify(
           order.userId,
           "shipment",
-          `Tracking for ${order.orderNo}`,
+          `Tracking assigned for ${order.orderNo}`,
           `Courier ${input.courier ?? updated.courier ?? ""} · AWB ${input.trackingNumber}`
         );
 
