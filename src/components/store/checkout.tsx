@@ -126,6 +126,7 @@ export function CheckoutDialog({
   const clear = useCart((s) => s.clear);
   const user = useAuth((s) => s.user);
   const [submitting, setSubmitting] = React.useState(false);
+  const checkoutAttempt = React.useRef<{payload:string;key:string}|null>(null);
   const [placed, setPlaced] = React.useState<PlacedOrder | null>(null);
   const [couponInput, setCouponInput] = React.useState("");
   const [coupon, setCoupon] = React.useState<
@@ -239,6 +240,7 @@ export function CheckoutDialog({
   };
 
   const resetAll = () => {
+    checkoutAttempt.current = null;
     setPlaced(null);
     setSim(null);
     setSimFailed(false);
@@ -317,6 +319,7 @@ export function CheckoutDialog({
   };
 
   const onSubmit = async (values: FormValues) => {
+    if (BACKEND_ON && !user) { toast.error("Please sign in and verify your email before checkout"); return; }
     if (items.length === 0) {
       toast.error("Your basket is empty");
       return;
@@ -343,10 +346,7 @@ export function CheckoutDialog({
     // dashboard instantly.
     if (BACKEND_ON) {
       try {
-        const res = await fetch("/api/orders", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
+        const payload = JSON.stringify({
             customerName: values.customerName,
             phone: values.phone,
             email: values.email || "",
@@ -361,8 +361,9 @@ export function CheckoutDialog({
               packId: i.packId,
               qty: i.qty,
             })),
-          }),
-        });
+          });
+        if (!checkoutAttempt.current || checkoutAttempt.current.payload !== payload) checkoutAttempt.current={payload,key:crypto.randomUUID()};
+        const res = await fetch("/api/orders",{method:"POST",headers:{"content-type":"application/json","idempotency-key":checkoutAttempt.current.key},body:payload});
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           setSubmitting(false);

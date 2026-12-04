@@ -154,16 +154,17 @@ export type CouponInfo = { code: string; kind: "flat" | "pct"; value: number };
 
 export async function validateCoupon(
   code: string,
-  subtotal: number
+  subtotal: number,
+  client: Pick<Prisma.TransactionClient,"coupon"> = db
 ): Promise<{ ok: boolean; discount: number; error?: string; couponId?: string }> {
-  const row = await db.coupon.findUnique({ where: { code: code.toUpperCase() } });
+  const row = await client.coupon.findUnique({ where: { code: code.toUpperCase() } });
   if (!row || !row.active) return { ok: false, discount: 0, error: "This code is not valid" };
   const now = new Date();
   if (row.validFrom && row.validFrom > now)
     return { ok: false, discount: 0, error: "This code is not active yet" };
   if (row.validTo && row.validTo < now)
     return { ok: false, discount: 0, error: "This code has expired" };
-  if (row.maxUses && row.usedCount >= row.maxUses)
+  if (row.maxUses !== null && row.usedCount >= row.maxUses)
     return { ok: false, discount: 0, error: "This code has reached its usage limit" };
   if (subtotal < row.minSubtotal)
     return {
@@ -174,7 +175,7 @@ export async function validateCoupon(
   let discount =
     row.kind === "flat" ? Math.min(row.value, subtotal) : Math.round((subtotal * row.value) / 100);
   if (row.maxDiscount) discount = Math.min(discount, row.maxDiscount);
-  return { ok: true, discount, couponId: row.id };
+  return { ok: true, discount: Math.max(0,Math.min(discount,subtotal)), couponId: row.id };
 }
 
 /* ——— pricing ——— */

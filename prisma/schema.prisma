@@ -150,6 +150,8 @@ model ProductBatch {
 model Order {
   id              String    @id @default(cuid())
   orderNo         String    @unique
+  checkoutKey     String?
+  checkoutHash    String?
   userId          String?
   user            User?     @relation(fields: [userId], references: [id])
   customerName    String
@@ -181,6 +183,7 @@ model Order {
   returnRequests  ReturnRequest[]
   refunds         Refund[]
 
+  @@unique([userId, checkoutKey])
   @@index([userId, createdAt])
   @@index([status])
   @@index([createdAt])

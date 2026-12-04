@@ -13,6 +13,7 @@ const port = 3131;
 const base = "http://127.0.0.1:" + port;
 const db = new PrismaClient();
 const ids = [];
+const productIds = [];
 const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "-p", String(port)], {
   stdio: "inherit", env: { ...process.env, NODE_ENV: "production", SITE_URL: base }
 });
@@ -60,11 +61,30 @@ try {
   const own=await request(url,a); assert.equal(own.status,200); assert.equal(own.headers.get("cache-control"),"private, no-store");
   assert.equal((await request(url,b)).status,404);
   assert.equal((await request(url,null)).status,401);
+  const product=await db.product.create({data:{name:"CI stock only",slug:randomUUID(),category:"oils",image:"",packs:JSON.stringify([{id:"p1",label:"1L",price:100}])}});
+  productIds.push(product.id);
+  const batch=await db.productBatch.create({data:{productId:product.id,packId:"p1",packLabel:"1L",sku:randomUUID(),batchCode:randomUUID(),qty:10,bestBefore:new Date(Date.now()+90*86400000)}});
+  const payload={customerName:"CI test",phone:"9999999999",address:"Test address only",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items:[{productId:product.slug,packId:"p1",qty:1}]};
+  const key=randomUUID();
+  const place=(body=payload)=>fetch(base+"/api/orders",{method:"POST",headers:{cookie:a.cookie,"content-type":"application/json","idempotency-key":key},body:JSON.stringify(body)});
+  const orders=await Promise.all(Array.from({length:5},()=>place()));
+  assert.equal(orders.filter(x=>x.status===201).length,1);
+  assert.equal(orders.filter(x=>x.status===200).length,4);
+  const rows=await Promise.all(orders.map(x=>x.json()));
+  assert.equal(new Set(rows.map(x=>x.orderId)).size,1);
+  assert.equal((await db.productBatch.findUnique({where:{id:batch.id}})).qty,9);
+  assert.equal((await place({...payload,city:"Other city"})).status,409);
+  const cancellations=await Promise.all(Array.from({length:5},()=>request("/api/orders/"+rows[0].orderId,a,"PATCH",{action:"cancel",reason:"CI concurrency check"})));
+  assert.equal(cancellations.filter(x=>x.status===200).length,1);
+  assert.equal((await db.productBatch.findUnique({where:{id:batch.id}})).qty,10);
+  console.log("M4 smoke passed: concurrent checkout replay, changed payload rejection, single stock release");
   assert.equal((await request("/api/auth/logout",a,"POST")).status,200);
   assert.equal((await request("/api/auth/me",a)).status,401);
   console.log("Smoke passed: storefront, account, admin shell, unverified rejection, MFA enrollment gating, private image isolation, cross-origin rejection and session revocation");
 } finally {
   child.kill("SIGTERM");
+  await db.order.deleteMany({where:{userId:{in:ids}}});
+  await db.product.deleteMany({where:{id:{in:productIds}}});
   await db.user.deleteMany({where:{id:{in:ids}}});
   await db.$disconnect();
 }

@@ -129,14 +129,16 @@ export async function PATCH(req: Request) {
       const newQty = batch.qty + input.delta;
       if (newQty < 0)
         return json({ error: `Adjustment would make stock negative (current ${batch.qty})` }, 400);
-      const updated = await db.productBatch.update({
-        where: { id: batch.id },
+      const changed = await db.productBatch.updateMany({
+        where: { id: batch.id, qty: batch.qty, status: batch.status },
         data: {
-          qty: newQty,
+          qty: { increment: input.delta },
           ...(newQty === 0 ? { status: "depleted" } : batch.status === "depleted" && newQty > 0 ? { status: "active" } : {}),
           note: input.note ?? batch.note,
         },
       });
+      if (changed.count !== 1) return json({error:"Stock changed; refresh and retry adjustment"},409);
+      const updated = await db.productBatch.findUniqueOrThrow({where:{id:batch.id}});
       await audit(actor, "batch.adjust", "productBatch", batch.id, {
         before: { qty: batch.qty },
         after: { qty: newQty, note: input.note },
@@ -144,11 +146,18 @@ export async function PATCH(req: Request) {
       return json({ ok: true, batch: updated });
     }
 
-    if (input.action === "recall" || input.action === "quarantine") {
-      const status = input.action === "recall" ? "recalled" : "quarantined";
+    if (input.action === "quarantine") {
+      if (batch.status === "recalled") return json({error:"A recalled batch cannot be reclassified"},409);
+      const changed = await db.productBatch.updateMany({where:{id:batch.id,status:batch.status},data:{status:"quarantined",note:input.note ?? "Quarantined"}});
+      if (changed.count !== 1) return json({error:"Batch changed; refresh"},409);
+      await audit(actor,"batch.quarantine","productBatch",batch.id);
+      return json({ok:true,batch:await db.productBatch.findUnique({where:{id:batch.id}})});
+    }
+    if (input.action === "recall") {
+      const status = "recalled";
       const { batch: updated, affected } = await recallBatch(
         batch.id,
-        input.note ?? (input.action === "recall" ? "Recalled by the store" : "Quarantined")
+        input.note ?? "Recalled by the store"
       );
       const product = await db.product.findUnique({ where: { id: batch.productId } });
       const settings = await getSettings();
@@ -197,6 +206,7 @@ export async function PATCH(req: Request) {
     }
 
     if (input.action === "reactivate") {
+      if (batch.status === "recalled") return json({error:"Recalled batches cannot be reactivated"},409);
       if (batch.bestBefore && batch.bestBefore.getTime() < Date.now())
         return json({ error: "This batch is past its best-before date and cannot be reactivated" }, 400);
       const updated = await db.productBatch.update({

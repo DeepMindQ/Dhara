@@ -7,6 +7,7 @@
 // or nearly-expired stock can never be sold or shipped.
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 
 export type Tx = Prisma.TransactionClient;
 
@@ -18,7 +19,7 @@ export function sellableBatchWhere(productId: string, packId: string, minShelfDa
     packId,
     status: "active",
     qty: { gt: 0 },
-    OR: [{ bestBefore: null }, { bestBefore: { gt: cutoff } }],
+    OR: [...(env.isProduction ? [] : [{ bestBefore: null }]), { bestBefore: { gt: cutoff } }],
   });
 }
 
@@ -26,6 +27,7 @@ const FEFO_ORDER: Prisma.ProductBatchOrderByWithRelationInput[] = [
   { bestBefore: { sort: "asc", nulls: "last" } },
   { mfgDate: { sort: "asc", nulls: "last" } },
   { createdAt: "asc" },
+  { id: "asc" },
 ];
 
 export class InsufficientStockError extends Error {
@@ -95,7 +97,7 @@ export async function planAndReserveBatches(
       // Atomic conditional decrement — fails when a concurrent transaction
       // took the same units between our SELECT and UPDATE.
       const res = await tx.productBatch.updateMany({
-        where: { id: batch.id, status: "active", qty: { gte: take } },
+        where: { ...sellableBatchWhere(pid,line.packId,minShelfDays), id: batch.id, qty: { gte: take } },
         data: { qty: { decrement: take } },
       });
       if (res.count !== 1) throw new StockConflictError();
@@ -129,7 +131,7 @@ export async function releaseBatches(
     await tx.productBatch.update({
       where: { id: item.batchId },
       data: { qty: { increment: item.qty } },
-    }).catch(() => undefined); // batch deleted → nothing to return
+    }); // Fail and roll back if the referenced batch no longer exists.
   }
 }
 
@@ -145,7 +147,7 @@ export async function packAvailability(
     where: {
       productId: { in: productIds },
       status: "active",
-      OR: [{ bestBefore: null }, { bestBefore: { gt: cutoff } }],
+      OR: [...(env.isProduction ? [] : [{ bestBefore: null }]), { bestBefore: { gt: cutoff } }],
     },
     _sum: { qty: true },
   });

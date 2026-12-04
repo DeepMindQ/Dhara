@@ -4,7 +4,7 @@
 import { db } from "@/lib/db";
 import { json, guarded, requireUser } from "@/lib/server/auth";
 import { buyerCancelEligible } from "@/lib/server/orders";
-import { releaseBatches } from "@/lib/server/inventory";
+import { cancelUnpaidOrder } from "@/lib/server/cancellation";
 import { notify } from "@/lib/server/notify";
 import { sendTemplateEmail } from "@/lib/server/email";
 import { audit } from "@/lib/server/audit";
@@ -58,33 +58,19 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         409
       );
 
-    // Atomic: release batch stock + cancel order + fail pending payments.
-    await db.$transaction(async (tx) => {
-      await releaseBatches(
-        tx,
-        order.items.map((i) => ({ batchId: i.batchId, qty: i.qty - i.qtyCancelled }))
-      );
-      await tx.order.update({
-        where: { id: order.id },
-        data: { status: "cancelled", cancelledAt: new Date(), cancelReason: parsed.data.reason },
-      });
-      await tx.payment.updateMany({
-        where: { orderId: order.id, status: { in: ["created", "pending"] } },
-        data: { status: "failed", failureReason: "order cancelled by customer" },
-      });
-    });
+    if (!await cancelUnpaidOrder(order.id,parsed.data.reason)) return json({error:"Order changed or payment requires support-assisted cancellation"},409);
 
     await notify(
       user.id,
       "cancellation",
       `Order ${order.orderNo} cancelled`,
-      `Your order has been cancelled (${parsed.data.reason}). Any paid amount is refunded within 5 working days.`
+      `Your order has been cancelled (${parsed.data.reason}). No payment refund was initiated by this cancellation.`
     );
     void sendTemplateEmail(order.email ?? user.email, "cancelled", {
       name: order.customerName,
       orderNo: order.orderNo,
       reason: ` — reason: ${parsed.data.reason}`,
-      refundNote: "Any prepaid amount is refunded to your original payment method within 3–5 business days.",
+      refundNote: "",
     }).catch(() => undefined);
     await audit(user, "order.cancel", "order", order.id, {
       before: { status: order.status },

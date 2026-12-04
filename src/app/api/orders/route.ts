@@ -24,6 +24,7 @@ import { audit } from "@/lib/server/audit";
 import { getSettings } from "@/lib/server/settings";
 import { env } from "@/lib/env";
 import { z } from "zod";
+import { createHash } from "node:crypto";
 
 const itemSchema = z.object({
   productId: z.string().min(1),
@@ -50,6 +51,18 @@ export async function POST(req: Request) {
     if (!parsed.success)
       return json({ error: "Please check the delivery details and try again" }, 400);
     const input = parsed.data;
+    const user = await getSessionUser();
+    const checkoutKey = req.headers.get("idempotency-key");
+    if (checkoutKey && !/^[A-Za-z0-9_-]{16,100}$/.test(checkoutKey)) return json({error:"Invalid checkout key"},400);
+    if (env.isProduction && (!user || user.role !== "CUSTOMER")) return json({error:"Sign in with a verified customer account before checkout"},401);
+    if (env.isProduction && !checkoutKey) return json({error:"Checkout key required"},400);
+    if (input.paymentMethod === "razorpay" && !user) return json({error:"Sign in before online payment"},401);
+    const checkoutHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+    const existing = user && checkoutKey ? await db.order.findUnique({where:{userId_checkoutKey:{userId:user.id,checkoutKey}},include:{items:true}}) : null;
+    if (existing) {
+      if (existing.checkoutHash !== checkoutHash) return json({error:"Checkout key already used for a different basket"},409);
+      return checkoutResponse(existing, true);
+    }
     const onlineAllowed = env.razorpayEnabled || env.paymentSimulation;
     if (input.paymentMethod === "razorpay" && !onlineAllowed)
       return json(
@@ -83,6 +96,9 @@ export async function POST(req: Request) {
       const packs = packsOf(product);
       const pack = packs.find((p) => p.id === it.packId);
       if (!pack) return json({ error: `Unknown pack for ${product.name}` }, 400);
+      if (!Number.isSafeInteger(pack.price) || pack.price < 1 || pack.price > 1000000) return json({error:"Product price unavailable"},409);
+      const prior = lines.find(l=>l.productId===product.id && l.packId===it.packId);
+      if (prior) return json({error:"Duplicate product pack; combine quantities before checkout"},400);
       const lineTotal = pack.price * it.qty;
       const tax = taxIncluded(lineTotal, product.taxRate);
       subtotal += lineTotal;
@@ -120,11 +136,12 @@ export async function POST(req: Request) {
       }
     }
 
-    const user = await getSessionUser();
     const total = subtotal + shipping - discount;
     const status = input.paymentMethod === "razorpay" ? "payment_pending" : "placed";
     const eta = await expectedDelivery();
     const settings = await getSettings();
+    if (input.paymentMethod === "cod" && !settings.codEnabled) return json({error:"Cash on delivery is unavailable"},400);
+    let replayed = false;
 
     // ONE transaction: batch reservation → invoice number → coupon usage →
     // order + items (with batch snapshots) + payment row. Any conflict
@@ -132,15 +149,26 @@ export async function POST(req: Request) {
     const createOrder = async () =>
       db.$transaction(
         async (tx) => {
+          if (user && checkoutKey) {
+            await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${user.id + ":" + checkoutKey}))`;
+            const prior = await tx.order.findUnique({where:{userId_checkoutKey:{userId:user.id,checkoutKey}},include:{items:true,payments:true}});
+            if (prior) {
+              if (prior.checkoutHash !== checkoutHash) throw json({error:"Checkout key already used for a different basket"},409);
+              replayed = true; return prior;
+            }
+          }
           const allocations = await planAndReserveBatches(
             tx,
-            input.items,
+            lines.map(({productId,packId,qty})=>({productId,packId,qty})).sort((a,b)=>(a.productId+":"+a.packId).localeCompare(b.productId+":"+b.packId)),
             settings.minShelfLifeDays
           );
 
           const invoiceNo = status === "placed" ? await nextInvoiceNo(tx) : null;
 
           if (couponId) {
+            await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${couponId} FOR UPDATE`;
+            const fresh = await validateCoupon(couponCode!, subtotal, tx);
+            if (!fresh.ok || fresh.discount !== discount || fresh.couponId !== couponId) throw new Error("This code just reached its usage limit or changed");
             const used = await tx.coupon.updateMany({
               where: {
                 id: couponId,
@@ -175,6 +203,8 @@ export async function POST(req: Request) {
             data: {
               orderNo: orderNo(),
               userId: user?.id ?? null,
+              checkoutKey: user ? checkoutKey : null,
+              checkoutHash: user && checkoutKey ? checkoutHash : null,
               customerName: input.customerName,
               phone: input.phone,
               email: input.email || user?.email || null,
@@ -219,6 +249,7 @@ export async function POST(req: Request) {
       throw e;
     }
 
+    if (replayed) return checkoutResponse(order,true);
     await notify(
       user?.id,
       status === "placed" ? "order" : "system",
@@ -241,26 +272,11 @@ export async function POST(req: Request) {
       after: { orderNo: order.orderNo, total, paymentMethod: input.paymentMethod },
     });
 
-    return json(
-      {
-        ok: true,
-        orderId: order.id,
-        orderNo: order.orderNo,
-        subtotal,
-        shipping,
-        discount,
-        taxTotal,
-        total: order.total,
-        itemCount: itemCountOf(order),
-        status: order.status,
-        expectedDelivery: eta,
-        paymentMode: input.paymentMethod === "razorpay"
-          ? env.razorpayEnabled ? "razorpay" : "simulation"
-          : "manual",
-      },
-      201
-    );
+    return checkoutResponse(order,false);
   });
+}
+function checkoutResponse(order: {id:string;orderNo:string;subtotal:number;shipping:number;discount:number;taxTotal:number;total:number;status:string;expectedDelivery:Date|null;paymentMethod:string;items:{qty:number}[]}, replayed:boolean) {
+  return json({ok:true,orderId:order.id,orderNo:order.orderNo,subtotal:order.subtotal,shipping:order.shipping,discount:order.discount,taxTotal:order.taxTotal,total:order.total,itemCount:itemCountOf(order),status:order.status,expectedDelivery:order.expectedDelivery,paymentMode:order.paymentMethod==="razorpay"?(env.razorpayEnabled?"razorpay":"simulation"):"manual",replayed},replayed?200:201);
 }
 
 function itemCountOf(order: { items: { qty: number }[] }) {

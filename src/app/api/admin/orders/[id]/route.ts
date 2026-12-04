@@ -6,7 +6,7 @@ import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { audit, snap } from "@/lib/server/audit";
 import { canTransition, TRANSITIONS, nextInvoiceNo } from "@/lib/server/orders";
-import { releaseBatches } from "@/lib/server/inventory";
+import { cancelUnpaidOrder } from "@/lib/server/cancellation";
 import { notify } from "@/lib/server/notify";
 import { sendTemplateEmail } from "@/lib/server/email";
 import { z } from "zod";
@@ -61,32 +61,18 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!parsed.success) return json({ error: "Invalid update" }, 400);
     const input = parsed.data;
 
-    if (input.action === "cancel") {
+    if (input.action === "cancel" || input.status === "cancelled") {
       if (["delivered", "cancelled", "returned"].includes(order.status))
         return json({ error: `Cannot cancel an order that is ${order.status}` }, 409);
       const reason = input.cancelReason ?? "cancelled by store";
-      await db.$transaction(async (tx) => {
-        await releaseBatches(
-          tx,
-          order.items.map((i) => ({ batchId: i.batchId, qty: i.qty - i.qtyCancelled }))
-        );
-        await tx.order.update({
-          where: { id: order.id },
-          data: { status: "cancelled", cancelledAt: new Date(), cancelReason: reason },
-        });
-        await tx.payment.updateMany({
-          where: { orderId: order.id, status: { in: ["created", "pending"] } },
-          data: { status: "failed", failureReason: reason },
-        });
-      });
-      await notify(order.userId, "cancellation", `Order ${order.orderNo} cancelled`, `Cancelled by the store (${reason}). Any paid amount will be refunded.`);
+      if (!await cancelUnpaidOrder(order.id,reason)) return json({error:"Cannot cancel paid or dispatched orders through this route; contact finance"},409);
+
+      await notify(order.userId, "cancellation", `Order ${order.orderNo} cancelled`, `Cancelled by the store (${reason}). No payment refund was initiated.`);
       void sendTemplateEmail(order.email, "cancelled", {
         name: order.customerName,
         orderNo: order.orderNo,
         reason: ` — reason: ${reason}`,
-        refundNote: order.paymentMethod === "razorpay"
-          ? "The prepaid amount will be refunded to your original payment method within 3–5 business days."
-          : "",
+        refundNote: "",
       }).catch(() => undefined);
       await audit(actor, "order.admin_cancel", "order", order.id, {
         before: { status: order.status },
@@ -102,18 +88,20 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           409
         );
       // generate the invoice when the order becomes a firm sale (atomically)
+      if (order.paymentMethod === "razorpay" && ["payment_pending","payment_failed"].includes(order.status) && input.status === "placed") return json({error:"Only verified payment capture can confirm online orders"},409);
       const needsInvoice =
         !order.invoiceNo &&
         ["placed", "confirmed", "processing", "ready", "shipped", "out_for_delivery", "delivered"].includes(input.status);
       await db.$transaction(async (tx) => {
         const invoiceNo = needsInvoice ? await nextInvoiceNo(tx) : undefined;
-        await tx.order.update({
-          where: { id: order.id },
+        const updated = await tx.order.updateMany({
+          where: { id: order.id, status: order.status },
           data: {
             status: input.status!,
             ...(invoiceNo ? { invoiceNo, invoiceAt: new Date() } : {}),
           },
         });
+        if (updated.count !== 1) throw json({error:"Order status changed; refresh and retry"},409);
       });
       await notify(
         order.userId,
