@@ -228,6 +228,8 @@ try {
   await db.stockReceipt.delete({where:{batchId:rb.id}});
   await db.supplier.delete({where:{id:supplier.id}});
   await db.reorderRule.deleteMany({where:{productId:product.id}});
+  const close=await request("/api/admin/closing?date="+today,finance);assert.equal(close.status,200);assert.ok((await close.json()).collectionsPaise>=40000);
+  assert.equal((await request("/api/admin/closing?date="+today,ops)).status,403);
   console.log("D5/D6 smoke passed: supplier receipt, stock movement, reorder threshold, finance isolation, exact expense and reversal");
   console.log("D2/D3 smoke passed: scoped period, filter validation and channel filters");
   console.log("D3/D4 smoke passed: packing, handover and delivery evidence, safe customer timeline");

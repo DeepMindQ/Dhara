@@ -1,0 +1,1 @@
+ALTER TABLE "Payment" ADD COLUMN "collectedAt" TIMESTAMP(3);

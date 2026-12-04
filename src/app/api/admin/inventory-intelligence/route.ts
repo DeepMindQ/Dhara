@@ -10,15 +10,18 @@ export async function GET(req:Request){
  return guarded(async()=>{
   const actor=await requireRole("inventory","view");
   const q=new URL(req.url).searchParams,batchId=q.get("batchId");
-  const [products,batches,receipts,rules,suppliers,movements,allocated]=await Promise.all([
+  const [products,batches,receipts,rules,suppliers,movements,allocated,delivered]=await Promise.all([
    db.product.findMany({where:{isActive:true}}),db.productBatch.findMany(),
    db.stockReceipt.findMany(),db.reorderRule.findMany(),db.supplier.findMany({where:{active:true},orderBy:{name:"asc"}}),
    db.stockMovement.findMany({where:batchId?{batchId}:{},orderBy:[{createdAt:"desc"},{id:"desc"}],take:200}),
-   db.orderItem.findMany({where:{order:{status:{in:["payment_pending","payment_failed","placed","confirmed","processing","ready"]}}},select:{qty:true,qtyCancelled:true}})]);
+   db.orderItem.findMany({where:{order:{status:{in:["payment_pending","payment_failed","placed","confirmed","processing","ready"]}}},select:{qty:true,qtyCancelled:true}}),
+   db.orderItem.findMany({where:{order:{deliveredAt:{gte:new Date(Date.now()-30*86400000)},status:{in:["delivered","returned"]}}},select:{productId:true,qty:true,qtyCancelled:true,batch:{select:{packId:true}}}})]);
   const settings=await getSettings(),now=Date.now(),day=86400000,avail=await packAvailability(products.map(p=>p.id),settings.minShelfLifeDays);
   const receiptMap=new Map(receipts.map(r=>[r.batchId,r])),ruleMap=new Map(rules.map(r=>[r.productId+":"+r.packId,r.minimum]));
   const canCost=["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(actor.role);
-  const packs=products.flatMap(p=>packsOf(p).map(pk=>({productId:p.id,product:p.name,packId:pk.id,pack:pk.label,stock:avail.get(p.id+":"+pk.id)??0,minimum:ruleMap.get(p.id+":"+pk.id)??5})));
+  const demand=new Map<string,number>();
+  for(const i of delivered){if(!i.productId||!i.batch)continue;const k=i.productId+":"+i.batch.packId;demand.set(k,(demand.get(k)??0)+i.qty-i.qtyCancelled);}
+  const packs=products.flatMap(p=>packsOf(p).map(pk=>({productId:p.id,product:p.name,packId:pk.id,pack:pk.label,stock:avail.get(p.id+":"+pk.id)??0,minimum:ruleMap.get(p.id+":"+pk.id)??5}))).map(p=>{const delivered30=demand.get(p.productId+":"+p.packId)??0;return {...p,delivered30,coverageDays:delivered30?Math.ceil(p.stock*30/delivered30):null,slowMoving:p.stock>0&&!delivered30&&batches.some(b=>b.productId===p.productId&&b.packId===p.packId&&b.qty>0&&now-+b.createdAt>=30*day)};});
   const sellable=packs.reduce((n,p)=>n+p.stock,0),remaining=batches.reduce((n,b)=>n+b.qty,0);
   let knownValue=0,unknownUnits=0;
   for(const b of batches){const r=receiptMap.get(b.id);if(r)knownValue+=r.unitCostPaise*b.qty;else unknownUnits+=b.qty;}

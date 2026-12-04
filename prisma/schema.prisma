@@ -248,6 +248,7 @@ model Payment {
   expectedNetPaise Int? // before refunds and other adjustments, not bank credit
   bankNetPaise     Int?
   feeSyncedAt      DateTime?
+  collectedAt      DateTime?
   settlementDate   DateTime?
   settlementRef    String?
   reconciled       Boolean   @default(false)

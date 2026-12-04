@@ -63,6 +63,7 @@ export async function markPaymentCaptured(opts: {
       where: { id: payment.id },
       data: {
         status: "success",
+        collectedAt:new Date(),
         method: payment.method,
         gatewayPaymentId,
         rawPayload: rawPayload ? JSON.stringify(rawPayload).slice(0, 8000) : payment.rawPayload,

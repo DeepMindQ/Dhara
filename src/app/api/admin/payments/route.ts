@@ -80,7 +80,7 @@ export async function PATCH(req: Request) {
         await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
         const order=await tx.order.findUniqueOrThrow({where:{id:payment.orderId}});
         if(order.status!=="delivered")throw json({error:"Delivery must be confirmed before collection"},409);
-        const change=await tx.payment.updateMany({where:{id,status:"pending",amount:order.total},data:{status:"success",settlementRef:collect.data.reference,reconciled:false}});
+        const change=await tx.payment.updateMany({where:{id,status:"pending",amount:order.total},data:{status:"success",collectedAt:new Date(),settlementRef:collect.data.reference,reconciled:false}});
         if(change.count!==1)throw json({error:"Payment already recorded or amount changed"},409);
         return tx.payment.findUniqueOrThrow({where:{id}});
       });

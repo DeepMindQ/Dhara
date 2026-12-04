@@ -34,8 +34,9 @@ export function makeDemoAdapter(getOrders:()=>DemoOrder[]){
   if(u.pathname==="/api/admin/inventory-intelligence"){
    if(input?.action==="supplier"){if(!input.name||stock.suppliers.some(s=>s.name===input.name))return fail("Enter a unique sample supplier name");stock.suppliers.push({id:"demo-"+crypto.randomUUID(),name:input.name,contact:input.contact??""});}
    if(input?.action==="reorder"){const p=stock.packs.find(p=>p.productId===input.productId&&p.packId===input.packId);if(!p||!Number.isInteger(input.minimum)||input.minimum<0)return fail("Invalid threshold");p.minimum=input.minimum;}
-   const batch=u.searchParams.get("batchId");return ok({...stock,movements:stock.movements.filter(m=>!batch||m.batchId===batch)});
+   const batch=u.searchParams.get("batchId");return ok({...stock,packs:stock.packs.map((p,i)=>({...p,delivered30:[16,22,0][i],coverageDays:i===2?null:Math.ceil(p.stock*30/[16,22][i]),slowMoving:i===2})),movements:stock.movements.filter(m=>!batch||m.batchId===batch)});
   }
+  if(u.pathname==="/api/admin/closing"){const date=u.searchParams.get("date")??"2026-12-04";return ok({date,orders:date==="2026-12-04"?1:0,orderValuePaise:date==="2026-12-04"?78000:0,dispatch:0,delivered:0,collectionsPaise:0,codUpiPaise:0,bankPaise:0,refundPaise:0,expensesPaise:expenses.filter(e=>e.incurredAt===date&&!e.reversedAt).reduce((n,e)=>n+e.amountPaise,0),legacyMissingCollectionDate:0,currentDeliveryExceptions:0});}
   if(u.pathname==="/api/admin/profitability"){
    if(input?.action==="record"){
     if(!/^\d+(\.\d{1,2})?$/.test(input.amount)||!input.reference||!input.date)return fail("Complete sample expense evidence");
