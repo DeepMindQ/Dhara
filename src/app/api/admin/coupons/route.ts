@@ -9,7 +9,7 @@ import { z } from "zod";
 const validDate=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(+new Date(s))&&new Date(s).toISOString().slice(0,10)===s;
 const startDate=(s:string)=>new Date(s+"T00:00:00+05:30");
 const endDate=(s:string)=>new Date(+startDate(s)+86400000-1);
-const eligibility={audience:z.enum(["all","first","repeat"]).optional(),perCustomerLimit:z.number().int().min(1).max(1000).nullable().optional(),eligibleCategory:z.string().trim().min(1).max(40).nullable().optional(),eligibleProductId:z.string().trim().min(1).max(100).nullable().optional()};
+const eligibility={minDeliveredOrders:z.number().int().min(0).max(1000).optional(),eligibleCustomerIds:z.array(z.string().min(1).max(100)).max(100).refine(ids=>new Set(ids).size===ids.length,"Duplicate customers").optional(),audience:z.enum(["all","first","repeat"]).optional(),perCustomerLimit:z.number().int().min(1).max(1000).nullable().optional(),eligibleCategory:z.string().trim().min(1).max(40).nullable().optional(),eligibleProductId:z.string().trim().min(1).max(100).nullable().optional()};
 const couponSchema = z.object({
   ...eligibility,
   code: z.string().trim().min(3).max(20).regex(/^[A-Z0-9]+$/),
@@ -27,6 +27,7 @@ export async function GET(req: Request) {
   return guarded(async () => {
     await requireRole("coupons", "view");
     const url = new URL(req.url);
+    const customerSearch=url.searchParams.get("customerSearch");if(customerSearch!==null){await requireRole("coupons","manage");if(customerSearch.trim().length<2||customerSearch.length>100)return json({customers:[]});const customers=await db.user.findMany({where:{role:"CUSTOMER",isActive:true,isVerified:true,OR:[{name:{contains:customerSearch.trim(),mode:"insensitive"}},{email:{contains:customerSearch.trim(),mode:"insensitive"}}]},select:{id:true,name:true,email:true},orderBy:{name:"asc"},take:20});return json({customers});}
     const q = url.searchParams.get("q")?.trim() ?? "";
     const coupons = await db.coupon.findMany({
       where: q ? { code: { contains: q.toUpperCase() } } : {},
@@ -46,6 +47,8 @@ export async function POST(req: Request) {
     }
     const input = parsed.data;
     if((input.kind==="pct"&&input.value>100)||(input.validFrom&&!validDate(input.validFrom))||(input.validTo&&!validDate(input.validTo))||(input.validFrom&&input.validTo&&input.validFrom>input.validTo))return json({error:"Invalid discount or date range"},400);
+    if(input.audience==="first"&&(input.minDeliveredOrders??0)>0)return json({error:"First-order offers cannot require previous deliveries"},400);
+    if(input.eligibleCustomerIds?.length&&await db.user.count({where:{id:{in:input.eligibleCustomerIds},role:"CUSTOMER",isActive:true,isVerified:true}})!==input.eligibleCustomerIds.length)return json({error:"Choose verified active customer accounts"},400);
     const exists = await db.coupon.findUnique({ where: { code: input.code } });
     if (exists) return json({ error: `Code already exists: ${input.code}` }, 409);
     if(input.eligibleProductId&&!await db.product.findFirst({where:{id:input.eligibleProductId,...(input.eligibleCategory?{category:input.eligibleCategory}:{})}}))return json({error:"Product does not match the selected restriction"},400);
@@ -61,7 +64,7 @@ export async function POST(req: Request) {
         validFrom: input.validFrom ? startDate(input.validFrom) : null,
         validTo: input.validTo ? endDate(input.validTo) : null,
         active: input.active,
-        audience:input.audience??"all",perCustomerLimit:input.perCustomerLimit??null,eligibleCategory:input.eligibleCategory??null,eligibleProductId:input.eligibleProductId??null,
+        minDeliveredOrders:input.minDeliveredOrders??0,eligibleCustomerIds:input.eligibleCustomerIds??[],audience:input.audience??"all",perCustomerLimit:input.perCustomerLimit??null,eligibleCategory:input.eligibleCategory??null,eligibleProductId:input.eligibleProductId??null,
       },
     });
     await audit(actor, "coupon.create", "coupon", coupon.id, { after: { code: input.code } });
@@ -93,6 +96,8 @@ export async function PATCH(req: Request) {
     const input = parsed.data;
     const from=input.validFrom===undefined?coupon.validFrom:input.validFrom?startDate(input.validFrom):null;const to=input.validTo===undefined?coupon.validTo:input.validTo?endDate(input.validTo):null;
     if((coupon.kind==="pct"&&input.value!==undefined&&input.value>100)||(input.validFrom&&!validDate(input.validFrom))||(input.validTo&&!validDate(input.validTo))||(from&&to&&from>to)||(input.maxUses!=null&&input.maxUses<coupon.usedCount))return json({error:"Invalid discount or date range"},400);
+    if((input.audience??coupon.audience)==="first"&&(input.minDeliveredOrders??coupon.minDeliveredOrders)>0)return json({error:"First-order offers cannot require previous deliveries"},400);
+    if(input.eligibleCustomerIds?.length&&await db.user.count({where:{id:{in:input.eligibleCustomerIds},role:"CUSTOMER",isActive:true,isVerified:true}})!==input.eligibleCustomerIds.length)return json({error:"Choose verified active customer accounts"},400);
     const productId=input.eligibleProductId===undefined?coupon.eligibleProductId:input.eligibleProductId;const category=input.eligibleCategory===undefined?coupon.eligibleCategory:input.eligibleCategory;
     if(productId&&!await db.product.findFirst({where:{id:productId,...(category?{category}:{})}}))return json({error:"Product does not match category restriction"},400);
     if(category&&!await db.product.count({where:{category}}))return json({error:"Unknown category"},400);
@@ -104,6 +109,8 @@ export async function PATCH(req: Request) {
       return tx.coupon.update({
       where: { id },
       data: {
+        ...(input.minDeliveredOrders!==undefined?{minDeliveredOrders:input.minDeliveredOrders}:{}),
+        ...(input.eligibleCustomerIds!==undefined?{eligibleCustomerIds:input.eligibleCustomerIds}:{}),
         ...(input.audience!==undefined?{audience:input.audience}:{}),
         ...(input.perCustomerLimit!==undefined?{perCustomerLimit:input.perCustomerLimit}:{}),
         ...(input.eligibleCategory!==undefined?{eligibleCategory:input.eligibleCategory}:{}),

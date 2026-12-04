@@ -25,6 +25,7 @@ type Coupon = {
   validTo: string | null;
   active: boolean;
   createdAt: string;
+  minDeliveredOrders?:number;eligibleCustomerIds?:string[];
   audience:"all"|"first"|"repeat";perCustomerLimit:number|null;eligibleCategory:string|null;eligibleProductId:string|null;
 };
 
@@ -48,6 +49,10 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
     validTo: "",
   });
   const [busy, setBusy] = React.useState(false);
+  const [customerSearch,setCustomerSearch]=React.useState("");const [customerChoices,setCustomerChoices]=React.useState<{id:string;name:string;email:string}[]>([]);const [customerLabels,setCustomerLabels]=React.useState<Record<string,string>>({});
+  const [eligibleIds,setEligibleIds]=React.useState<string[]>([]);const [minDeliveries,setMinDeliveries]=React.useState("0");
+  const [privateOffer,setPrivateOffer]=React.useState(false);
+  React.useEffect(()=>{if(!open||!privateOffer||customerSearch.trim().length<2){setCustomerChoices([]);return;}let alive=true;const timer=window.setTimeout(()=>{void request<{customers?:{id:string;name:string;email:string}[]}>(`/api/admin/coupons?customerSearch=${encodeURIComponent(customerSearch.trim())}`).then(r=>{if(alive)setCustomerChoices(r.data.customers??[]);}).catch(()=>{if(alive)setCustomerChoices([]);});},250);return()=>{alive=false;window.clearTimeout(timer);};},[open,privateOffer,customerSearch,request]);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -62,6 +67,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
   }, [load, q]);
 
   const create = async () => {
+    if(privateOffer&&!eligibleIds.length){toast.error("Select at least one eligible customer");return;}
     setBusy(true);
     const { ok, data } = await request<{ error?: string }>(editing?"/api/admin/coupons?id="+editing:"/api/admin/coupons", {
       method: editing?"PATCH":"POST",
@@ -76,7 +82,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
         validFrom:form.validFrom||(editing?"":undefined),
         validTo: form.validTo || (editing?"":undefined),
         active: editing?undefined:true,
-        audience:form.audience,perCustomerLimit:form.perCustomerLimit?Number(form.perCustomerLimit):null,eligibleCategory:form.eligibleCategory||null,eligibleProductId:form.eligibleProductId||null,
+        minDeliveredOrders:Number(minDeliveries||0),eligibleCustomerIds:privateOffer?eligibleIds:[],audience:form.audience,perCustomerLimit:form.perCustomerLimit?Number(form.perCustomerLimit):null,eligibleCategory:form.eligibleCategory||null,eligibleProductId:form.eligibleProductId||null,
       }),
     });
     setBusy(false);
@@ -94,7 +100,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
         setQ={setQ}
         placeholder="Search coupon code…"
         extra={
-          <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => {setEditing(null);setForm({code:"",kind:"flat",value:50,minSubtotal:499,maxDiscount:"",maxUses:"",validFrom:"",validTo:"",audience:"all",perCustomerLimit:"",eligibleCategory:"",eligibleProductId:""});setOpen(true);}}>
+          <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => {setEditing(null);setPrivateOffer(false);setEligibleIds([]);setMinDeliveries("0");setCustomerSearch("");setForm({code:"",kind:"flat",value:50,minSubtotal:499,maxDiscount:"",maxUses:"",validFrom:"",validTo:"",audience:"all",perCustomerLimit:"",eligibleCategory:"",eligibleProductId:""});setOpen(true);}}>
             <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
             New coupon
           </Button>
@@ -126,7 +132,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
                       <span className="flex items-center gap-1.5 font-mono font-bold text-forest">
                         <TicketPercent className="h-3.5 w-3.5 text-gold-dark" aria-hidden />
                         {c.code}
-                      </span><p className="text-xs text-muted-foreground">{c.audience==="first"?"First order":c.audience==="repeat"?"Returning customer":"All customers"}{c.perCustomerLimit?` · ${c.perCustomerLimit}/account`:""}{c.eligibleCategory?` · ${c.eligibleCategory}`:""}{c.eligibleProductId?" · Selected product":""}</p>
+                      </span><p className="text-xs text-muted-foreground">{c.audience==="first"?"First order":c.audience==="repeat"?"Returning customer":"All customers"}{c.perCustomerLimit?` · ${c.perCustomerLimit}/account`:""}{c.eligibleCategory?` · ${c.eligibleCategory}`:""}{c.eligibleProductId?" · Selected product":""}{c.minDeliveredOrders?` · ${c.minDeliveredOrders}+ deliveries`:""}{c.eligibleCustomerIds?.length?` · ${c.eligibleCustomerIds.length} selected accounts`:""}</p>
                     </td>
                     <td className="px-4 py-2.5 text-forest/85">
                       {c.kind === "flat" ? rupees(c.value) : `${c.value}%`}
@@ -152,7 +158,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
                       </span>
                     </td>
                     <td className="px-4 py-2.5">
-                      <div className="flex justify-end gap-1"><Button size="sm" variant="outline" onClick={()=>{setEditing(c.id);setForm({audience:c.audience??"all",perCustomerLimit:c.perCustomerLimit==null?"":String(c.perCustomerLimit),eligibleCategory:c.eligibleCategory??"",eligibleProductId:c.eligibleProductId??"",code:c.code,kind:c.kind,value:c.value,minSubtotal:c.minSubtotal,maxDiscount:c.maxDiscount===null?"":String(c.maxDiscount),maxUses:c.maxUses===null?"":String(c.maxUses),validFrom:c.validFrom?new Date(+new Date(c.validFrom)+19800000).toISOString().slice(0,10):"",validTo:c.validTo?new Date(+new Date(c.validTo)+19800000).toISOString().slice(0,10):""});setOpen(true);}}>Edit</Button>
+                      <div className="flex justify-end gap-1"><Button size="sm" variant="outline" onClick={()=>{setEditing(c.id);setPrivateOffer(Boolean(c.eligibleCustomerIds?.length));setEligibleIds(c.eligibleCustomerIds??[]);setMinDeliveries(String(c.minDeliveredOrders??0));setCustomerSearch("");setForm({audience:c.audience??"all",perCustomerLimit:c.perCustomerLimit==null?"":String(c.perCustomerLimit),eligibleCategory:c.eligibleCategory??"",eligibleProductId:c.eligibleProductId??"",code:c.code,kind:c.kind,value:c.value,minSubtotal:c.minSubtotal,maxDiscount:c.maxDiscount===null?"":String(c.maxDiscount),maxUses:c.maxUses===null?"":String(c.maxUses),validFrom:c.validFrom?new Date(+new Date(c.validFrom)+19800000).toISOString().slice(0,10):"",validTo:c.validTo?new Date(+new Date(c.validTo)+19800000).toISOString().slice(0,10):""});setOpen(true);}}>Edit</Button>
                         <Button
                           size="sm"
                           variant="outline"
@@ -252,7 +258,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
                 <Label className="text-xs text-muted-foreground">Valid from (optional)</Label><Input className="mt-1 bg-card" type="date" value={form.validFrom} onChange={e=>setForm({...form,validFrom:e.target.value})}/><Label className="text-xs text-muted-foreground">Valid till (optional)</Label>
                 <Input className="mt-1 bg-card" type="date" value={form.validTo} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
               </div>
-              <div className="grid grid-cols-2 gap-2 border-t pt-3"><label className="text-xs">Customer eligibility<select className="mt-1 block w-full rounded border bg-card p-2 text-sm" value={form.audience} onChange={e=>setForm({...form,audience:e.target.value as Coupon["audience"]})}><option value="all">All customers</option><option value="first">First order only</option><option value="repeat">Previous delivered order</option></select></label><label className="text-xs">Max uses per account<Input type="number" min="1" max="1000" value={form.perCustomerLimit} onChange={e=>setForm({...form,perCustomerLimit:e.target.value})}/></label><label className="text-xs">Eligible category<select className="mt-1 block w-full rounded border bg-card p-2 text-sm" value={form.eligibleCategory} onChange={e=>setForm({...form,eligibleCategory:e.target.value,eligibleProductId:""})}><option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label className="text-xs">Eligible product<select className="mt-1 block w-full rounded border bg-card p-2 text-sm" value={form.eligibleProductId} onChange={e=>setForm({...form,eligibleProductId:e.target.value})}><option value="">All eligible products</option>{products.filter(p=>!form.eligibleCategory||p.category===form.eligibleCategory).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></div><p className="text-xs text-muted-foreground">Restricted offers require every basket item to qualify. Account limits apply to signed-in website customers and non-cancelled orders, including pending payments. No coupon stacking.</p>
+              <div className="grid grid-cols-2 gap-2 border-t pt-3"><label className="text-xs">Customer eligibility<select className="mt-1 block w-full rounded border bg-card p-2 text-sm" value={form.audience} onChange={e=>setForm({...form,audience:e.target.value as Coupon["audience"]})}><option value="all">All customers</option><option value="first">First order only</option><option value="repeat">Previous delivered order</option></select></label><label className="text-xs">Max uses per account<Input type="number" min="1" max="1000" value={form.perCustomerLimit} onChange={e=>setForm({...form,perCustomerLimit:e.target.value})}/></label><label className="text-xs">Eligible category<select className="mt-1 block w-full rounded border bg-card p-2 text-sm" value={form.eligibleCategory} onChange={e=>setForm({...form,eligibleCategory:e.target.value,eligibleProductId:""})}><option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label className="text-xs">Eligible product<select className="mt-1 block w-full rounded border bg-card p-2 text-sm" value={form.eligibleProductId} onChange={e=>setForm({...form,eligibleProductId:e.target.value})}><option value="">All eligible products</option>{products.filter(p=>!form.eligibleCategory||p.category===form.eligibleCategory).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></div><div className="space-y-2 rounded border p-3"><Label htmlFor="coupon-min-deliveries">Minimum previous delivered orders</Label><Input id="coupon-min-deliveries" type="number" min="0" max="1000" value={minDeliveries} onChange={e=>setMinDeliveries(e.target.value)}/><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={privateOffer} onChange={e=>setPrivateOffer(e.target.checked)}/>Restrict to selected customer accounts</label>{privateOffer&&<><Input aria-label="Search eligible customers" placeholder="Search verified customer name or email" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)}/>{customerChoices.map(c=><Button key={c.id} type="button" variant="outline" size="sm" disabled={eligibleIds.includes(c.id)||eligibleIds.length>=100} onClick={()=>{setEligibleIds(ids=>[...ids,c.id]);setCustomerLabels(old=>({...old,[c.id]:c.name+" ("+c.email+")"}));}}>{c.name} · {c.email}</Button>)}{eligibleIds.map(id=><div key={id} className="flex items-center justify-between gap-2 rounded bg-secondary p-2 text-xs"><span className="break-all">{customerLabels[id]??id}</span><Button type="button" size="sm" variant="ghost" onClick={()=>setEligibleIds(ids=>ids.filter(v=>v!==id))}>Remove</Button></div>)}</>}</div><p className="text-xs text-muted-foreground">Restricted offers require every basket item to qualify. Account limits apply to signed-in website customers and non-cancelled orders, including pending payments. No coupon stacking.</p>
               <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || form.code.length < 3} onClick={create}>
                 {busy?"Saving…":editing?"Save coupon":"Create coupon"}
               </Button>
