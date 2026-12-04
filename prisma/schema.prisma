@@ -607,3 +607,20 @@ model ReplacementCost {
  unitCostPaise Int?
  @@index([orderId])
 }
+
+model BusinessExpense {
+ id String @id @default(cuid())
+ orderId String?
+ category String
+ amountPaise Int
+ incurredAt DateTime
+ reference String
+ note String?
+ createdBy String
+ createdAt DateTime @default(now())
+ reversedAt DateTime?
+ reversalReason String?
+ @@index([orderId])
+ @@index([incurredAt])
+ @@unique([category,reference])
+}

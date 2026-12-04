@@ -19,6 +19,7 @@ import {InventoryIntelligence} from "@/components/admin/inventory-intelligence";
 import { InventoryTab } from "@/components/admin/inventory";
 import { CustomersTab } from "@/components/admin/customers";
 import { ReturnsTab, RefundsTab } from "@/components/admin/returns";
+import {ProfitabilityTab} from "@/components/admin/profitability";
 import { PaymentsTab } from "@/components/admin/payments";
 import { CouponsTab } from "@/components/admin/coupons";
 import { TicketsTab } from "@/components/admin/tickets";
@@ -150,6 +151,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"coupons",label:"Coupons & offers",module:"coupons",group:"Growth",node:<CouponsTab/>},
     {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab/>},
     {id:"payments",label:"Payments & collections",module:"payments",group:"Finance",node:<PaymentsTab/>},
+    ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"profitability",label:"Finance & profitability",module:"payments",group:"Finance",node:<ProfitabilityTab/>}]:[]),
     {id:"refunds",label:"Refunds",module:"refunds",group:"Finance",node:<RefundsTab/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"tax-docs",label:"GST documents",module:"payments",group:"Finance",node:<TaxDocumentsTab/>}]:[]),
     {id:"users",label:"Staff & roles",module:"users",group:"Administration",node:<StaffTab meId={me.id}/>},
