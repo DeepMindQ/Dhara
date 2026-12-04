@@ -231,6 +231,8 @@ export function Hero() {
                   alt="The Dhara emblem — a golden oil drop splashing into a wooden bowl beside a traditional wooden press, framed in a hexagon of gold"
                   className="block w-full object-contain p-4 brightness-115 contrast-105 saturate-110 drop-shadow-[0_18px_28px_rgba(59,44,24,0.4)]"
                   loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                 />
               </div>
             </div>
@@ -257,7 +259,7 @@ export function Hero() {
                   Groundnut, Anantapur
                 </span>
                 <span className="block text-[0.68rem] font-semibold uppercase tracking-wider text-forest/70">
-                  ₹400 / litre · solar dried
+                  Wood-pressed oil
                 </span>
               </span>
             </div>

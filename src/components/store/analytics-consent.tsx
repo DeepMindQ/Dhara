@@ -6,14 +6,14 @@ type GWindow=Window&{dataLayer?:unknown[];gtag?:(...args:unknown[])=>void;dharaA
 export function AnalyticsConsent({id,item}:{id:string;item?:{item_id:string;price:number;quantity:number}}){
  const [choice,setChoice]=useState<AnalyticsChoice|null>(null),[ready,setReady]=useState(false),[manage,setManage]=useState(false);
  const itemId=item?.item_id,price=item?.price,quantity=item?.quantity;
- useEffect(()=>{try{setChoice(analyticsConsent(localStorage.getItem(consentKey)));}catch{}setReady(true);},[]);
+ useEffect(()=>{const timer=window.setTimeout(()=>{try{setChoice(analyticsConsent(localStorage.getItem(consentKey)));}catch{}setReady(true);},0);return ()=>window.clearTimeout(timer);},[]);
  useEffect(()=>{
   if(!ready||!measurementPattern.test(id))return;
   const w=window as GWindow;
   Object.assign(w,{["ga-disable-"+id]:choice!=="accept"});
   if(choice!=="accept"){w.dharaAnalyticsId=undefined;w.gtag?.("consent","update",{analytics_storage:"denied",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});return;}
   w.dharaAnalyticsId=id;
-  if(!w.gtag){w.dataLayer=w.dataLayer??[];w.gtag=function(){w.dataLayer?.push(arguments);};w.gtag("consent","default",{analytics_storage:"denied",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});w.gtag("js",new Date());}
+  if(!w.gtag){w.dataLayer=w.dataLayer??[];w.gtag=function(...args:unknown[]){w.dataLayer?.push(args);};w.gtag("consent","default",{analytics_storage:"denied",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});w.gtag("js",new Date());}
   w.gtag("consent","update",{analytics_storage:"granted",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});
   w.gtag("config",id,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:location.origin+location.pathname,page_referrer:""});
   if(!document.getElementById("dhara-ga")){const s=document.createElement("script");s.id="dhara-ga";s.async=true;s.src="https://www.googletagmanager.com/gtag/js?id="+encodeURIComponent(id);document.head.append(s);}
