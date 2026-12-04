@@ -1,0 +1,6 @@
+import {paise,validMoney} from "./money";
+import type {BundleComponent} from "./bundle-planning";
+export type BundlePlan={id:string;name:string;description:string;price:number;components:BundleComponent[];archived:boolean;published?:boolean};
+export const bundleEnabled=(e:Record<string,string|undefined>=process.env)=>e.BUNDLE_SALES_ENABLED==="true"&&e.PAGES_EXPORT!=="1";
+export function bundleQuote(plan:BundlePlan,qty:number,expectedPrice:number|undefined){if(!plan.published||plan.archived||!Number.isInteger(qty)||qty<1||qty>20||!validMoney(plan.price)||plan.price<=0||expectedPrice===undefined||!validMoney(expectedPrice)||paise(expectedPrice)!==paise(plan.price))throw Error("Bundle is unavailable or price changed");if(plan.components.length<2||plan.components.length>20||new Set(plan.components.map(c=>c.productId+":"+c.packId)).size!==plan.components.length||plan.components.some(c=>!Number.isInteger(c.qty)||c.qty<1||c.qty*qty>20))throw Error("Bundle quantities exceed supported limits");return {items:plan.components.map(c=>({...c,qty:c.qty*qty})),netPaise:paise(plan.price)*qty};}
+export function bundleDiscount(grossPaise:number,netPaise:number){if(!Number.isSafeInteger(grossPaise)||!Number.isSafeInteger(netPaise)||netPaise<=0||netPaise>grossPaise)throw Error("Bundle pricing changed; review the bundle");return (grossPaise-netPaise)/100;}

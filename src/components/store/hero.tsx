@@ -23,7 +23,7 @@ const fadeUp = {
 /* hexagon clip (pointy top/bottom — the poster emblem shape) */
 const HEX = "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)";
 
-export function Hero({info=PREVIEW_STORE}:{info?:PublicStore}) {
+export function Hero({info=PREVIEW_STORE,title="",description=""}:{info?:PublicStore;title?:string;description?:string}) {
   return (
     <section id="top" className="relative overflow-hidden bg-background">
       {/* morning light: soft green & amber halos on linen */}
@@ -75,9 +75,7 @@ export function Hero({info=PREVIEW_STORE}:{info?:PublicStore}) {
               transition={{ duration: 0.55 }}
               className="mt-6 font-display text-[2.6rem] font-semibold leading-[1.04] tracking-tight text-forest sm:text-5xl lg:text-[4.1rem]"
             >
-              A legacy
-              <br />
-              of <em className="font-display italic font-medium text-leaf-dark">purity.</em>
+              {title||<>A legacy<br/>of <em className="font-display italic font-medium text-leaf-dark">purity.</em></>}
             </motion.h1>
 
             <motion.p
@@ -93,12 +91,12 @@ export function Hero({info=PREVIEW_STORE}:{info?:PublicStore}) {
               transition={{ duration: 0.5 }}
               className="mt-4 max-w-xl text-[0.95rem] leading-relaxed text-forest/80 sm:text-base"
             >
-              From the red soils of Anantapur to the coconut groves of Tiptur —
+              {description||<>From the red soils of Anantapur to the coconut groves of Tiptur —
               seeds dried under open sun, then pressed slow in a wooden{" "}
               <span className="font-telugu font-semibold text-leaf-dark" lang="te">గానుగ</span>{" "}
               (ganuga) turned below 40°C, and bottled with nothing added.
               Ghee churned the bilona way, honey raw from the wild blossoms
-              of Guntur.
+              of Guntur.</>}
             </motion.p>
 
             {process.env.NEXT_PUBLIC_BACKEND!=="1"&&(            <motion.p

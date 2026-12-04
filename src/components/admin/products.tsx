@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pencil, Plus, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Toolbar, Pager, EmptyRow, Loading, api } from "./shared";
+import { Toolbar, Pager, EmptyRow, Loading, api, rupees } from "./shared";
 
 type Pack = {
   id: string;
@@ -49,9 +49,12 @@ type AdminProduct = {
   fssaiLicence?: string | null;
 };
 
-export function ProductsTab() {
+export function ProductsTab({request=api,demo=false}:{request?:typeof api;demo?:boolean}={}) {
   const [rows, setRows] = React.useState<AdminProduct[]>([]);
   const [total, setTotal] = React.useState(0);
+  const [category,setCategory]=React.useState("");
+  const [active,setActive]=React.useState("");
+  const [categories,setCategories]=React.useState<{name:string;count:number}[]>([]);
   const [q, setQ] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
@@ -61,13 +64,13 @@ export function ProductsTab() {
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const { data } = await api<{ products: AdminProduct[]; total: number }>(
-      `/api/admin/products?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`
+    const { data } = await request<{ products: AdminProduct[]; total: number;categories:{name:string;count:number}[] }>(
+      `/api/admin/products?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}&category=${encodeURIComponent(category)}&active=${active}`
     );
-    setRows(data.products ?? []);
+    setRows(data.products ?? []);setCategories(data.categories??[]);
     setTotal(data.total ?? 0);
     setLoading(false);
-  }, [q, page]);
+  }, [q, page,category,active,request]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
@@ -76,6 +79,8 @@ export function ProductsTab() {
 
   return (
     <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Catalogue records",total],["Visible on this page",rows.filter(p=>p.isActive).length],["Hidden on this page",rows.filter(p=>!p.isActive).length],["Variants on this page",rows.reduce((n,p)=>n+p.packs.length,0)]].map(([label,value])=><div key={label} className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-semibold tabular-nums">{value}</p></div>)}</div>
+      <div className="flex flex-wrap gap-2"><select aria-label="Filter category" className="rounded border bg-card p-2 text-sm" value={category} onChange={e=>{setCategory(e.target.value);setPage(1);}}><option value="">All categories</option>{categories.map(c=><option key={c.name}>{c.name}</option>)}</select><select aria-label="Filter visibility" className="rounded border bg-card p-2 text-sm" value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="">All visibility</option><option value="active">Visible</option><option value="inactive">Hidden</option></select></div>
       <Toolbar
         q={q}
         setQ={setQ}
@@ -99,6 +104,7 @@ export function ProductsTab() {
                   <th className="px-4 py-2.5">Product</th>
                   <th className="px-4 py-2.5">Category</th>
                   <th className="px-4 py-2.5">Variants (SKU)</th>
+                  <th className="px-4 py-2.5 text-right">Price range</th>
                   <th className="px-4 py-2.5 text-right">Tax</th>
                   <th className="px-4 py-2.5">State</th>
                   <th className="px-4 py-2.5 text-right">Actions</th>
@@ -106,7 +112,7 @@ export function ProductsTab() {
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <EmptyRow colSpan={6} text="No products match." />
+                  <EmptyRow colSpan={7} text="No products match." />
                 ) : (
                   rows.map((p) => (
                     <tr key={p.id} className="border-b border-border/40 last:border-0">
@@ -121,7 +127,7 @@ export function ProductsTab() {
                         </span>
                         <p className="text-[0.65rem] text-muted-foreground">Stock: manage via Inventory tab</p>
                       </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-forest/80">{p.taxRate}%</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{p.packs.length?rupees(Math.min(...p.packs.map(pk=>pk.price)))+(p.packs.length>1?" – "+rupees(Math.max(...p.packs.map(pk=>pk.price))):""):"—"}</td><td className="px-4 py-2.5 text-right tabular-nums text-forest/80">{p.taxRate}%</td>
                       <td className="px-4 py-2.5">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
@@ -142,7 +148,7 @@ export function ProductsTab() {
                             className="h-8 w-8"
                             aria-label={p.isActive ? `Hide ${p.name}` : `Show ${p.name}`}
                             onClick={async () => {
-                              const { ok, data } = await api<{ error?: string }>(`/api/admin/products/${p.id}`, {
+                              const { ok, data } = await request<{ error?: string }>(`/api/admin/products/${p.id}`, {
                                 method: "PATCH",
                                 headers: { "content-type": "application/json" },
                                 body: JSON.stringify({ isActive: !p.isActive }),
@@ -162,7 +168,7 @@ export function ProductsTab() {
                             aria-label={`Delete ${p.name}`}
                             onClick={async () => {
                               if (!window.confirm(`Delete ${p.name}? Products with order history get hidden instead.`)) return;
-                              const { ok, data } = await api<{ error?: string; deactivated?: boolean }>(
+                              const { ok, data } = await request<{ error?: string; deactivated?: boolean }>(
                                 `/api/admin/products/${p.id}`,
                                 { method: "DELETE" }
                               );
@@ -188,6 +194,7 @@ export function ProductsTab() {
 
       {(edit || creating) && (
         <ProductEditor
+          request={request} demo={demo}
           product={edit}
           onClose={() => {
             setEdit(null);
@@ -205,10 +212,11 @@ export function ProductsTab() {
 }
 
 function ProductEditor({
-  product,
+  request,demo,product,
   onClose,
   onSaved,
 }: {
+  request:typeof api;demo:boolean;
   product: AdminProduct | null;
   onClose: () => void;
   onSaved: () => void;
@@ -224,6 +232,7 @@ function ProductEditor({
     image: product?.image ?? "/products/groundnut-oil.png",
     unit: product?.unit ?? "L",
     featured: product?.featured ?? false,
+    isActive:product?.isActive??false,
     taxRate: product?.taxRate ?? 5,
     sortOrder: product?.sortOrder ?? 50,
     ingredients: product?.ingredients ?? "",
@@ -248,6 +257,8 @@ function ProductEditor({
     )
   );
   const editing = Boolean(product);
+  const [uploading,setUploading]=React.useState(false);
+  async function upload(file:File){if(file.size>5*1024*1024){toast.error("Image must be under 5 MB");return;}setUploading(true);try{const photo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});const {ok,data}=await request<{url:string;error?:string}>("/api/admin/catalogue-media",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({photo})});if(!ok)throw Error(data.error??"Upload failed");setForm(f=>({...f,image:data.url}));toast.success("Photo uploaded; save the product to publish");}catch(e){toast.error((e as Error).message);}finally{setUploading(false);}}
 
   const setPack = (idx: number, patch: Partial<Pack>) =>
     setForm((f) => ({
@@ -258,7 +269,7 @@ function ProductEditor({
   const save = async () => {
     setBusy(true);
     const url = editing ? `/api/admin/products/${product!.id}` : "/api/admin/products";
-    const { ok, data } = await api<{ error?: string }>(url, {
+    const { ok, data } = await request<{ error?: string }>(url, {
       method: editing ? "PATCH" : "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -273,7 +284,7 @@ function ProductEditor({
     });
     setBusy(false);
     if (ok) {
-      toast.success(editing ? "Product saved — storefront updated" : "Product created");
+      toast.success(editing ? (demo?"Sample product saved":"Product saved — storefront updated") : "Product created");
       onSaved();
     } else {
       toast.error(data.error ?? "Could not save the product");
@@ -308,7 +319,7 @@ function ProductEditor({
             <Input className="mt-1 bg-card" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
           </div>
           <div>
-            <Label className="text-xs text-muted-foreground">Image path</Label>
+            <Label className="text-xs text-muted-foreground">Product photograph</Label><Input aria-label="Upload product photograph" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);}}/><p className="text-xs text-muted-foreground">{uploading?"Uploading…":"JPG, PNG or WebP · up to 5 MB"}</p>
             <Input className="mt-1 bg-card" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} />
           </div>
           <div className="sm:col-span-2">
@@ -333,6 +344,7 @@ function ProductEditor({
             <Input type="number" className="mt-1 bg-card" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} />
           </div>
 
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isActive} onChange={e=>setForm({...form,isActive:e.target.checked})}/> Publish product</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.featured} onChange={e=>setForm({...form,featured:e.target.checked})}/> Featured product</label>
           {/* variants / packs */}
           <div className="sm:col-span-2">
             <div className="mb-1.5 flex items-center justify-between">
@@ -344,7 +356,7 @@ function ProductEditor({
                 onClick={() =>
                   setForm((f) => ({
                     ...f,
-                    packs: [...f.packs, { id: `v${f.packs.length + 1}`, label: "", price: 0 }],
+                    packs: [...f.packs, { id: crypto.randomUUID(), label: "", price: 0 }],
                   }))
                 }
               >

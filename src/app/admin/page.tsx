@@ -12,13 +12,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ConsoleWorkspace } from "@/components/admin/console-workspace";
 import { Leaf, Store, Lock, Loader2 } from "lucide-react";
+import {SalesIntelligenceTab} from "@/components/admin/sales-intelligence";
 import { Overview } from "@/components/admin/overview";
+import {LogisticsInsightsTab} from "@/components/admin/logistics-insights";
 import { OrdersTab } from "@/components/admin/orders";
+import {WebsiteContent} from "@/components/admin/website-content";
+import {BundlePlans} from "@/components/admin/bundle-plans";
+import {BulkPrices} from "@/components/admin/bulk-prices";
 import { ProductsTab } from "@/components/admin/products";
 import {InventoryIntelligence} from "@/components/admin/inventory-intelligence";
 import { InventoryTab } from "@/components/admin/inventory";
 import { CustomersTab } from "@/components/admin/customers";
 import { ReturnsTab, RefundsTab } from "@/components/admin/returns";
+import {FinanceInsightsTab} from "@/components/admin/finance-insights";
 import {ProfitabilityTab} from "@/components/admin/profitability";
 import { PaymentsTab } from "@/components/admin/payments";
 import {CampaignsTab} from "@/components/admin/campaigns";
@@ -47,7 +53,7 @@ const BACKEND = process.env.NEXT_PUBLIC_BACKEND === "1";
 
 export default function AdminPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-[#f1f4f4] text-foreground dark:bg-background">
       <TopBar />
       <main className="mx-auto max-w-[1800px] px-3 pb-12 pt-4 sm:px-5">
         {!BACKEND ? <NeedsServer /> : <AdminShell />}
@@ -65,9 +71,9 @@ function TopBar() {
             <Leaf className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
-            <p className="font-display text-[1rem] font-semibold text-cream">Dhara Business Console</p>
+            <p className="font-display text-[1rem] font-semibold text-cream">Dhara Business Command Centre</p>
             <p className="font-cinzel text-[0.58rem] font-bold uppercase tracking-[0.3em] text-[#f4e5c3]">
-              Commerce & operations
+              Commerce intelligence & operations
             </p>
           </div>
         </div>
@@ -142,8 +148,11 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
   const entries=[
     {id:"overview",label:"Overview",module:"dashboard",group:"Workspace",node:<Overview onNavigate={navigate}/>},
     {id:"orders",label:"Orders",module:"orders",group:"Commerce",node:<OrdersTab canManage={me.role!=="FINANCE"} initialStatus={target.status} initialQuery={target.query}/>},
+    {id:"logistics-insights",label:"Order & Logistics Command Centre",module:"orders",group:"Commerce",node:<LogisticsInsightsTab onNavigate={navigate}/>},
     {id:"fulfilment",label:"Fulfilment & dispatch",module:"orders",group:"Commerce",node:<OrdersTab fulfilment canManage={me.role!=="FINANCE"} initialStatus={target.status} initialQuery={target.query}/>},
     {id:"products",label:"Product catalogue",module:"products",group:"Commerce",node:<ProductsTab/>},
+    ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bulk-prices",label:"Bulk price revisions",module:"products",group:"Commerce",node:<BulkPrices/>}]:[]),
+    ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bundle-plans",label:"Bundle management",module:"products",group:"Growth",node:<BundlePlans/>}]:[]),
     {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab/>},
     {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)}/>},
     {id:"customers",label:"Customer 360 & CRM",module:"customers",group:"Customer experience",node:<CustomersTab canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)} onOrder={no=>navigate("orders","all",no)}/>},
@@ -152,13 +161,16 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"reviews",label:"Reviews",module:"reviews",group:"Customer experience",node:<ReviewsTab/>},
     {id:"coupons",label:"Coupons & offers",module:"coupons",group:"Growth",node:<CouponsTab/>},
     {id:"campaigns",label:"Campaigns & marketing",module:"coupons",group:"Growth",node:<CampaignsTab canManage={["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)}/>},
+    ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"sales-intelligence",label:"Sales & customer intelligence",module:"reports",group:"Growth",node:<SalesIntelligenceTab onOrder={no=>navigate("orders","all",no)}/>}]:[]),
     {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab restricted={!["SUPER_ADMIN","FINANCE"].includes(me.role)}/>},
+    ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"finance-insights",label:"Finance Command Centre",module:"payments",group:"Finance",node:<FinanceInsightsTab onNavigate={navigate}/>}]:[]),
     {id:"payments",label:"Payments & collections",module:"payments",group:"Finance",node:<PaymentsTab/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"profitability",label:"Finance & profitability",module:"payments",group:"Finance",node:<ProfitabilityTab/>}]:[]),
     {id:"refunds",label:"Refunds",module:"refunds",group:"Finance",node:<RefundsTab/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"tax-docs",label:"GST documents",module:"payments",group:"Finance",node:<TaxDocumentsTab/>}]:[]),
     {id:"users",label:"Employees & access",module:"users",group:"Administration",node:<StaffTab meId={me.id}/>},
     {id:"audit",label:"Audit history",module:"audit",group:"Administration",node:<AuditTab/>},
+    ...(me.role==="SUPER_ADMIN"?[{id:"website-content",label:"Website content & banners",module:"settings",group:"Growth",node:<WebsiteContent/>}]:[]),
     {id:"settings",label:"Store settings",module:"settings",group:"Administration",node:<SettingsTab/>},
     ...(me.role==="SUPER_ADMIN"?[{id:"email-outbox",label:"Email delivery",module:"settings",group:"Administration",node:<EmailOutboxTab/>}]:[]),
   ].filter(e=>modules.includes(e.module));
@@ -259,7 +271,7 @@ function AdminLogin({ onLogin }: { onLogin: (me: Me) => void }) {
           </Button>
         </form>
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          Staff account recovery is handled by the business owner. Customer password reset cannot reset staff accounts.
+          Staff account recovery is handled by the business owner. Customer password reset cannot reset staff accounts. <Link className="underline" href="/admin/setup">First-time owner setup</Link>
         </p>
       </div>
     </div>

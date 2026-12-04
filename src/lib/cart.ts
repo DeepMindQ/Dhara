@@ -9,6 +9,7 @@ type CartState = {
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
   add: (product: Product, pack: Pack, qty?: number) => void;
+  addBundle:(bundle:{id:string;name:string;image:string;price:number})=>void;
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
   clear: () => void;
@@ -49,6 +50,7 @@ export const useCart = create<CartState>()(
             ],
           };
         }),
+      addBundle:b=>set({items:[{key:"bundle:"+b.id,productId:"bundle:"+b.id,slug:"",name:b.name,image:b.image,packId:"bundle",packLabel:"Bundle pack",packSub:"Component products",unitPrice:b.price,qty:1}],cartOpen:true}),
       setQty: (key, qty) =>
         set((state) => ({
           items:

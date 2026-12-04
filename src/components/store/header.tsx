@@ -36,7 +36,7 @@ const NAV = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export function Header() {
+export function Header({announcement="Explore our farm staples",hasBundles=false}:{announcement?:string;hasBundles?:boolean}) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -60,7 +60,7 @@ export function Header() {
         <p className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[0.72rem] font-bold tracking-wide text-cream sm:text-xs">
           <span className="inline-flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-            Explore our farm staples
+            {announcement||"Explore our farm staples"}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/10 px-2.5 py-0.5 text-[0.66rem] font-bold uppercase tracking-widest text-gold">
             See available offers at checkout
@@ -84,7 +84,7 @@ export function Header() {
           </div>
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-            {NAV.filter(n=>!BACKEND_ON||!["#bundles","#reviews"].includes(n.href)).map((n) => (
+            {NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles)).map((n) => (
               <a
                 key={n.href}
                 href={n.href}
@@ -175,7 +175,7 @@ export function Header() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44">
-                  {NAV.filter(n=>!BACKEND_ON||!["#bundles","#reviews"].includes(n.href)).map((n) => (
+                  {NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles)).map((n) => (
                     <DropdownMenuItem key={n.href} asChild>
                       <a href={n.href} className="w-full text-sm">
                         {n.label}

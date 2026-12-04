@@ -349,6 +349,10 @@ model Coupon {
   maxDiscount  Int?
   maxUses      Int?
   usedCount    Int      @default(0)
+  audience     String   @default("all")
+  perCustomerLimit Int?
+  eligibleCategory String?
+  eligibleProductId String?
   validFrom    DateTime?
   validTo      DateTime?
   active       Boolean  @default(true)

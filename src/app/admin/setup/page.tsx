@@ -17,6 +17,7 @@ const BACKEND = process.env.NEXT_PUBLIC_BACKEND === "1";
 
 type LinkStatus = {
   valid: boolean;
+  installationAvailable?:boolean;
   hasSuperAdmin: boolean;
   environment?: string;
 };
@@ -34,6 +35,8 @@ export default function AdminSetupPage() {
   const [status, setStatus] = React.useState<LinkStatus | null>(null);
   const [checking, setChecking] = React.useState(true);
   const [token, setToken] = React.useState("");
+  const [mode,setMode]=React.useState<"token"|"installation">("installation");
+  const [confirmation,setConfirmation]=React.useState("");
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -44,12 +47,14 @@ export default function AdminSetupPage() {
   React.useEffect(() => {
     if (!BACKEND) { setChecking(false); return; }
     const params = new URLSearchParams(window.location.search);
-    setToken(params.get("token") ?? "");
+    const linked=params.get("token")??"";
+    setToken(linked);setMode(linked?"token":"installation");
+    if(linked)window.history.replaceState(null,"",window.location.pathname);
     void (async () => {
       try {
         const res = await fetch("/api/admin/setup");
         const data = (await res.json().catch(() => ({}))) as LinkStatus;
-        setStatus({ valid: Boolean(data.valid), hasSuperAdmin: Boolean(data.hasSuperAdmin), environment: data.environment });
+        setStatus({ valid: Boolean(data.valid), installationAvailable:Boolean(data.installationAvailable), hasSuperAdmin: Boolean(data.hasSuperAdmin), environment: data.environment });
       } catch {
         setStatus({ valid: false, hasSuperAdmin: false });
       } finally {
@@ -60,13 +65,14 @@ export default function AdminSetupPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(password!==confirmation){setError("Passwords do not match");return;}
     setBusy(true);
     setError("");
     try {
       const res = await fetch("/api/admin/setup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token, name, email, password }),
+        body: JSON.stringify({ token, name, email, password,confirmation,mode }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -130,18 +136,16 @@ export default function AdminSetupPage() {
             <div className="mt-6 flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Checking the setup link…
             </div>
-          ) : !status?.valid ? (
+          ) : !(status&&(mode==="token"?status.valid:status.installationAvailable)) ? (
             <div className="mt-6 space-y-3">
               <p className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
-                  This setup link is invalid or expired — generate a new one with{" "}
-                  <code className="rounded bg-card px-1.5 py-0.5 font-mono text-xs">bun run provision:admin</code>{" "}
-                  and open the fresh URL.
+                  {status?.hasSuperAdmin?"Initial setup is closed. Sign in or contact the hosting administrator for recovery.":"Setup is not enabled or the link has expired. Contact the hosting administrator."}
                 </span>
               </p>
               <p className="text-xs text-muted-foreground">
-                Provisioning links are single-use and stay valid for 24 hours.
+                <Link href="/admin" className="underline">Return to administrator sign-in</Link>
               </p>
             </div>
           ) : (
@@ -152,6 +156,7 @@ export default function AdminSetupPage() {
                   recovery flow.
                 </p>
               )}
+              {mode==="installation"&&<div><Label htmlFor="installation-key">Installation key</Label><Input id="installation-key" type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} required minLength={20} maxLength={256}/><p className="text-xs text-muted-foreground">Provided privately by the hosting administrator. Used only for initial setup.</p></div>}
               <div>
                 <Label htmlFor="setup-name" className="text-xs text-muted-foreground">
                   Your name
@@ -217,10 +222,11 @@ export default function AdminSetupPage() {
                   })}
                 </div>
               </div>
-              {error && <p className="text-sm text-destructive">{error}</p>}
+              <div><Label htmlFor="confirm-password">Confirm password</Label><Input id="confirm-password" type="password" autoComplete="new-password" required value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></div>
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <Button
                 type="submit"
-                disabled={busy}
+                disabled={busy||!token||password!==confirmation||!STRENGTH.every(c=>c.test(password))}
                 className="btn-sheen h-11 w-full rounded-full bg-primary text-[0.95rem] font-bold text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55)]"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}

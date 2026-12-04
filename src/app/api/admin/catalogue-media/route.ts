@@ -1,0 +1,6 @@
+import {db} from "@/lib/db";
+import {guarded,json} from "@/lib/server/auth";
+import {requireRole} from "@/lib/server/roles";
+import {readUploadBody,sanitizePhoto} from "@/lib/server/attachments";
+import {z} from "zod";
+export async function POST(req:Request){return guarded(async()=>{const actor=await requireRole("products","manage");const parsed=z.object({photo:z.string().max(7_000_000)}).safeParse(await readUploadBody(req));if(!parsed.success)return json({error:"Invalid photo"},400);let content:Buffer;try{content=await sanitizePhoto(parsed.data.photo);}catch{return json({error:"Choose a valid JPG, PNG or WebP under 5 MB"},400);}const media=await db.$transaction(async tx=>{await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"catalogue-media"}))`;const total=await tx.privateAttachment.aggregate({where:{purpose:"catalogue"},_sum:{byteSize:true}});if((total._sum.byteSize??0)+content.length>200*1024*1024)throw json({error:"Catalogue image storage limit reached"},409);return tx.privateAttachment.create({data:{ownerId:actor.id,purpose:"catalogue",mime:"image/webp",byteSize:content.length,content:new Uint8Array(content)},select:{id:true}});});return json({url:"/api/catalogue-media/"+media.id},201);});}

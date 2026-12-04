@@ -112,9 +112,11 @@ type StoredOrder = FormValues & {
 export function CheckoutDialog({
   open,
   onOpenChange,
+  supportPhone="",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  supportPhone?:string;
 }) {
   const items = useCart((s) => s.items);
   const clear = useCart((s) => s.clear);
@@ -201,7 +203,7 @@ export function CheckoutDialog({
     if (BACKEND_ON) {
       // server mode: validate against the live coupon table
       try {
-        const res = await fetch(`/api/coupons?code=${code}&subtotal=${subtotal}`);
+        const res = await fetch("/api/coupons",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code,items:items.map(i=>({productId:i.productId,packId:i.packId,qty:i.qty}))})});
         const data = await res.json();
         if (data.valid) {
           setCoupon({ code, kind: "flat", value: data.discount, minSubtotal: 0, label: code });
@@ -351,9 +353,11 @@ export function CheckoutDialog({
             notes: values.notes || "",
             paymentMethod: values.paymentMethod,
             couponCode: coupon?.code ?? "",
+            ...(coupon?{expectedCouponDiscount:discount}:{}),
             items: items.map((i) => ({
               productId: i.productId,
               packId: i.packId,
+              ...(i.productId.startsWith("bundle:")?{expectedUnitPrice:i.unitPrice}:{}),
               qty: i.qty,
             })),
           });
@@ -570,16 +574,16 @@ export function CheckoutDialog({
                 <a href="/account?tab=orders">Track this order</a>
               </Button>
             )}
-            <Button
+            {supportPhone&&<Button
               asChild
               variant="outline"
               className="mt-1 w-full rounded-full border-leaf/40 text-leaf-dark hover:bg-secondary"
             >
-              <a href="tel:+919000000000">
+              <a href={"tel:"+supportPhone.replace(/[^+\d]/g,"")}>
                 <Phone className="h-4 w-4" aria-hidden="true" />
                 Call us about this order
               </a>
-            </Button>
+            </Button>}
             <Button
               onClick={() => handleClose(false)}
               className="w-full rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_24px_-10px_rgba(46,91,60,0.55)]"

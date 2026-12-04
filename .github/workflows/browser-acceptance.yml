@@ -2,6 +2,8 @@ name: Production browser acceptance
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -59,5 +61,38 @@ jobs:
         with:
           name: dhara-browser-acceptance
           path: qa/browser/
+          if-no-files-found: warn
+          retention-days: 14
+  static-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+      DIRECT_DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+      SESSION_SECRET: static-export-placeholder-not-used-0123456789
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.4'
+      - run: bun install --frozen-lockfile
+      - run: bun run build:pages
+      - name: Install browser
+        run: |
+          npm install --prefix /tmp/dhara-preview-tools --no-audit --no-fund playwright@1.56.1
+          /tmp/dhara-preview-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify actual exported admin preview
+        env:
+          PLAYWRIGHT_MODULE: /tmp/dhara-preview-tools/node_modules/playwright/index.mjs
+        run: node scripts/preview-acceptance.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dhara-static-preview-evidence
+          path: qa/preview/
           if-no-files-found: warn
           retention-days: 14

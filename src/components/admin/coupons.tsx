@@ -25,12 +25,16 @@ type Coupon = {
   validTo: string | null;
   active: boolean;
   createdAt: string;
+  audience:"all"|"first"|"repeat";perCustomerLimit:number|null;eligibleCategory:string|null;eligibleProductId:string|null;
 };
 
-export function CouponsTab() {
+export function CouponsTab({request=api}:{request?:typeof api}={}) {
   const [rows, setRows] = React.useState<Coupon[]>([]);
+  const [products,setProducts]=React.useState<{id:string;name:string;category:string}[]>([]);
+  const [categories,setCategories]=React.useState<string[]>([]);
   const [q, setQ] = React.useState("");
   const [loading, setLoading] = React.useState(true);
+  const [editing,setEditing]=React.useState<string|null>(null);
   const [open, setOpen] = React.useState(false);
   const [form, setForm] = React.useState({
     code: "",
@@ -39,16 +43,18 @@ export function CouponsTab() {
     minSubtotal: 499,
     maxDiscount: "",
     maxUses: "",
+    audience:"all" as Coupon["audience"],perCustomerLimit:"",eligibleCategory:"",eligibleProductId:"",
+    validFrom:"",
     validTo: "",
   });
   const [busy, setBusy] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const { data } = await api<{ coupons: Coupon[] }>(`/api/admin/coupons?q=${encodeURIComponent(q)}`);
-    setRows(data.coupons ?? []);
+    const { data } = await request<{ coupons: Coupon[];products:{id:string;name:string;category:string}[];categories:string[] }>(`/api/admin/coupons?q=${encodeURIComponent(q)}`);
+    setRows(data.coupons ?? []);setProducts(data.products??[]);setCategories(data.categories??[]);
     setLoading(false);
-  }, [q]);
+  }, [q,request]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
@@ -57,23 +63,25 @@ export function CouponsTab() {
 
   const create = async () => {
     setBusy(true);
-    const { ok, data } = await api<{ error?: string }>("/api/admin/coupons", {
-      method: "POST",
+    const { ok, data } = await request<{ error?: string }>(editing?"/api/admin/coupons?id="+editing:"/api/admin/coupons", {
+      method: editing?"PATCH":"POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         code: form.code.toUpperCase(),
         kind: form.kind,
         value: Number(form.value),
         minSubtotal: Number(form.minSubtotal || 0),
-        maxDiscount: form.maxDiscount ? Number(form.maxDiscount) : undefined,
-        maxUses: form.maxUses ? Number(form.maxUses) : undefined,
-        validTo: form.validTo || undefined,
-        active: true,
+        maxDiscount: form.maxDiscount ? Number(form.maxDiscount) : editing?null:undefined,
+        maxUses: form.maxUses ? Number(form.maxUses) : editing?null:undefined,
+        validFrom:form.validFrom||(editing?"":undefined),
+        validTo: form.validTo || (editing?"":undefined),
+        active: editing?undefined:true,
+        audience:form.audience,perCustomerLimit:form.perCustomerLimit?Number(form.perCustomerLimit):null,eligibleCategory:form.eligibleCategory||null,eligibleProductId:form.eligibleProductId||null,
       }),
     });
     setBusy(false);
     if (ok) {
-      toast.success(`Coupon ${form.code.toUpperCase()} is live`);
+      toast.success(editing?"Coupon updated":"Coupon created");
       setOpen(false);
       void load();
     } else toast.error(data.error ?? "Could not create the coupon");
@@ -86,7 +94,7 @@ export function CouponsTab() {
         setQ={setQ}
         placeholder="Search coupon code…"
         extra={
-          <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setOpen(true)}>
+          <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => {setEditing(null);setForm({code:"",kind:"flat",value:50,minSubtotal:499,maxDiscount:"",maxUses:"",validFrom:"",validTo:"",audience:"all",perCustomerLimit:"",eligibleCategory:"",eligibleProductId:""});setOpen(true);}}>
             <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
             New coupon
           </Button>
@@ -118,7 +126,7 @@ export function CouponsTab() {
                       <span className="flex items-center gap-1.5 font-mono font-bold text-forest">
                         <TicketPercent className="h-3.5 w-3.5 text-gold-dark" aria-hidden />
                         {c.code}
-                      </span>
+                      </span><p className="text-xs text-muted-foreground">{c.audience==="first"?"First order":c.audience==="repeat"?"Returning customer":"All customers"}{c.perCustomerLimit?` · ${c.perCustomerLimit}/account`:""}{c.eligibleCategory?` · ${c.eligibleCategory}`:""}{c.eligibleProductId?" · Selected product":""}</p>
                     </td>
                     <td className="px-4 py-2.5 text-forest/85">
                       {c.kind === "flat" ? rupees(c.value) : `${c.value}%`}
@@ -144,13 +152,13 @@ export function CouponsTab() {
                       </span>
                     </td>
                     <td className="px-4 py-2.5">
-                      <div className="flex justify-end gap-1">
+                      <div className="flex justify-end gap-1"><Button size="sm" variant="outline" onClick={()=>{setEditing(c.id);setForm({audience:c.audience??"all",perCustomerLimit:c.perCustomerLimit==null?"":String(c.perCustomerLimit),eligibleCategory:c.eligibleCategory??"",eligibleProductId:c.eligibleProductId??"",code:c.code,kind:c.kind,value:c.value,minSubtotal:c.minSubtotal,maxDiscount:c.maxDiscount===null?"":String(c.maxDiscount),maxUses:c.maxUses===null?"":String(c.maxUses),validFrom:c.validFrom?new Date(+new Date(c.validFrom)+19800000).toISOString().slice(0,10):"",validTo:c.validTo?new Date(+new Date(c.validTo)+19800000).toISOString().slice(0,10):""});setOpen(true);}}>Edit</Button>
                         <Button
                           size="sm"
                           variant="outline"
                           className="h-7 rounded-full"
                           onClick={async () => {
-                            const { ok, data } = await api<{ error?: string }>(`/api/admin/coupons?id=${c.id}`, {
+                            const { ok, data } = await request<{ error?: string }>(`/api/admin/coupons?id=${c.id}`, {
                               method: "PATCH",
                               headers: { "content-type": "application/json" },
                               body: JSON.stringify({ active: !c.active }),
@@ -170,7 +178,7 @@ export function CouponsTab() {
                           aria-label={`Delete ${c.code}`}
                           onClick={async () => {
                             if (!window.confirm(`Delete coupon ${c.code}? (used coupons get deactivated instead)`)) return;
-                            const { ok, data } = await api<{ error?: string; deleted?: boolean; deactivated?: boolean }>(
+                            const { ok, data } = await request<{ error?: string; deleted?: boolean; deactivated?: boolean }>(
                               `/api/admin/coupons?id=${c.id}`,
                               { method: "DELETE" }
                             );
@@ -194,9 +202,9 @@ export function CouponsTab() {
 
       {open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
-          <DialogContent className="max-w-md rounded-2xl bg-background">
+          <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto rounded-2xl bg-background">
             <DialogHeader>
-              <DialogTitle className="font-display text-lg text-forest">New coupon</DialogTitle>
+              <DialogTitle className="font-display text-lg text-forest">{editing?"Edit coupon":"New coupon"}</DialogTitle>
             </DialogHeader>
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
@@ -204,14 +212,14 @@ export function CouponsTab() {
                   <Label className="text-xs text-muted-foreground">Code (A–Z, 0–9)</Label>
                   <Input
                     className="mt-1 bg-card font-mono uppercase"
-                    value={form.code}
+                    disabled={Boolean(editing)} value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })}
                     placeholder="FESTIVE10"
                   />
                 </div>
                 <div>
                   <Label className="text-xs text-muted-foreground">Kind</Label>
-                  <Select value={form.kind} onValueChange={(v) => setForm({ ...form, kind: v as "flat" | "pct" })}>
+                  <Select disabled={Boolean(editing)} value={form.kind} onValueChange={(v) => setForm({ ...form, kind: v as "flat" | "pct" })}>
                     <SelectTrigger className="mt-1 bg-card">
                       <SelectValue />
                     </SelectTrigger>
@@ -241,11 +249,12 @@ export function CouponsTab() {
                 </div>
               </div>
               <div>
-                <Label className="text-xs text-muted-foreground">Valid till (optional)</Label>
+                <Label className="text-xs text-muted-foreground">Valid from (optional)</Label><Input className="mt-1 bg-card" type="date" value={form.validFrom} onChange={e=>setForm({...form,validFrom:e.target.value})}/><Label className="text-xs text-muted-foreground">Valid till (optional)</Label>
                 <Input className="mt-1 bg-card" type="date" value={form.validTo} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
               </div>
+              <div className="grid grid-cols-2 gap-2 border-t pt-3"><label className="text-xs">Customer eligibility<select className="mt-1 block w-full rounded border bg-card p-2 text-sm" value={form.audience} onChange={e=>setForm({...form,audience:e.target.value as Coupon["audience"]})}><option value="all">All customers</option><option value="first">First order only</option><option value="repeat">Previous delivered order</option></select></label><label className="text-xs">Max uses per account<Input type="number" min="1" max="1000" value={form.perCustomerLimit} onChange={e=>setForm({...form,perCustomerLimit:e.target.value})}/></label><label className="text-xs">Eligible category<select className="mt-1 block w-full rounded border bg-card p-2 text-sm" value={form.eligibleCategory} onChange={e=>setForm({...form,eligibleCategory:e.target.value,eligibleProductId:""})}><option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label className="text-xs">Eligible product<select className="mt-1 block w-full rounded border bg-card p-2 text-sm" value={form.eligibleProductId} onChange={e=>setForm({...form,eligibleProductId:e.target.value})}><option value="">All eligible products</option>{products.filter(p=>!form.eligibleCategory||p.category===form.eligibleCategory).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label></div><p className="text-xs text-muted-foreground">Restricted offers require every basket item to qualify. Account limits apply to signed-in website customers and non-cancelled orders, including pending payments. No coupon stacking.</p>
               <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || form.code.length < 3} onClick={create}>
-                {busy ? "Creating…" : "Create coupon"}
+                {busy?"Saving…":editing?"Save coupon":"Create coupon"}
               </Button>
             </div>
           </DialogContent>

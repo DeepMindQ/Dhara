@@ -238,7 +238,8 @@ try {
   assert.equal(staffCreated.status,201);const staffRow=(await staffCreated.json()).staff;ids.push(staffRow.id);
   const directory=await request("/api/admin/users",superUser);assert.equal(directory.status,200);assert.ok((await directory.json()).staff.some(u=>u.id===staffRow.id&&!u.totpEnabled));
   assert.equal((await request("/api/admin/users",superUser,"POST",employeeInput)).status,409);
-  assert.equal((await request("/api/admin/users",superUser,"PATCH",{id:staffRow.id,isActive:false})).status,200);
+  assert.equal((await request("/api/admin/users",superUser,"PATCH",{id:staffRow.id,isActive:false})).status,400);
+  assert.equal((await request("/api/admin/users",superUser,"PATCH",{id:staffRow.id,isActive:false,reason:"CI verified access suspension"})).status,200);
   assert.equal((await db.user.findUniqueOrThrow({where:{id:staffRow.id}})).isActive,false);
   const liveAnalytics=await request("/api/admin/stats",ops);assert.equal(liveAnalytics.status,200);const analytics=await liveAnalytics.json();assert.ok(Array.isArray(analytics.channelSeries)&&Array.isArray(analytics.collectionSeries));
   const reportResponse=await request("/api/admin/reports?type=categories",finance);assert.equal(reportResponse.status,200);assert.ok((await reportResponse.json()).rows.some(r=>r.category==="oils"));

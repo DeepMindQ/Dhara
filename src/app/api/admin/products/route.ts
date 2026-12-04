@@ -4,6 +4,7 @@ import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
+import {validPacks} from "@/lib/catalogue-admin";
 import {validMoney} from "@/lib/money";
 import type { Prisma } from "@prisma/client";
 
@@ -69,7 +70,7 @@ const createSchema = z.object({
   isActive: z.boolean().default(true),
   taxRate: z.number().int().min(0).max(28).default(5),
   sortOrder: z.number().int().min(0).max(999).default(50),
-  packs: z.array(packSchema).min(1).max(8),
+  packs: z.array(packSchema).min(1).max(8).refine(validPacks,"Duplicate pack IDs or MRP below selling price"),
   // Food-label compliance (FSSAI 2011 labelling rules) — optional.
   ingredients: z.string().trim().max(500).optional().or(z.literal("")),
   allergens: z.string().trim().max(500).optional().or(z.literal("")),
