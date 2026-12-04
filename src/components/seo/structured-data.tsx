@@ -4,9 +4,12 @@
 import { CATALOG } from "@/lib/catalog";
 import { FAQS } from "@/lib/faq-data";
 
-const SITE = "https://deepmindq.github.io/Dhara";
+const SITE = "https://deepmindq.github.io/Dhara"; // static-export fallback
 const isPagesExport = process.env.PAGES_EXPORT === "1";
-const siteUrl = isPagesExport ? SITE : (process.env.SITE_URL || "http://localhost:3000");
+const siteUrl = isPagesExport
+  ? SITE
+  : (process.env.SITE_URL ||
+     (process.env.NODE_ENV === "production" ? "https://dharanatural.com" : "http://localhost:3000"));
 
 const SITE_NAME = "Dhara Naturals";
 

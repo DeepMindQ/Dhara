@@ -51,6 +51,7 @@ export function Testimonials() {
     rating: number;
     title: string;
     body: string;
+    verified: boolean;
     product?: ReturnType<typeof itemFor>;
   })[];
 

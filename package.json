@@ -4,20 +4,29 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000 2>&1 | tee dev.log",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "build:pages": "bash scripts/build-pages.sh",
     "start": "next start",
     "lint": "eslint .",
-    "db:push": "prisma db push --accept-data-loss",
+    "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:reset": "prisma migrate reset",
-    "deploy": "bash scripts/build-pages.sh && bash scripts/deploy-gh-pages.sh"
+    "deploy": "bash scripts/build-pages.sh && bash scripts/deploy-gh-pages.sh",
+    "postinstall": "prisma generate",
+    "typecheck": "tsc --noEmit",
+    "db:deploy": "prisma migrate deploy",
+    "db:studio": "prisma studio",
+    "provision:admin": "bun scripts/provision-super-admin.ts",
+    "seed:demo": "ALLOW_DEMO_SEED=true bun scripts/seed.ts",
+    "test": "bun test",
+    "db:dev": "prisma migrate deploy && bun scripts/seed.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@embedded-postgres/linux-x64": "^19.0.0-beta.20",
     "@hookform/resolvers": "^5.1.1",
     "@mdxeditor/editor": "^3.39.1",
     "@prisma/client": "^6.11.1",
@@ -51,10 +60,12 @@
     "@reactuses/core": "^6.0.5",
     "@tanstack/react-query": "^5.82.0",
     "@tanstack/react-table": "^8.21.3",
+    "@vercel/blob": "^2.9.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
+    "embedded-postgres": "^19.0.0-beta.20",
     "embla-carousel-react": "^8.6.0",
     "framer-motion": "^12.23.2",
     "input-otp": "^1.4.2",
@@ -92,5 +103,10 @@
     "tailwindcss": "^4",
     "tw-animate-css": "^1.3.5",
     "typescript": "^5"
-  }
+  },
+  "trustedDependencies": [
+    "@embedded-postgres/linux-x64",
+    "@parcel/watcher",
+    "@swc/core"
+  ]
 }

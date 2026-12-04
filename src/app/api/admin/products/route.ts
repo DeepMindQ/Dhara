@@ -69,6 +69,13 @@ const createSchema = z.object({
   taxRate: z.number().int().min(0).max(28).default(5),
   sortOrder: z.number().int().min(0).max(999).default(50),
   packs: z.array(packSchema).min(1).max(8),
+  // Food-label compliance (FSSAI 2011 labelling rules) — optional.
+  ingredients: z.string().trim().max(500).optional().or(z.literal("")),
+  allergens: z.string().trim().max(500).optional().or(z.literal("")),
+  storageNote: z.string().trim().max(500).optional().or(z.literal("")),
+  netQty: z.string().trim().max(500).optional().or(z.literal("")),
+  hsnCode: z.string().trim().max(500).optional().or(z.literal("")),
+  fssaiLicence: z.string().trim().max(500).optional().or(z.literal("")),
 });
 
 export async function POST(req: Request) {
@@ -96,6 +103,12 @@ export async function POST(req: Request) {
         taxRate: input.taxRate,
         sortOrder: input.sortOrder,
         packs: JSON.stringify(input.packs),
+        ingredients: input.ingredients || null,
+        allergens: input.allergens || null,
+        storageNote: input.storageNote || null,
+        netQty: input.netQty || null,
+        hsnCode: input.hsnCode || null,
+        fssaiLicence: input.fssaiLicence || null,
       },
     });
     await audit(actor, "product.create", "product", product.id, { after: { name: input.name, slug } });

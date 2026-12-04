@@ -26,13 +26,17 @@ const schema = z.object({
   codEnabled: z.boolean().optional(),
   deliverySlaDays: z.number().int().min(1).max(30).optional(),
   returnWindowDays: z.number().int().min(1).max(30).optional(),
+  minShelfLifeDays: z.number().int().min(0).max(365).optional(),
   supportEmail: z.string().trim().email().optional(),
   whatsappNumber: z.string().trim().max(15).optional(),
   policies: z
     .object({
-      returns: z.string().trim().max(1000).optional(),
-      shipping: z.string().trim().max(1000).optional(),
-      privacy: z.string().trim().max(1000).optional(),
+      privacy: z.string().trim().max(5000).optional(),
+      terms: z.string().trim().max(5000).optional(),
+      shipping: z.string().trim().max(5000).optional(),
+      cancellation: z.string().trim().max(5000).optional(),
+      refund: z.string().trim().max(5000).optional(),
+      returns: z.string().trim().max(5000).optional(),
     })
     .optional(),
 });

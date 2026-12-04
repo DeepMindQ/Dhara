@@ -1,0 +1,196 @@
+// Inventory engine: SKU-level batch tracking with FEFO allocation
+// (first-expiry-first-out), atomic reservations and recall support.
+//
+// Stock lives exclusively in ProductBatch rows — never in the Product.packs
+// JSON. A unit is sellable only when its batch is `active` AND its
+// best-before date is at least `minShelfLifeDays` in the future, so expired
+// or nearly-expired stock can never be sold or shipped.
+import { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+
+export type Tx = Prisma.TransactionClient;
+
+/** Batches that may be allocated to new orders (FEFO order applied by caller). */
+export function sellableBatchWhere(productId: string, packId: string, minShelfDays: number) {
+  const cutoff = new Date(Date.now() + minShelfDays * 86400 * 1000);
+  return Prisma.validator<Prisma.ProductBatchWhereInput>()({
+    productId,
+    packId,
+    status: "active",
+    qty: { gt: 0 },
+    OR: [{ bestBefore: null }, { bestBefore: { gt: cutoff } }],
+  });
+}
+
+const FEFO_ORDER: Prisma.ProductBatchOrderByWithRelationInput[] = [
+  { bestBefore: { sort: "asc", nulls: "last" } },
+  { mfgDate: { sort: "asc", nulls: "last" } },
+  { createdAt: "asc" },
+];
+
+export class InsufficientStockError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InsufficientStockError";
+  }
+}
+export class StockConflictError extends Error {
+  constructor(message = "Stock just changed — please review your basket and retry") {
+    super(message);
+    this.name = "StockConflictError";
+  }
+}
+
+export type BatchSlice = {
+  batchId: string;
+  batchCode: string;
+  bestBefore: Date | null;
+  qty: number;
+};
+
+export type LineAllocation = {
+  productId: string;
+  packId: string;
+  slices: BatchSlice[];
+  totalQty: number;
+};
+
+/**
+ * Plans a FEFO allocation for every line and atomically reserves the units
+ * with conditional decrements (`UPDATE ... WHERE qty >= n`), so concurrent
+ * checkouts can never oversell. Must run INSIDE the order-creation
+ * transaction: any conflict rolls the whole order back.
+ */
+export async function planAndReserveBatches(
+  tx: Tx,
+  lines: { productId: string; packId: string; qty: number }[],
+  minShelfDays: number
+): Promise<LineAllocation[]> {
+  const allocations: LineAllocation[] = [];
+  for (const line of lines) {
+    // Resolve id-or-slug to the product's database id (matches checkout input).
+    let pid = line.productId;
+    const product = await tx.product.findFirst({
+      where: { OR: [{ id: line.productId }, { slug: line.productId }] },
+      select: { id: true },
+    });
+    if (product) pid = product.id;
+    const batches = await tx.productBatch.findMany({
+      where: sellableBatchWhere(pid, line.packId, minShelfDays),
+      orderBy: FEFO_ORDER,
+    });
+    const available = batches.reduce((n, b) => n + b.qty, 0);
+    if (available < line.qty) {
+      throw new InsufficientStockError(
+        available === 0
+          ? "This item is currently out of stock — please remove it from your basket"
+          : `Only ${available} left of this item — please reduce the quantity`
+      );
+    }
+    const slices: BatchSlice[] = [];
+    let remaining = line.qty;
+    for (const batch of batches) {
+      if (remaining <= 0) break;
+      const take = Math.min(batch.qty, remaining);
+      // Atomic conditional decrement — fails when a concurrent transaction
+      // took the same units between our SELECT and UPDATE.
+      const res = await tx.productBatch.updateMany({
+        where: { id: batch.id, status: "active", qty: { gte: take } },
+        data: { qty: { decrement: take } },
+      });
+      if (res.count !== 1) throw new StockConflictError();
+      slices.push({
+        batchId: batch.id,
+        batchCode: batch.batchCode,
+        bestBefore: batch.bestBefore,
+        qty: take,
+      });
+      remaining -= take;
+    }
+    if (remaining > 0) throw new StockConflictError();
+    allocations.push({ productId: line.productId, packId: line.packId, slices, totalQty: line.qty });
+  }
+  return allocations;
+}
+
+/**
+ * Releases reserved units back to their batches (used for cancellations
+ * before dispatch). Units from recalled batches return to the batch but stay
+ * unsellable while `status = recalled`.
+ */
+export async function releaseBatches(
+  tx: Tx,
+  items: { batchId: string | null; qty: number }[]
+): Promise<void> {
+  for (const item of items) {
+    if (!item.batchId || item.qty <= 0) continue;
+    await tx.productBatch.update({
+      where: { id: item.batchId },
+      data: { qty: { increment: item.qty } },
+    }).catch(() => undefined); // batch deleted → nothing to return
+  }
+}
+
+/** Availability per pack for a set of products (storefront display). */
+export async function packAvailability(
+  productIds: string[],
+  minShelfDays = 0
+): Promise<Map<string, number>> {
+  if (productIds.length === 0) return new Map();
+  const cutoff = new Date(Date.now() + minShelfDays * 86400 * 1000);
+  const groups = await db.productBatch.groupBy({
+    by: ["productId", "packId"],
+    where: {
+      productId: { in: productIds },
+      status: "active",
+      OR: [{ bestBefore: null }, { bestBefore: { gt: cutoff } }],
+    },
+    _sum: { qty: true },
+  });
+  const map = new Map<string, number>();
+  for (const g of groups) map.set(`${g.productId}:${g.packId}`, g._sum.qty ?? 0);
+  return map;
+}
+
+/** Orders that received units of a batch — the recall blast radius. */
+export async function batchAffectedOrders(batchId: string) {
+  return db.orderItem.findMany({
+    where: { batchId },
+    select: {
+      qty: true,
+      lineTotal: true,
+      order: {
+        select: {
+          id: true,
+          orderNo: true,
+          status: true,
+          createdAt: true,
+          userId: true,
+          customerName: true,
+          phone: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: { order: { createdAt: "desc" } },
+  });
+}
+
+/** Marks a batch recalled and returns affected orders for notification. */
+export async function recallBatch(batchId: string, note: string) {
+  const [batch, affected] = await db.$transaction(async (tx) => {
+    const batch = await tx.productBatch.update({
+      where: { id: batchId },
+      data: { status: "recalled", note },
+    });
+    const affected = await tx.orderItem.findMany({
+      where: { batchId },
+      select: {
+        qty: true,
+        order: { select: { id: true, orderNo: true, status: true, userId: true } },
+      },
+    });
+    return [batch, affected] as const;
+  });
+  return { batch, affected };
+}

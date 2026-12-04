@@ -1,16 +1,30 @@
-// Seed: catalog with SKUs/MRP/stock, staff accounts (4 roles), customers,
-// and six months of realistic transactional data — orders across the whole
-// lifecycle, payments (COD + gateway with settlements), returns, refunds,
-// coupons, support tickets, notifications and audit entries.
-// Every dashboard metric then originates from these transactions.
-// Usage: bun scripts/seed.ts        (idempotent for products/staff; the
-// transaction demo data is only inserted once — guarded by a marker row.)
+// Seed — two tiers, production-safe:
+//
+//  BASE (always runs, safe in production):
+//    • products from the catalog with SKU/MRP/tax + food-label fields
+//      (ingredients, allergens, net quantity, HSN)
+//    • ProductBatch inventory rows (batch codes, mfg/best-before dates)
+//    • email templates (configurable, editable by Super Admin)
+//    • store settings + real launch coupons (zero usage)
+//
+//  DEMO (only when ALLOW_DEMO_SEED=true — NEVER in production):
+//    • staff accounts, demo customers, ~44 orders across the lifecycle,
+//      payments, returns/refunds, tickets, reviews, audit entries.
+//    • Production staff access is bootstrapped with
+//      `bun run provision:admin` (one-time token), never by this script.
+//
+// Usage:
+//   bun scripts/seed.ts            → base only (production-safe)
+//   ALLOW_DEMO_SEED=true bun scripts/seed.ts  → base + demo (dev/staging)
 import { PrismaClient } from "@prisma/client";
 import { CATALOG } from "../src/lib/catalog";
 import { REVIEW_SEEDS } from "../src/lib/social";
+import { DEFAULT_EMAIL_TEMPLATES } from "../src/lib/server/email";
 import { scryptSync, randomBytes } from "node:crypto";
 
 const db = new PrismaClient();
+
+const DEMO = process.env.ALLOW_DEMO_SEED === "true" && process.env.APP_ENV !== "production";
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -21,29 +35,42 @@ function hashPassword(password: string): string {
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const pick = <T,>(arr: T[]): T => arr[rnd(arr.length)];
 const daysAgo = (d: number) => new Date(Date.now() - d * 86400 * 1000);
+const daysAhead = (d: number) => new Date(Date.now() + d * 86400 * 1000);
 
-// deterministic-ish SKU/MRP/stock per catalog pack
+// deterministic SKU per catalog pack
 const skuOf = (slug: string, packId: string) =>
   `DH-${slug.split("-")[0].slice(0, 4).toUpperCase()}-${packId.toUpperCase()}`;
 
+// Starting inventory per pack (visible low-stock cases for the dashboards).
 const STOCKS: Record<string, number[]> = {
-  // a few visibly low/out-of-stock SKUs for the dashboards
   "groundnut-oil": [46, 24, 4],
   "coconut-oil": [38, 2, 0],
   default: [30, 18, 9],
 };
 
+// Food-label data (FSSAI labelling rules) keyed by slug.
+const FOOD: Record<string, { ingredients: string; allergens: string; hsn: string }> = {
+  "groundnut-oil": { ingredients: "100% cold-pressed groundnut (peanut) oil. Nothing else.", allergens: "Peanuts (groundnuts)", hsn: "1508" },
+  "coconut-oil": { ingredients: "100% cold-pressed coconut oil. Nothing else.", allergens: "Coconut", hsn: "1513" },
+  "sesame-oil": { ingredients: "100% cold-pressed sesame (til) oil. Nothing else.", allergens: "Sesame seeds", hsn: "1515" },
+  "mustard-oil": { ingredients: "100% cold-pressed mustard (kachi ghani) oil. Nothing else.", allergens: "Mustard seeds", hsn: "1514" },
+  "bilona-ghee": { ingredients: "Cow milk butter from cultured curd (A2), traditionally churned.", allergens: "Milk", hsn: "0405" },
+  "raw-honey": { ingredients: "100% raw multi-floral forest honey. Unheated, unfiltered beyond straining.", allergens: "None", hsn: "0409" },
+  default: { ingredients: "Single-ingredient, unrefined. See the product label for details.", allergens: "None", hsn: "1701" },
+};
+
 async function main() {
-  /* ——— products (with SKU, MRP, stock, tax) ——— */
-  for (const [i, c] of CATALOG.entries()) {
-    const stockSet = STOCKS[c.slug] ?? STOCKS.default;
-    const packs = c.packs.map((p, idx) => ({
+  /* ——— products (SKU, MRP, tax, food-label fields) ——— */
+  for (const c of CATALOG) {
+    const packs = c.packs.map((p) => ({
       ...p,
       sku: skuOf(c.slug, p.id),
       mrp: Math.round(p.price * 1.12),
-      stock: stockSet[Math.min(idx, stockSet.length - 1)],
+      // NOTE: stock deliberately NOT stored here any more — it lives in
+      // ProductBatch rows; the seed creates those below.
     }));
     const taxRate = ["Raw Honey", "Jaggery", "Coconut Powder"].some((k) => c.name.includes(k)) ? 0 : 5;
+    const food = FOOD[c.slug] ?? FOOD.default;
     await db.product.upsert({
       where: { slug: c.slug },
       update: { packs: JSON.stringify(packs), taxRate },
@@ -62,13 +89,127 @@ async function main() {
         taxRate,
         packs: JSON.stringify(packs),
         specs: JSON.stringify(c.specs),
+        ingredients: food.ingredients,
+        allergens: food.allergens,
+        hsnCode: food.hsn,
+        netQty: c.packs[0]?.label ?? null,
+        storageNote: "Store in a cool, dark place away from direct sunlight. Natural sedimentation is a sign of purity.",
       },
     });
-    void i;
   }
-  console.log(`Seeded ${CATALOG.length} products (SKU/MRP/stock/tax)`);
+  console.log(`Seeded ${CATALOG.length} products (SKU/MRP/tax/food-label fields)`);
 
-  /* ——— seeded reviews (verified, approved) ——— */
+  /* ——— batch inventory (the sellable stock) ——— */
+  const products = await db.product.findMany({ orderBy: { sortOrder: "asc" } });
+  let batchCount = 0;
+  for (const p of products) {
+    const packs = JSON.parse(p.packs) as { id: string; label: string; sku?: string; price: number }[];
+    const stockSet = STOCKS[p.slug] ?? STOCKS.default;
+    for (const [idx, pk] of packs.entries()) {
+      const qty = stockSet[Math.min(idx, stockSet.length - 1)];
+      const batchCode = `${p.slug.slice(0, 3).toUpperCase()}-B${new Date().getFullYear() % 100}${String(new Date().getMonth() + 1).padStart(2, "0")}${String.fromCharCode(65 + idx)}`;
+      const existing = await db.productBatch.findUnique({ where: { batchCode } });
+      if (existing) continue;
+      await db.productBatch.create({
+        data: {
+          productId: p.id,
+          packId: pk.id,
+          packLabel: pk.label,
+          sku: pk.sku ?? skuOf(p.slug, pk.id),
+          batchCode,
+          mfgDate: daysAgo(21),
+          bestBefore: daysAhead(300),
+          qty,
+          status: "active",
+          note: "Opening stock (seeded) — adjust from the Inventory module",
+        },
+      });
+      batchCount++;
+    }
+  }
+  console.log(`Seeded ${batchCount} inventory batches (mfg / best-before dates)`);
+
+  /* ——— email templates (configurable) ——— */
+  for (const t of DEFAULT_EMAIL_TEMPLATES) {
+    await db.emailTemplate.upsert({
+      where: { key: t.key },
+      update: {},
+      create: { key: t.key, name: t.name, subject: t.subject, body: t.body },
+    });
+  }
+  console.log(`Seeded ${DEFAULT_EMAIL_TEMPLATES.length} email templates`);
+
+  /* ——— settings ——— */
+  await db.setting.upsert({
+    where: { key: "store" },
+    update: {},
+    create: { key: "store", value: JSON.stringify({}) },
+  });
+
+  /* ——— launch coupons (real marketing codes, zero usage) ——— */
+  const coupons = [
+    { code: "WELCOME50", kind: "flat", value: 50, minSubtotal: 499, maxDiscount: null as number | null, maxUses: null as number | null, validTo: null as Date | null },
+    { code: "FESTIVE10", kind: "pct", value: 10, minSubtotal: 1999, maxDiscount: 200, maxUses: 100, validTo: daysAhead(90) },
+    { code: "GANUGA15", kind: "pct", value: 15, minSubtotal: 2999, maxDiscount: 300, maxUses: 50, validTo: daysAhead(60) },
+  ];
+  for (const c of coupons) {
+    await db.coupon.upsert({
+      where: { code: c.code },
+      update: {},
+      create: {
+        code: c.code,
+        kind: c.kind,
+        value: c.value,
+        minSubtotal: c.minSubtotal,
+        maxDiscount: c.maxDiscount,
+        maxUses: c.maxUses,
+        validTo: c.validTo,
+        active: true,
+      },
+    });
+  }
+  console.log(`Seeded ${coupons.length} launch coupons`);
+
+  if (!DEMO) {
+    console.log("ALLOW_DEMO_SEED is not set — skipping demo transactions (production-safe mode).");
+    console.log("Super Admin bootstrap: bun run provision:admin");
+    return;
+  }
+  console.log("ALLOW_DEMO_SEED=true — seeding demo transactions…");
+
+  const marker = await db.setting.findUnique({ where: { key: "seed-demo-data" } });
+  if (marker) {
+    console.log("Demo transactions already present — skipping.");
+    return;
+  }
+  await db.setting.create({ data: { key: "seed-demo-data", value: JSON.stringify({ at: new Date().toISOString() }) } });
+
+  /* ——— demo staff accounts (DEVELOPMENT ONLY — never in production) ——— */
+  const staff = [
+    { name: "Dhara Admin", email: process.env.ADMIN_EMAIL || "admin@dharanaturals.in", password: process.env.ADMIN_PASSWORD || "DharaAdmin@2026", role: "SUPER_ADMIN" },
+    { name: "Ravi Operations", email: "ops@dharanaturals.in", password: "Ops@2026", role: "OPERATIONS" },
+    { name: "Nirmala Finance", email: "finance@dharanaturals.in", password: "Fin@2026", role: "FINANCE" },
+    { name: "Suresh Support", email: "support@dharanaturals.in", password: "Sup@2026", role: "SUPPORT" },
+  ];
+  for (const s of staff) {
+    await db.user.upsert({
+      where: { email: s.email },
+      update: { role: s.role, passwordHash: hashPassword(s.password), isActive: true, isVerified: true },
+      create: {
+        name: s.name,
+        email: s.email,
+        passwordHash: hashPassword(s.password),
+        role: s.role,
+        isActive: true,
+        isVerified: true,
+        lastLoginAt: daysAgo(rnd(5)),
+        createdAt: daysAgo(180),
+      },
+    });
+  }
+  console.log(`Seeded ${staff.length} DEMO staff accounts (dev only!)`);
+
+  /* ——— demo reviews ——— */
   let reviewCount = 0;
   for (const [slug, reviews] of Object.entries(REVIEW_SEEDS)) {
     const product = await db.product.findUnique({ where: { slug } });
@@ -96,83 +237,13 @@ async function main() {
   }
   console.log(`Seeded ${reviewCount} reviews`);
 
-  /* ——— staff accounts (Section 5 roles) ——— */
-  const staff = [
-    { name: "Dhara Admin", email: process.env.ADMIN_EMAIL || "admin@dharanaturals.in", password: process.env.ADMIN_PASSWORD || "DharaAdmin@2026", role: "SUPER_ADMIN" },
-    { name: "Ravi Operations", email: "ops@dharanaturals.in", password: "Ops@2026", role: "OPERATIONS" },
-    { name: "Nirmala Finance", email: "finance@dharanaturals.in", password: "Fin@2026", role: "FINANCE" },
-    { name: "Suresh Support", email: "support@dharanaturals.in", password: "Sup@2026", role: "SUPPORT" },
-  ];
-  for (const s of staff) {
-    await db.user.upsert({
-      where: { email: s.email },
-      update: { role: s.role, passwordHash: hashPassword(s.password), isActive: true, isVerified: true },
-      create: {
-        name: s.name,
-        email: s.email,
-        passwordHash: hashPassword(s.password),
-        role: s.role,
-        isActive: true,
-        isVerified: true,
-        lastLoginAt: daysAgo(rnd(5)),
-        createdAt: daysAgo(180),
-      },
-    });
-  }
-  console.log(`Seeded ${staff.length} staff accounts (SUPER_ADMIN/OPS/FINANCE/SUPPORT)`);
-
-  /* ——— coupons ——— */
-  const coupons = [
-    { code: "WELCOME50", kind: "flat", value: 50, minSubtotal: 499, maxUses: null as number | null, validTo: null as Date | null, used: 38 },
-    { code: "FESTIVE10", kind: "pct", value: 10, minSubtotal: 1999, maxDiscount: 200, maxUses: 100, validTo: daysAgo(-30), used: 12 },
-    { code: "GANUGA15", kind: "pct", value: 15, minSubtotal: 2999, maxDiscount: 300, maxUses: 50, validTo: daysAgo(-15), used: 4 },
-    { code: "WINTER20", kind: "flat", value: 20, minSubtotal: 299, maxUses: null, validTo: null, used: 0 },
-  ];
-  for (const c of coupons) {
-    await db.coupon.upsert({
-      where: { code: c.code },
-      update: { usedCount: c.used, active: true },
-      create: {
-        code: c.code,
-        kind: c.kind,
-        value: c.value,
-        minSubtotal: c.minSubtotal,
-        maxDiscount: c.maxDiscount,
-        maxUses: c.maxUses,
-        validTo: c.validTo,
-        usedCount: c.used,
-        active: true,
-      },
-    });
-  }
-  console.log(`Seeded ${coupons.length} coupons`);
-
-  /* ——— settings ——— */
-  await db.setting.upsert({
-    where: { key: "store" },
-    update: {},
-    create: {
-      key: "store",
-      value: JSON.stringify({}),
-    },
-  });
-
-  /* ——— demo transaction data (only once) ——— */
-  const marker = await db.setting.findUnique({ where: { key: "seed-demo-data" } });
-  if (marker) {
-    console.log("Demo transactions already present — skipping.");
-    return;
-  }
-  await db.setting.create({ data: { key: "seed-demo-data", value: JSON.stringify({ at: new Date().toISOString() }) } });
-
-  const products = await db.product.findMany({ orderBy: { sortOrder: "asc" } });
   const liveProducts = products.filter((p) => p.isActive);
   const packOf = (p: (typeof products)[number]) => {
-    const packs = JSON.parse(p.packs) as { id: string; label: string; price: number; sku?: string; mrp?: number; stock?: number }[];
+    const packs = JSON.parse(p.packs) as { id: string; label: string; price: number; sku?: string; mrp?: number }[];
     return { product: p, pack: pick(packs), packs };
   };
 
-  /* ——— customers ——— */
+  /* ——— demo customers ——— */
   const customers = [
     { name: "Lakshmi Devi", email: "lakshmi@example.com", phone: "9876543210", city: "Vijayawada", pin: "520001" },
     { name: "Rama Rao", email: "ramarao@example.com", phone: "9848012345", city: "Hyderabad", pin: "500081" },
@@ -187,7 +258,7 @@ async function main() {
     { name: "Saroja Devi", email: "saroja@example.com", phone: "9885567123", city: "Eluru", pin: "534001", blocked: true },
     { name: "Mohana Rao", email: "mohana@example.com", phone: "9000011122", city: "Anantapur", pin: "515001" },
   ];
-  const customerRows = [];
+  const customerRows: { id: string; email: string; name: string; phone: string | null }[] = [];
   for (const c of customers) {
     customerRows.push(
       await db.user.create({
@@ -205,10 +276,9 @@ async function main() {
       })
     );
   }
-  console.log(`Seeded ${customerRows.length} customers (login: any email / Customer@2026)`);
+  console.log(`Seeded ${customerRows.length} demo customers (login: any email / Customer@2026)`);
 
-  /* ——— orders across the lifecycle ——— */
-  // status plan: mix over ~6 months
+  /* ——— demo orders across the lifecycle ——— */
   const plan: { status: string; count: number; ageRange: [number, number] }[] = [
     { status: "delivered", count: 26, ageRange: [30, 170] },
     { status: "out_for_delivery", count: 2, ageRange: [1, 2] },
@@ -221,7 +291,8 @@ async function main() {
     { status: "payment_failed", count: 1, ageRange: [2, 3] },
   ];
 
-  const createdOrders: { id: string; orderNo: string; userId: string; total: number; status: string; createdAt: Date; items: { productId: string; name: string; packLabel: string; unitPrice: number; qty: number; taxRate: number }[] }[] = [];
+  type CreatedOrder = { id: string; orderNo: string; userId: string; total: number; status: string; createdAt: Date; items: { productId: string; name: string; packLabel: string; unitPrice: number; qty: number; taxRate: number }[] };
+  const createdOrders: CreatedOrder[] = [];
   let orderSeq = 10000;
 
   for (const p of plan) {
@@ -254,7 +325,7 @@ async function main() {
       const subtotal = items.reduce((s, it) => s + it.lineTotal, 0);
       const shipping = subtotal >= 999 ? 0 : 59;
       const useCoupon = rnd(10) < 3;
-      const coupon = useCoupon ? pick(coupons.filter((c) => c.code !== "WINTER20")) : null;
+      const coupon = useCoupon ? pick(coupons) : null;
       const discount =
         coupon && subtotal >= coupon.minSubtotal
           ? coupon.kind === "flat"
@@ -274,7 +345,7 @@ async function main() {
           orderNo: `DHN-${(orderSeq++).toString(36).toUpperCase()}`,
           userId: customer.id,
           customerName: customer.name,
-          phone: customer.phone,
+          phone: customer.phone ?? "9999999999",
           email: customer.email,
           address: `${12 + rnd(80)}-${13 + rnd(60)}, ${pick(["Main Road", "Temple Street", "Gandhi Road", "Ring Road", "Kothur Centre"])}`,
           city: meta.city,
@@ -316,6 +387,8 @@ async function main() {
               unitPrice: it.unitPrice,
               qty: it.qty,
               lineTotal: it.lineTotal,
+              // Historical demo orders carry batch-code snapshots only.
+              batchCode: `${it.sku?.slice(3, 11) ?? "DH"}-B${createdAt.getFullYear() % 100}${String(createdAt.getMonth() + 1).padStart(2, "0")}${pick(["A", "B"])}`,
             })),
           },
         },
@@ -452,10 +525,6 @@ async function main() {
           createdAt: daysAgo(3 + i * 10),
           processedAt: status === "requested" ? null : daysAgo(2 + i * 10),
         },
-      });
-      await db.orderItem.updateMany({
-        where: { orderId: o.id },
-        data: { qtyReturned: 0 },
       });
       if (i === 1 && type === "return") {
         await db.refund.create({

@@ -30,6 +30,13 @@ const patchSchema = z.object({
   taxRate: z.number().int().min(0).max(28).optional(),
   sortOrder: z.number().int().min(0).max(999).optional(),
   packs: z.array(packSchema).min(1).max(8).optional(),
+  // Food-label compliance (FSSAI 2011 labelling rules) — optional.
+  ingredients: z.string().trim().max(500).optional(),
+  allergens: z.string().trim().max(500).optional(),
+  storageNote: z.string().trim().max(500).optional(),
+  netQty: z.string().trim().max(500).optional(),
+  hsnCode: z.string().trim().max(500).optional(),
+  fssaiLicence: z.string().trim().max(500).optional(),
 });
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -68,6 +75,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         ...(input.taxRate !== undefined ? { taxRate: input.taxRate } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
         ...(input.packs !== undefined ? { packs: JSON.stringify(input.packs) } : {}),
+        ...(input.ingredients !== undefined ? { ingredients: input.ingredients || null } : {}),
+        ...(input.allergens !== undefined ? { allergens: input.allergens || null } : {}),
+        ...(input.storageNote !== undefined ? { storageNote: input.storageNote || null } : {}),
+        ...(input.netQty !== undefined ? { netQty: input.netQty || null } : {}),
+        ...(input.hsnCode !== undefined ? { hsnCode: input.hsnCode || null } : {}),
+        ...(input.fssaiLicence !== undefined ? { fssaiLicence: input.fssaiLicence || null } : {}),
       },
     });
 

@@ -1,9 +1,12 @@
-// Order detail + buyer cancellation (Section 1: order cancellation with
-// reason; full orders eligible until dispatch).
+// Order detail + buyer cancellation: full orders eligible until dispatch.
+// Cancellation releases the reserved batch stock atomically and sends the
+// transactional cancellation email.
 import { db } from "@/lib/db";
 import { json, guarded, requireUser } from "@/lib/server/auth";
-import { buyerCancelEligible, releaseStock } from "@/lib/server/orders";
+import { buyerCancelEligible } from "@/lib/server/orders";
+import { releaseBatches } from "@/lib/server/inventory";
 import { notify } from "@/lib/server/notify";
+import { sendTemplateEmail } from "@/lib/server/email";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
 
@@ -55,22 +58,20 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         409
       );
 
-    // release reserved stock back to inventory
-    await releaseStock(
-      order.items.map((i) => ({
-        productId: i.productId,
-        packLabel: i.packLabel,
-        qty: i.qty - i.qtyCancelled,
-      }))
-    );
-
-    await db.order.update({
-      where: { id: order.id },
-      data: { status: "cancelled", cancelledAt: new Date(), cancelReason: parsed.data.reason },
-    });
-    await db.payment.updateMany({
-      where: { orderId: order.id, status: { in: ["created", "pending"] } },
-      data: { status: "failed", failureReason: "order cancelled by customer" },
+    // Atomic: release batch stock + cancel order + fail pending payments.
+    await db.$transaction(async (tx) => {
+      await releaseBatches(
+        tx,
+        order.items.map((i) => ({ batchId: i.batchId, qty: i.qty - i.qtyCancelled }))
+      );
+      await tx.order.update({
+        where: { id: order.id },
+        data: { status: "cancelled", cancelledAt: new Date(), cancelReason: parsed.data.reason },
+      });
+      await tx.payment.updateMany({
+        where: { orderId: order.id, status: { in: ["created", "pending"] } },
+        data: { status: "failed", failureReason: "order cancelled by customer" },
+      });
     });
 
     await notify(
@@ -79,6 +80,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       `Order ${order.orderNo} cancelled`,
       `Your order has been cancelled (${parsed.data.reason}). Any paid amount is refunded within 5 working days.`
     );
+    void sendTemplateEmail(order.email ?? user.email, "cancelled", {
+      name: order.customerName,
+      orderNo: order.orderNo,
+      reason: ` — reason: ${parsed.data.reason}`,
+      refundNote: "Any prepaid amount is refunded to your original payment method within 3–5 business days.",
+    }).catch(() => undefined);
     await audit(user, "order.cancel", "order", order.id, {
       before: { status: order.status },
       after: { status: "cancelled", reason: parsed.data.reason },

@@ -1,8 +1,9 @@
-// Registration with OTP verification (Section 1). In dev (no SMTP provider)
-// the code is returned so the flow is fully testable.
+// Registration with OTP verification. The code is delivered by email via
+// Resend; on-screen display happens only in development builds with no
+// mail provider configured (never in production).
 import { db } from "@/lib/db";
 import { hashPassword, json, guarded, setSessionCookie, signSession } from "@/lib/server/auth";
-import { issueOtp, otpDevMode } from "@/lib/server/otp";
+import { issueOtp } from "@/lib/server/otp";
 import { notify } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
@@ -38,6 +39,8 @@ export async function POST(req: Request) {
     });
 
     const otp = await issueOtp(cleanEmail, "signup", user.id);
+    if (!otp.ok)
+      return json({ error: otp.error, retryAfterSeconds: otp.retryAfterSeconds }, 429);
     await notify(user.id, "account", "Welcome to Dhara Naturals",
       "Verify your email to activate your account and start ordering.");
     await audit(null, "user.register", "user", user.id, { after: { email: cleanEmail } });
@@ -49,12 +52,12 @@ export async function POST(req: Request) {
         ok: true,
         needsVerification: true,
         email: cleanEmail,
-        devCode: otpDevMode() ? otp.devCode : undefined,
+        devCode: otp.devCode,
         expiresInSeconds: otp.expiresInSeconds,
       },
       201
     );
-    setSessionCookie(res, signSession(user.id, user.role));
+    setSessionCookie(res, signSession(user.id, user.role, user.sessionEpoch));
     return res;
   });
 }

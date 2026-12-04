@@ -13,7 +13,7 @@ type NotifyType =
   | "return"
   | "account"
   | "ticket"
-  | "system";
+  | "system" | "recall";
 
 export async function notify(
   userId: string | null | undefined,

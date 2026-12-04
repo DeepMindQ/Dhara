@@ -11,8 +11,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Pencil, Plus, Trash2, Eye, EyeOff } from "lucide-react";
-import { Toolbar, Pager, EmptyRow, Loading, api, rupees } from "./shared";
+import { Pencil, Plus, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Toolbar, Pager, EmptyRow, Loading, api } from "./shared";
 
 type Pack = {
   id: string;
@@ -22,7 +23,6 @@ type Pack = {
   perUnit?: string;
   sku?: string;
   mrp?: number;
-  stock?: number;
 };
 
 type AdminProduct = {
@@ -41,6 +41,12 @@ type AdminProduct = {
   taxRate: number;
   sortOrder: number;
   packs: Pack[];
+  ingredients?: string | null;
+  allergens?: string | null;
+  storageNote?: string | null;
+  netQty?: string | null;
+  hsnCode?: string | null;
+  fssaiLicence?: string | null;
 };
 
 export function ProductsTab() {
@@ -92,7 +98,7 @@ export function ProductsTab() {
                 <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2.5">Product</th>
                   <th className="px-4 py-2.5">Category</th>
-                  <th className="px-4 py-2.5">Variants (SKU · stock)</th>
+                  <th className="px-4 py-2.5">Variants (SKU)</th>
                   <th className="px-4 py-2.5 text-right">Tax</th>
                   <th className="px-4 py-2.5">State</th>
                   <th className="px-4 py-2.5 text-right">Actions</th>
@@ -111,10 +117,9 @@ export function ProductsTab() {
                       <td className="px-4 py-2.5 text-forest/80">{p.category}</td>
                       <td className="px-4 py-2.5">
                         <span className="text-xs text-forest/80">
-                          {p.packs
-                            .map((pk) => `${pk.label} · ${pk.sku ?? "—"} · ${typeof pk.stock === "number" ? pk.stock : "—"}`)
-                            .join(" | ")}
+                          {p.packs.map((pk) => `${pk.label} · ${pk.sku ?? "—"}`).join(" | ")}
                         </span>
+                        <p className="text-[0.65rem] text-muted-foreground">Stock: manage via Inventory tab</p>
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-forest/80">{p.taxRate}%</td>
                       <td className="px-4 py-2.5">
@@ -221,9 +226,27 @@ function ProductEditor({
     featured: product?.featured ?? false,
     taxRate: product?.taxRate ?? 5,
     sortOrder: product?.sortOrder ?? 50,
+    ingredients: product?.ingredients ?? "",
+    allergens: product?.allergens ?? "",
+    storageNote: product?.storageNote ?? "",
+    netQty: product?.netQty ?? "",
+    hsnCode: product?.hsnCode ?? "",
+    fssaiLicence: product?.fssaiLicence ?? "",
     packs: (product?.packs ?? [{ id: "1l", label: "1 Litre", sub: "1 L", price: 400 }]) as Pack[],
   });
   const [busy, setBusy] = React.useState(false);
+  // Auto-expand the compliance section when the product already carries label data.
+  const [foodOpen, setFoodOpen] = React.useState(
+    Boolean(
+      product &&
+        (product.ingredients ||
+          product.allergens ||
+          product.storageNote ||
+          product.netQty ||
+          product.hsnCode ||
+          product.fssaiLicence)
+    )
+  );
   const editing = Boolean(product);
 
   const setPack = (idx: number, patch: Partial<Pack>) =>
@@ -245,7 +268,6 @@ function ProductEditor({
           ...p,
           price: Number(p.price),
           mrp: p.mrp ? Number(p.mrp) : undefined,
-          stock: p.stock === undefined || p.stock === ("" as unknown) ? undefined : Number(p.stock),
         })),
       }),
     });
@@ -314,9 +336,7 @@ function ProductEditor({
           {/* variants / packs */}
           <div className="sm:col-span-2">
             <div className="mb-1.5 flex items-center justify-between">
-              <Label className="text-xs text-muted-foreground">
-                Variants (SKU · price · MRP · stock)
-              </Label>
+              <Label className="text-xs text-muted-foreground">Variants (SKU · price · MRP)</Label>
               <Button
                 size="sm"
                 variant="outline"
@@ -324,7 +344,7 @@ function ProductEditor({
                 onClick={() =>
                   setForm((f) => ({
                     ...f,
-                    packs: [...f.packs, { id: `v${f.packs.length + 1}`, label: "", price: 0, stock: 0 }],
+                    packs: [...f.packs, { id: `v${f.packs.length + 1}`, label: "", price: 0 }],
                   }))
                 }
               >
@@ -334,14 +354,13 @@ function ProductEditor({
             </div>
             <div className="space-y-2">
               {form.packs.map((pk, i) => (
-                <div key={i} className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-secondary/30 p-2.5 sm:grid-cols-6">
+                <div key={i} className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-secondary/30 p-2.5 sm:grid-cols-5">
                   <div className="col-span-2 sm:col-span-1">
                     <Input className="h-8 bg-card" placeholder="Label" value={pk.label} onChange={(e) => setPack(i, { label: e.target.value })} aria-label="Variant label" />
                   </div>
                   <Input className="h-8 bg-card" placeholder="SKU" value={pk.sku ?? ""} onChange={(e) => setPack(i, { sku: e.target.value })} aria-label="SKU" />
                   <Input className="h-8 bg-card" type="number" placeholder="₹" value={pk.price} onChange={(e) => setPack(i, { price: Number(e.target.value) })} aria-label="Selling price" />
                   <Input className="h-8 bg-card" type="number" placeholder="MRP" value={pk.mrp ?? ""} onChange={(e) => setPack(i, { mrp: e.target.value ? Number(e.target.value) : undefined })} aria-label="MRP" />
-                  <Input className="h-8 bg-card" type="number" placeholder="Stock" value={pk.stock ?? ""} onChange={(e) => setPack(i, { stock: e.target.value === "" ? undefined : Number(e.target.value) })} aria-label="Stock" />
                   <Button
                     size="icon"
                     variant="ghost"
@@ -356,8 +375,90 @@ function ProductEditor({
               ))}
             </div>
             <p className="mt-1.5 text-[0.68rem] text-muted-foreground">
-              Stock ≤ 5 raises low-stock alerts on the dashboard; leave stock blank for make-to-order items.
+              Stock lives in batch lots — add and adjust quantities on the Inventory · Batches tab.
             </p>
+          </div>
+
+          {/* food label & compliance (FSSAI labelling rules) */}
+          <div className="sm:col-span-2">
+            <Collapsible open={foodOpen} onOpenChange={setFoodOpen} className="rounded-xl border border-border/70 bg-secondary/30">
+              <CollapsibleTrigger className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-forest hover:bg-secondary/50">
+                <span>
+                  Food label &amp; compliance
+                  <span className="ml-2 text-[0.65rem] font-normal text-muted-foreground">
+                    optional · FSSAI labelling, HSN, per-product licence
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-muted-foreground transition-transform ${foodOpen ? "rotate-180" : ""}`}
+                  aria-hidden
+                />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="px-3 pb-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <Label className="text-xs text-muted-foreground">Ingredients</Label>
+                    <Input
+                      className="mt-1 bg-card"
+                      value={form.ingredients}
+                      onChange={(e) => setForm({ ...form, ingredients: e.target.value })}
+                      placeholder="e.g. cold-pressed groundnut oil (100%)"
+                      maxLength={500}
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Allergens</Label>
+                    <Input
+                      className="mt-1 bg-card"
+                      value={form.allergens}
+                      onChange={(e) => setForm({ ...form, allergens: e.target.value })}
+                      placeholder="e.g. contains mustard seed"
+                      maxLength={500}
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Net quantity</Label>
+                    <Input
+                      className="mt-1 bg-card"
+                      value={form.netQty}
+                      onChange={(e) => setForm({ ...form, netQty: e.target.value })}
+                      placeholder="e.g. 500 ml"
+                      maxLength={500}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label className="text-xs text-muted-foreground">Storage instructions</Label>
+                    <Input
+                      className="mt-1 bg-card"
+                      value={form.storageNote}
+                      onChange={(e) => setForm({ ...form, storageNote: e.target.value })}
+                      placeholder="e.g. store in a cool, dark place away from sunlight"
+                      maxLength={500}
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">HSN code (GST invoice)</Label>
+                    <Input
+                      className="mt-1 bg-card"
+                      value={form.hsnCode}
+                      onChange={(e) => setForm({ ...form, hsnCode: e.target.value })}
+                      placeholder="e.g. 1508"
+                      maxLength={500}
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">FSSAI licence (per product)</Label>
+                    <Input
+                      className="mt-1 bg-card"
+                      value={form.fssaiLicence}
+                      onChange={(e) => setForm({ ...form, fssaiLicence: e.target.value })}
+                      placeholder="brand licence lives in Settings"
+                      maxLength={500}
+                    />
+                  </div>
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
           </div>
         </div>
 

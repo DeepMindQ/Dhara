@@ -15,6 +15,7 @@ import { Leaf, Store, LogOut, Lock, Loader2 } from "lucide-react";
 import { Overview } from "@/components/admin/overview";
 import { OrdersTab } from "@/components/admin/orders";
 import { ProductsTab } from "@/components/admin/products";
+import { InventoryTab } from "@/components/admin/inventory";
 import { CustomersTab } from "@/components/admin/customers";
 import { ReturnsTab, RefundsTab } from "@/components/admin/returns";
 import { PaymentsTab } from "@/components/admin/payments";
@@ -129,6 +130,7 @@ function AdminShell() {
     ["overview", "Overview", "dashboard", <Overview key="ov" />],
     ["orders", "Orders", "orders", <OrdersTab key="or" />],
     ["products", "Products", "products", <ProductsTab key="pr" />],
+    ["inventory", "Inventory · Batches", "inventory", <InventoryTab key="inv" />],
     ["customers", "Customers", "customers", <CustomersTab key="cu" />],
     ["returns", "Returns", "returns", <ReturnsTab key="re" />],
     ["refunds", "Refunds", "refunds", <RefundsTab key="rf" />],

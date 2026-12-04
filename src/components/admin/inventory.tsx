@@ -1,0 +1,643 @@
+"use client";
+
+// Inventory — batch (lot) management: stock lives in ProductBatch rows,
+// never in the product packs JSON. Create batches, adjust quantities,
+// quarantine and recall with blast-radius lookup (orders that received
+// units of a batch). Allocation is FEFO — the table mirrors the server
+// order (status, then earliest best-before first).
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Plus,
+  Minus,
+  RefreshCw,
+  AlertTriangle,
+  ShieldOff,
+  ShieldCheck,
+  ListTree,
+} from "lucide-react";
+import { Toolbar, EmptyRow, Loading, api, fmtDay, rupees, StatusChip, useConfirm } from "./shared";
+
+type BatchRow = {
+  id: string;
+  productId: string;
+  productName: string;
+  productSlug: string;
+  packId: string;
+  packLabel: string;
+  sku: string;
+  batchCode: string;
+  mfgDate: string | null;
+  bestBefore: string | null;
+  qty: number;
+  status: "active" | "recalled" | "quarantined" | "depleted";
+  note: string | null;
+  createdAt: string;
+};
+
+type ProductOption = {
+  id: string;
+  name: string;
+  slug: string;
+  packs: { id: string; label: string; sku?: string }[];
+};
+
+type AffectedLine = {
+  qty: number;
+  lineTotal: number;
+  order: {
+    id: string;
+    orderNo: string;
+    status: string;
+    createdAt: string;
+    userId: string | null;
+    customerName: string;
+    phone: string;
+    email: string | null;
+  };
+};
+
+const BATCH_TINTS: Record<string, string> = {
+  active: "bg-leaf/15 text-leaf-dark border-leaf/40",
+  recalled: "bg-destructive/10 text-destructive border-destructive/30",
+  quarantined: "bg-gold/15 text-gold-dark border-gold/40",
+  depleted: "bg-secondary/70 text-muted-foreground border-border",
+};
+
+function BatchChip({ status }: { status: string }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+        BATCH_TINTS[status] ?? "bg-espresso/10 text-forest border-espresso/30"
+      }`}
+    >
+      {status}
+    </span>
+  );
+}
+
+/** Best-before dates within 60 days (or already past) get a red highlight. */
+const nearExpiry = (s: string | null) => {
+  if (!s) return false;
+  return new Date(s).getTime() - Date.now() < 60 * 86400 * 1000;
+};
+
+export function InventoryTab() {
+  const [all, setAll] = React.useState<BatchRow[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [q, setQ] = React.useState("");
+  const [creating, setCreating] = React.useState(false);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [delta, setDelta] = React.useState<Record<string, string>>({});
+  const [recallOpen, setRecallOpen] = React.useState<BatchRow | null>(null);
+  const [recallNote, setRecallNote] = React.useState("");
+  const [recallBusy, setRecallBusy] = React.useState(false);
+  const [expanded, setExpanded] = React.useState<string | null>(null);
+  const [affected, setAffected] = React.useState<Record<string, AffectedLine[]>>({});
+  const [affectedBusy, setAffectedBusy] = React.useState<string | null>(null);
+  const confirm = useConfirm();
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    const { data } = await api<{ batches: BatchRow[] }>("/api/admin/batches");
+    setAll(data.batches ?? []);
+    setLoading(false);
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Expanding a row lazily fetches its recall blast radius (PUT /api/admin/batches).
+  React.useEffect(() => {
+    if (!expanded || affected[expanded]) return;
+    let cancelled = false;
+    setAffectedBusy(expanded);
+    void (async () => {
+      const { data } = await api<{ affected?: AffectedLine[] }>("/api/admin/batches", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ batchId: expanded }),
+      });
+      if (cancelled) return;
+      setAffected((m) => ({ ...m, [expanded]: data.affected ?? [] }));
+      setAffectedBusy(null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded]);
+
+  const needle = q.trim().toLowerCase();
+  const rows = needle
+    ? all.filter(
+        (b) =>
+          b.productName.toLowerCase().includes(needle) ||
+          b.batchCode.toLowerCase().includes(needle) ||
+          b.sku.toLowerCase().includes(needle)
+      )
+    : all;
+
+  const rowDelta = (b: BatchRow) => Math.max(1, Number(delta[b.id] ?? "1") || 1);
+
+  const adjust = async (b: BatchRow, amount: number) => {
+    setBusyId(b.id);
+    const { ok, data } = await api<{ error?: string; batch?: { qty: number } }>("/api/admin/batches", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ batchId: b.id, action: "adjust", delta: amount }),
+    });
+    setBusyId(null);
+    if (ok) {
+      toast.success(`${b.batchCode}: ${amount > 0 ? "+" : ""}${amount} → ${data.batch?.qty ?? "?"} units`);
+      void load();
+    } else toast.error(data.error ?? "Adjustment failed");
+  };
+
+  const toggleAffected = (b: BatchRow) => {
+    setExpanded((cur) => (cur === b.id ? null : b.id));
+  };
+
+  const act = async (b: BatchRow, action: "quarantine" | "reactivate") => {
+    setBusyId(b.id);
+    const { ok, data } = await api<{ error?: string }>("/api/admin/batches", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ batchId: b.id, action }),
+    });
+    setBusyId(null);
+    if (ok) {
+      toast.success(`${b.batchCode} → ${action === "quarantine" ? "quarantined" : "active"}`);
+      void load();
+    } else toast.error(data.error ?? "Failed");
+  };
+
+  const doRecall = async () => {
+    if (!recallOpen) return;
+    setRecallBusy(true);
+    const { ok, data } = await api<{ error?: string; affectedOrders?: number }>("/api/admin/batches", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        batchId: recallOpen.id,
+        action: "recall",
+        note: recallNote.trim() || undefined,
+      }),
+    });
+    setRecallBusy(false);
+    if (ok) {
+      toast.success(`Recalled — ${data.affectedOrders ?? 0} orders affected`);
+      setExpanded(recallOpen.id);
+      setRecallOpen(null);
+      setRecallNote("");
+      void load();
+    } else toast.error(data.error ?? "Recall failed");
+  };
+
+  return (
+    <div className="space-y-3">
+      <Toolbar
+        q={q}
+        setQ={setQ}
+        placeholder="Search product, batch code, SKU…"
+        extra={
+          <>
+            <Button size="sm" variant="outline" className="rounded-full" onClick={() => void load()}>
+              <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden />
+              Refresh
+            </Button>
+            <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setCreating(true)}>
+              <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
+              New batch
+            </Button>
+          </>
+        }
+      />
+      <p className="text-xs text-muted-foreground">
+        Stock is tracked per batch (lot). Checkout allocates first-expiry-first-out and never sells
+        quarantined, recalled or near-expiry batches — only active ones with shelf life left.
+      </p>
+
+      {loading ? (
+        <Loading />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+          <table className="w-full min-w-[980px] text-sm">
+            <thead>
+              <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <th className="px-4 py-2.5">Product</th>
+                <th className="px-4 py-2.5">SKU</th>
+                <th className="px-4 py-2.5">Pack</th>
+                <th className="px-4 py-2.5">Batch code</th>
+                <th className="px-4 py-2.5">Mfg</th>
+                <th className="px-4 py-2.5">Best before</th>
+                <th className="px-4 py-2.5 text-right">Qty</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <EmptyRow colSpan={9} text="No batches yet — create one to bring stock online." />
+              ) : (
+                rows.map((b) => (
+                  <React.Fragment key={b.id}>
+                    <tr className="border-b border-border/40 last:border-0 hover:bg-secondary/30">
+                      <td className="px-4 py-2.5">
+                        <p className="font-semibold text-forest">{b.productName}</p>
+                        {b.note && <p className="text-xs text-muted-foreground">{b.note}</p>}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-forest/80">{b.sku}</td>
+                      <td className="px-4 py-2.5 text-forest/80">{b.packLabel}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs font-semibold text-forest">{b.batchCode}</td>
+                      <td className="px-4 py-2.5 text-xs text-forest/80">{b.mfgDate ? fmtDay(b.mfgDate) : "—"}</td>
+                      <td className="px-4 py-2.5 text-xs">
+                        {b.bestBefore ? (
+                          <span
+                            className={`${
+                              nearExpiry(b.bestBefore)
+                                ? "font-semibold text-destructive"
+                                : "text-forest/80"
+                            }`}
+                          >
+                            {fmtDay(b.bestBefore)}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <span
+                          className={`font-bold tabular-nums ${b.qty <= 5 ? "text-destructive" : "text-forest"}`}
+                        >
+                          {b.qty}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <BatchChip status={b.status} />
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7"
+                            aria-label={`Decrease ${b.batchCode} quantity`}
+                            disabled={busyId === b.id}
+                            onClick={() => void adjust(b, -rowDelta(b))}
+                          >
+                            <Minus className="h-3.5 w-3.5" aria-hidden />
+                          </Button>
+                          <Input
+                            className="h-7 w-12 rounded-lg bg-card text-center text-xs tabular-nums"
+                            inputMode="numeric"
+                            value={delta[b.id] ?? "1"}
+                            onChange={(e) =>
+                              setDelta({ ...delta, [b.id]: e.target.value.replace(/[^0-9]/g, "") || "1" })
+                            }
+                            aria-label="Quantity adjustment step"
+                          />
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7"
+                            aria-label={`Increase ${b.batchCode} quantity`}
+                            disabled={busyId === b.id}
+                            onClick={() => void adjust(b, rowDelta(b))}
+                          >
+                            <Plus className="h-3.5 w-3.5" aria-hidden />
+                          </Button>
+                          {b.status === "active" && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 rounded-full px-2 text-destructive hover:text-destructive"
+                                disabled={busyId === b.id}
+                                onClick={() => {
+                                  setRecallNote("");
+                                  setRecallOpen(b);
+                                }}
+                              >
+                                <AlertTriangle className="mr-1 h-3.5 w-3.5" aria-hidden />
+                                Recall
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 rounded-full px-2 text-gold-dark"
+                                disabled={busyId === b.id}
+                                onClick={() =>
+                                  confirm(
+                                    `Quarantine batch ${b.batchCode}? It stops being sold immediately (units stay on the lot).`,
+                                    () => void act(b, "quarantine")
+                                  )
+                                }
+                              >
+                                <ShieldOff className="mr-1 h-3.5 w-3.5" aria-hidden />
+                                Quarantine
+                              </Button>
+                            </>
+                          )}
+                          {b.status !== "active" && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 rounded-full px-2 text-leaf-dark"
+                              disabled={busyId === b.id}
+                              onClick={() =>
+                                confirm(
+                                  `Reactivate batch ${b.batchCode}? It becomes sellable again if shelf life remains.`,
+                                  () => void act(b, "reactivate")
+                                )
+                              }
+                            >
+                              <ShieldCheck className="mr-1 h-3.5 w-3.5" aria-hidden />
+                              Reactivate
+                            </Button>
+                          )}
+                          {(b.status === "recalled" || expanded === b.id) && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 rounded-full px-2"
+                              onClick={() => toggleAffected(b)}
+                              aria-expanded={expanded === b.id}
+                            >
+                              <ListTree className="mr-1 h-3.5 w-3.5" aria-hidden />
+                              {expanded === b.id ? "Hide orders" : "Affected orders"}
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {expanded === b.id && (
+                      <tr className="border-b border-border/40 bg-secondary/20">
+                        <td colSpan={9} className="px-4 py-3">
+                          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                            Orders that received batch {b.batchCode}
+                          </p>
+                          {affectedBusy === b.id ? (
+                            <Loading />
+                          ) : (affected[b.id] ?? []).length === 0 ? (
+                            <p className="text-sm text-muted-foreground">
+                              No orders have been allocated units from this batch.
+                            </p>
+                          ) : (
+                            <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                              {(affected[b.id] ?? []).map((line) => (
+                                <div
+                                  key={line.order.id}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-xs"
+                                >
+                                  <span className="font-semibold text-forest">{line.order.orderNo}</span>
+                                  <StatusChip status={line.order.status} />
+                                  <span className="text-forest/85">
+                                    {line.order.customerName} · {line.order.phone}
+                                    {line.order.email ? ` · ${line.order.email}` : ""}
+                                  </span>
+                                  <span className="tabular-nums text-forest/85">
+                                    {line.qty} unit{line.qty === 1 ? "" : "s"} · {rupees(line.lineTotal)}
+                                  </span>
+                                  <span className="text-muted-foreground">{fmtDay(line.order.createdAt)}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {creating && (
+        <BatchCreateDialog
+          onClose={() => setCreating(false)}
+          onSaved={() => {
+            setCreating(false);
+            void load();
+          }}
+        />
+      )}
+
+      {recallOpen && (
+        <Dialog open onOpenChange={(o) => !o && setRecallOpen(null)}>
+          <DialogContent className="max-w-md rounded-2xl bg-background">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 font-display text-lg text-forest">
+                <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden />
+                Recall batch {recallOpen.batchCode}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 text-sm">
+              <p className="rounded-xl border border-border/70 bg-secondary/30 p-3 text-forest/85">
+                {recallOpen.productName} · {recallOpen.packLabel} · {recallOpen.qty} units. Recalling stops
+                all sales of this lot immediately; affected customers are notified with a recall email.
+              </p>
+              <div>
+                <Label htmlFor="recall-note" className="text-xs text-muted-foreground">
+                  Reason / note (sent to customers, kept on the batch)
+                </Label>
+                <Textarea
+                  id="recall-note"
+                  className="mt-1 bg-card"
+                  rows={3}
+                  value={recallNote}
+                  onChange={(e) => setRecallNote(e.target.value)}
+                  placeholder="e.g. quality deviation detected in this lot"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1 rounded-full"
+                  disabled={recallBusy}
+                  onClick={() => setRecallOpen(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="flex-1 rounded-full"
+                  disabled={recallBusy}
+                  onClick={() => void doRecall()}
+                >
+                  {recallBusy ? "Recalling…" : "Recall batch"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [products, setProducts] = React.useState<ProductOption[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [productId, setProductId] = React.useState("");
+  const [packId, setPackId] = React.useState("");
+  const [batchCode, setBatchCode] = React.useState("");
+  const [qty, setQty] = React.useState("0");
+  const [mfgDate, setMfgDate] = React.useState("");
+  const [bestBefore, setBestBefore] = React.useState("");
+  const [note, setNote] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    void (async () => {
+      const { data } = await api<{ products: ProductOption[] }>("/api/admin/products?pageSize=100");
+      setProducts(
+        (data.products ?? []).map((p) => ({
+          id: p.id,
+          name: p.name,
+          slug: p.slug,
+          packs: (p.packs ?? []).map((pk) => ({ id: pk.id, label: pk.label, sku: pk.sku })),
+        }))
+      );
+      setLoading(false);
+    })();
+  }, []);
+
+  const packs = products.find((p) => p.id === productId)?.packs ?? [];
+
+  const save = async () => {
+    setBusy(true);
+    const { ok, data } = await api<{ error?: string }>("/api/admin/batches", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        productId,
+        packId,
+        batchCode: batchCode.trim(),
+        mfgDate,
+        bestBefore,
+        qty: Number(qty || 0),
+        note: note.trim() || undefined,
+      }),
+    });
+    setBusy(false);
+    if (ok) {
+      toast.success(`Batch ${batchCode.trim()} created — stock is live`);
+      onSaved();
+    } else toast.error(data.error ?? "Could not create the batch");
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-lg rounded-2xl bg-background">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl text-forest">New batch</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label className="text-xs text-muted-foreground">Product</Label>
+              <Select
+                value={productId}
+                onValueChange={(v) => {
+                  setProductId(v);
+                  setPackId("");
+                }}
+                disabled={loading}
+              >
+                <SelectTrigger className="mt-1 bg-card" aria-label="Product">
+                  <SelectValue placeholder={loading ? "Loading…" : "Choose product"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {products.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Pack (variant)</Label>
+              <Select value={packId} onValueChange={setPackId} disabled={!productId}>
+                <SelectTrigger className="mt-1 bg-card" aria-label="Pack">
+                  <SelectValue placeholder={productId ? "Choose pack" : "Pick a product first"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {packs.map((pk) => (
+                    <SelectItem key={pk.id} value={pk.id}>
+                      {pk.label}
+                      {pk.sku ? ` · ${pk.sku}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Batch code (lot no.)</Label>
+              <Input
+                className="mt-1 bg-card"
+                value={batchCode}
+                onChange={(e) => setBatchCode(e.target.value.toUpperCase())}
+                placeholder="e.g. GO-2405-A"
+                maxLength={40}
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Quantity (units)</Label>
+              <Input
+                className="mt-1 bg-card"
+                type="number"
+                min={0}
+                max={100000}
+                value={qty}
+                onChange={(e) => setQty(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Manufacturing date</Label>
+              <Input className="mt-1 bg-card" type="date" value={mfgDate} onChange={(e) => setMfgDate(e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Best before</Label>
+              <Input
+                className="mt-1 bg-card"
+                type="date"
+                value={bestBefore}
+                onChange={(e) => setBestBefore(e.target.value)}
+              />
+              <p className="mt-0.5 text-[0.65rem] text-muted-foreground">
+                Must be in the future — past-dated lots cannot be sold.
+              </p>
+            </div>
+            <div className="sm:col-span-2">
+              <Label className="text-xs text-muted-foreground">Note (optional)</Label>
+              <Input
+                className="mt-1 bg-card"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. received from Kurnool press, 24 May"
+                maxLength={200}
+              />
+            </div>
+          </div>
+          <Button
+            className="w-full rounded-full bg-leaf-dark text-cream"
+            disabled={busy || !productId || !packId || batchCode.trim().length < 2}
+            onClick={() => void save()}
+          >
+            {busy ? "Creating…" : "Create batch"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

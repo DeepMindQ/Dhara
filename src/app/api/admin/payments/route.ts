@@ -1,10 +1,13 @@
-// Payment management + reconciliation (Section 2/4): transaction ledger with
-// gateway references, charges, GST on charges, net settlement, settlement
-// date/reference and reconciliation status.
+// Payment management + reconciliation: transaction ledger with gateway
+// references, charges, GST on charges, net settlement, settlement
+// date/reference and reconciliation status. `action=sync` pulls fees, GST
+// and settlement data straight from the Razorpay API; `action=reconcile`
+// records manual settlement entries (COD / bank transfers).
 import { db } from "@/lib/db";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { audit } from "@/lib/server/audit";
+import { fetchRzpPayment, razorpayEnabled } from "@/lib/server/razorpay";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 
@@ -57,6 +60,8 @@ const reconcileSchema = z.object({
   settlementRef: z.string().trim().max(60).optional(),
 });
 
+const syncSchema = z.object({ action: z.literal("sync") });
+
 export async function PATCH(req: Request) {
   return guarded(async () => {
     const actor = await requireRole("payments", "manage");
@@ -68,7 +73,46 @@ export async function PATCH(req: Request) {
     if (payment.status !== "success")
       return json({ error: "Only successful payments can be reconciled" }, 409);
 
-    const parsed = reconcileSchema.safeParse(await req.json().catch(() => null));
+    const raw = await req.json().catch(() => null);
+    const sync = syncSchema.safeParse(raw);
+
+    // Gateway-driven reconciliation: pull fee, GST and settlement from Razorpay.
+    if (sync.success) {
+      if (payment.gateway !== "razorpay" || !payment.gatewayPaymentId)
+        return json({ error: "This payment has no gateway reference to sync" }, 400);
+      if (payment.gatewayPaymentId.startsWith("sim_"))
+        return json({ error: "Simulated payment — nothing to sync from the gateway" }, 400);
+      if (!razorpayEnabled())
+        return json({ error: "Razorpay is not configured" }, 503);
+      let entity;
+      try {
+        entity = await fetchRzpPayment(payment.gatewayPaymentId);
+      } catch (e) {
+        return json({ error: (e as Error).message }, 502);
+      }
+      const charges = Math.round((entity.fee ?? 0) / 100); // paise → rupees
+      const chargesGst = Math.round((entity.tax ?? 0) / 100);
+      const netSettlement = payment.amount - charges - chargesGst;
+      const updated = await db.payment.update({
+        where: { id },
+        data: {
+          charges,
+          chargesGst,
+          netSettlement,
+          settlementDate: entity.created_at ? new Date(entity.created_at * 1000) : new Date(),
+          settlementRef: entity.id,
+          reconciled: true,
+          rawPayload: JSON.stringify(entity).slice(0, 8000),
+        },
+      });
+      await audit(actor, "payment.sync", "payment", payment.id, {
+        before: { reconciled: payment.reconciled, charges: payment.charges },
+        after: { charges, chargesGst, netSettlement, source: "razorpay-api" },
+      });
+      return json({ payment: updated });
+    }
+
+    const parsed = reconcileSchema.safeParse(raw);
     if (!parsed.success) return json({ error: "Check the reconciliation fields" }, 400);
     const input = parsed.data;
 

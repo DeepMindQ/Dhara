@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { packsOf } from "@/lib/server/orders";
+import { packAvailability } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
 
 type Row = Record<string, string | number | undefined>;
@@ -104,6 +105,11 @@ export async function GET(req: Request) {
       summary = `${orders.length} orders in range`;
     } else if (type === "inventory" || type === "low_stock") {
       const products = await db.product.findMany({ where: { isActive: true } });
+      const settings = await getSettings();
+      const availability = await packAvailability(
+        products.map((p) => p.id),
+        settings.minShelfLifeDays
+      );
       columns = ["product", "sku", "pack", "price", "stock"];
       rows = products
         .flatMap((p) =>
@@ -112,12 +118,31 @@ export async function GET(req: Request) {
             sku: pk.sku ?? `${p.slug}-${pk.id}`,
             pack: pk.label,
             price: pk.price,
-            stock: pk.stock ?? "—",
+            stock: availability.get(`${p.id}:${pk.id}`) ?? 0,
           }))
         )
-        .filter((r) => (type === "low_stock" ? typeof r.stock === "number" && (r.stock as number) <= 5 : true))
-        .sort((a, b) => (a.stock as number) - (b.stock as number));
-      summary = `${rows.length} SKUs${type === "low_stock" ? " at or below threshold 5" : ""}`;
+        .filter((r) => (type === "low_stock" ? r.stock <= 5 : true))
+        .sort((a, b) => a.stock - b.stock);
+      summary = `${rows.length} SKUs${type === "low_stock" ? " at or below threshold 5" : ""} (batch inventory)`;
+    } else if (type === "batches") {
+      // Batch/lot register with expiry tracking (food traceability).
+      const batches = await db.productBatch.findMany({
+        orderBy: [{ status: "asc" }, { bestBefore: { sort: "asc", nulls: "last" } }],
+      });
+      const products = await db.product.findMany({ select: { id: true, name: true, slug: true } });
+      const pMap = new Map(products.map((p) => [p.id, p.name]));
+      columns = ["product", "sku", "pack", "batch", "mfg", "best_before", "qty", "status"];
+      rows = batches.map((b) => ({
+        product: pMap.get(b.productId) ?? "—",
+        sku: b.sku,
+        pack: b.packLabel,
+        batch: b.batchCode,
+        mfg: b.mfgDate ? b.mfgDate.toISOString().slice(0, 10) : "—",
+        best_before: b.bestBefore ? b.bestBefore.toISOString().slice(0, 10) : "—",
+        qty: b.qty,
+        status: b.status,
+      }));
+      summary = `${rows.length} batches`;
     } else if (type === "customers") {
       const users = await db.user.findMany({ where: { role: "CUSTOMER" } });
       const byUser = new Map<string, { orders: number; spent: number }>();

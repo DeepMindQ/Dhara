@@ -16,6 +16,7 @@ const REPORTS = [
   ["order_status", "Order status report"],
   ["inventory", "Inventory report"],
   ["low_stock", "Low-stock report"],
+  ["batches", "Batch / expiry report (food traceability)"],
   ["customers", "Customer purchase report"],
   ["payments", "Payment transaction report"],
   ["settlements", "Settlement report"],

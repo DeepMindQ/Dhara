@@ -1,0 +1,786 @@
+     1→     1→"use client";
+     2→     2→
+     3→     3→import * as React from "react";
+     4→     4→import { toast } from "sonner";
+     5→     5→import { z } from "zod";
+     6→     6→import { useForm } from "react-hook-form";
+     7→     7→import { zodResolver } from "@hookform/resolvers/zod";
+     8→     8→import {
+     9→     9→  Dialog,
+    10→    10→  DialogContent,
+    11→    11→  DialogHeader,
+    12→    12→  DialogTitle,
+    13→    13→  DialogDescription,
+    14→    14→} from "@/components/ui/dialog";
+    15→    15→import {
+    16→    16→  Form,
+    17→    17→  FormControl,
+    18→    18→  FormField,
+    19→    19→  FormItem,
+    20→    20→  FormLabel,
+    21→    21→  FormMessage,
+    22→    22→} from "@/components/ui/form";
+    23→    23→import {
+    24→    24→  RadioGroup,
+    25→    25→  RadioGroupItem,
+    26→    26→} from "@/components/ui/radio-group";
+    27→    27→import { Input } from "@/components/ui/input";
+    28→    28→import { Textarea } from "@/components/ui/textarea";
+    29→    29→import { Button } from "@/components/ui/button";
+    30→    30→import { Separator } from "@/components/ui/separator";
+    31→    31→import { Badge } from "@/components/ui/badge";
+    32→    32→import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone, TicketPercent, CreditCard, MapPin } from "lucide-react";
+    33→    33→import { useCart, cartSubtotal } from "@/lib/cart";
+    34→    34→import { formatINR, shippingFor } from "@/lib/format";
+    35→    35→import { COUPONS } from "@/lib/social";
+    36→    36→import { useAuth, BACKEND_ON } from "@/lib/auth";
+    37→    37→import type { CartItem } from "@/lib/types";
+    38→    38→
+    39→    39→type AddressRow = {
+    40→    40→  id: string;
+    41→    41→  label: string;
+    42→    42→  name: string;
+    43→    43→  phone: string;
+    44→    44→  line1: string;
+    45→    45→  line2: string | null;
+    46→    46→  city: string;
+    47→    47→  state: string | null;
+    48→    48→  pincode: string;
+    49→    49→  isDefault: boolean;
+    50→    50→};
+    51→    51→
+    52→    52→// Online payments appear once the Razorpay public key is baked in at build
+    53→    53→// time (RAZORPAY_KEY_ID); until then COD/UPI-on-delivery carry the store.
+    54→    54→const ONLINE_PAY_ON = Boolean(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID);
+    55→    55→
+    56→    56→const formSchema = z.object({
+    57→    57→  customerName: z.string().trim().min(2, "Please enter your full name"),
+    58→    58→  phone: z
+    59→    59→    .string()
+    60→    60→    .trim()
+    61→    61→    .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
+    62→    62→  email: z.string().trim().email("Enter a valid email").optional().or(z.literal("")),
+    63→    63→  address: z.string().trim().min(10, "Please enter your full address"),
+    64→    64→  city: z.string().trim().min(2, "Please enter your city"),
+    65→    65→  pincode: z.string().trim().regex(/^\d{6}$/, "Enter a valid 6-digit pincode"),
+    66→    66→  notes: z.string().trim().max(500).optional().or(z.literal("")),
+    67→    67→  paymentMethod: z.enum(["cod", "upi", "razorpay"]),
+    68→    68→  saveAddress: z.boolean().optional(),
+    69→    69→});
+    70→    70→
+    71→    71→type FormValues = z.infer<typeof formSchema>;
+    72→    72→
+    73→    73→type PlacedOrder = {
+    74→    74→  orderNo: string;
+    75→    75→  total: number;
+    76→    76→  itemCount: number;
+    77→    77→  phone: string;
+    78→    78→  expectedDelivery?: string;
+    79→    79→  invoiceNo?: string | null;
+    80→    80→  orderId?: string;
+    81→    81→  paymentPending?: boolean;
+    82→    82→};
+    83→    83→
+    84→    84→type StoredOrder = FormValues & {
+    85→    85→  orderNo: string;
+    86→    86→  total: number;
+    87→    87→  items: Pick<CartItem, "name" | "packLabel" | "unitPrice" | "qty">[];
+    88→    88→  placedAt: string;
+    89→    89→};
+    90→    90→
+    91→    91→export function CheckoutDialog({
+    92→    92→  open,
+    93→    93→  onOpenChange,
+    94→    94→}: {
+    95→    95→  open: boolean;
+    96→    96→  onOpenChange: (open: boolean) => void;
+    97→    97→}) {
+    98→    98→  const items = useCart((s) => s.items);
+    99→    99→  const clear = useCart((s) => s.clear);
+   100→   100→  const user = useAuth((s) => s.user);
+   101→   101→  const [submitting, setSubmitting] = React.useState(false);
+   102→   102→  const [placed, setPlaced] = React.useState<PlacedOrder | null>(null);
+   103→   103→  const [couponInput, setCouponInput] = React.useState("");
+   104→   104→  const [coupon, setCoupon] = React.useState<
+   105→   105→    (typeof COUPONS)[keyof typeof COUPONS] | null
+   106→   106→  >(null);
+   107→   107→  const [couponMsg, setCouponMsg] = React.useState("");
+   108→   108→  const [addresses, setAddresses] = React.useState<AddressRow[]>([]);
+   109→   109→  const [saveAddress, setSaveAddress] = React.useState(true);
+   110→   110→
+   111→   111→  const subtotal = cartSubtotal(items);
+   112→   112→  const shipping = shippingFor(subtotal);
+   113→   113→  const discount = coupon
+   114→   114→    ? coupon.kind === "flat"
+   115→   115→      ? Math.min(coupon.value, subtotal)
+   116→   116→      : Math.round((subtotal * coupon.value) / 100)
+   117→   117→    : 0;
+   118→   118→  const total = subtotal + shipping - discount;
+   119→   119→
+   120→   120→  const form = useForm<FormValues>({
+   121→   121→    resolver: zodResolver(formSchema),
+   122→   122→    defaultValues: {
+   123→   123→      customerName: "",
+   124→   124→      phone: "",
+   125→   125→      email: "",
+   126→   126→      address: "",
+   127→   127→      city: "",
+   128→   128→      pincode: "",
+   129→   129→      notes: "",
+   130→   130→      paymentMethod: "cod",
+   131→   131→    },
+   132→   132→  });
+   133→   133→
+   134→   134→  // Prefill from the logged-in account, and keep it fresh if the user
+   135→   135→  // logs in while the dialog is closed.
+   136→   136→  React.useEffect(() => {
+   137→   137→    if (user) {
+   138→   138→      form.reset({
+   139→   139→        customerName: form.getValues("customerName") || user.name,
+   140→   140→        phone: form.getValues("phone") || (user.phone ?? ""),
+   141→   141→        email: form.getValues("email") || user.email,
+   142→   142→        address: form.getValues("address"),
+   143→   143→        city: form.getValues("city"),
+   144→   144→        pincode: form.getValues("pincode"),
+   145→   145→        notes: form.getValues("notes"),
+   146→   146→        paymentMethod: form.getValues("paymentMethod") || "cod",
+   147→   147→        saveAddress: true,
+   148→   148→      });
+   149→   149→    }
+   150→   150→    // eslint-disable-next-line react-hooks/exhaustive-deps
+   151→   151→  }, [user?.email]);
+   152→   152→
+   153→   153→  // Load saved addresses for one-tap selection (server mode, logged in).
+   154→   154→  React.useEffect(() => {
+   155→   155→    if (!BACKEND_ON || !user) return;
+   156→   156→    fetch("/api/account/addresses")
+   157→   157→      .then((r) => r.json())
+   158→   158→      .then((d) => setAddresses((d.addresses ?? []) as AddressRow[]))
+   159→   159→      .catch(() => {});
+   160→   160→  }, [user]);
+   161→   161→
+   162→   162→  const applyAddress = (a: AddressRow) => {
+   163→   163→    form.setValue("customerName", a.name, { shouldValidate: true });
+   164→   164→    form.setValue("phone", a.phone, { shouldValidate: true });
+   165→   165→    form.setValue("address", `${a.line1}${a.line2 ? `, ${a.line2}` : ""}`, {
+   166→   166→      shouldValidate: true,
+   167→   167→    });
+   168→   168→    form.setValue("city", a.city, { shouldValidate: true });
+   169→   169→    form.setValue("pincode", a.pincode, { shouldValidate: true });
+   170→   170→    toast.info(`${a.label} address applied`);
+   171→   171→  };
+   172→   172→
+   173→   173→  const applyCoupon = async () => {
+   174→   174→    const code = couponInput.trim().toUpperCase();
+   175→   175→    if (!code) return;
+   176→   176→    if (BACKEND_ON) {
+   177→   177→      // server mode: validate against the live coupon table
+   178→   178→      try {
+   179→   179→        const res = await fetch(`/api/coupons?code=${code}&subtotal=${subtotal}`);
+   180→   180→        const data = await res.json();
+   181→   181→        if (data.valid) {
+   182→   182→          setCoupon({ code, kind: "flat", value: data.discount, minSubtotal: 0, label: code });
+   183→   183→          setCouponMsg(`${code} applied — you save ${formatINR(data.discount)}.`);
+   184→   184→          toast.success(`Coupon ${code} applied!`);
+   185→   185→        } else {
+   186→   186→          setCoupon(null);
+   187→   187→          setCouponMsg(data.error ?? "That code is not valid.");
+   188→   188→        }
+   189→   189→      } catch {
+   190→   190→        setCouponMsg("Could not check the code right now.");
+   191→   191→      }
+   192→   192→      return;
+   193→   193→    }
+   194→   194→    const found = COUPONS[code];
+   195→   195→    if (!found) {
+   196→   196→      setCoupon(null);
+   197→   197→      setCouponMsg("That code is not valid.");
+   198→   198→      return;
+   199→   199→    }
+   200→   200→    if (subtotal < found.minSubtotal) {
+   201→   201→      setCoupon(null);
+   202→   202→      setCouponMsg(
+   203→   203→        `${code} needs a minimum order of ${formatINR(found.minSubtotal)}.`
+   204→   204→      );
+   205→   205→      return;
+   206→   206→    }
+   207→   207→    setCoupon(found);
+   208→   208→    setCouponMsg(`${code} applied — ${found.label.toLowerCase()}.`);
+   209→   209→    toast.success(`Coupon ${code} applied!`);
+   210→   210→  };
+   211→   211→
+   212→   212→  const resetAll = () => {
+   213→   213→    setPlaced(null);
+   214→   214→    form.reset();
+   215→   215→  };
+   216→   216→
+   217→   217→  const onSubmit = async (values: FormValues) => {
+   218→   218→    if (items.length === 0) {
+   219→   219→      toast.error("Your basket is empty");
+   220→   220→      return;
+   221→   221→    }
+   222→   222→    setSubmitting(true);
+   223→   223→
+   224→   224→    const finish = (orderNo: string, total: number) => {
+   225→   225→      setPlaced({
+   226→   226→        orderNo,
+   227→   227→        total,
+   228→   228→        itemCount: items.reduce((s, i) => s + i.qty, 0),
+   229→   229→        phone: values.phone,
+   230→   230→      });
+   231→   231→      clear();
+   232→   232→      setCoupon(null);
+   233→   233→      setCouponInput("");
+   234→   234→      setCouponMsg("");
+   235→   235→      toast.success("Order placed!");
+   236→   236→      setSubmitting(false);
+   237→   237→    };
+   238→   238→
+   239→   239→    // Server mode: the order is written to the database (prices recomputed
+   240→   240→    // server-side, stock validated and reserved) and lands in the admin
+   241→   241→    // dashboard instantly.
+   242→   242→    if (BACKEND_ON) {
+   243→   243→      try {
+   244→   244→        const res = await fetch("/api/orders", {
+   245→   245→          method: "POST",
+   246→   246→          headers: { "content-type": "application/json" },
+   247→   247→          body: JSON.stringify({
+   248→   248→            customerName: values.customerName,
+   249→   249→            phone: values.phone,
+   250→   250→            email: values.email || "",
+   251→   251→            address: values.address,
+   252→   252→            city: values.city,
+   253→   253→            pincode: values.pincode,
+   254→   254→            notes: values.notes || "",
+   255→   255→            paymentMethod: values.paymentMethod,
+   256→   256→            couponCode: coupon?.code ?? "",
+   257→   257→            items: items.map((i) => ({
+   258→   258→              productId: i.productId,
+   259→   259→              packId: i.packId,
+   260→   260→              qty: i.qty,
+   261→   261→            })),
+   262→   262→          }),
+   263→   263→        });
+   264→   264→        const data = await res.json().catch(() => ({}));
+   265→   265→        if (!res.ok) {
+   266→   266→          setSubmitting(false);
+   267→   267→          toast.error(data.error ?? "Could not place the order — please try again");
+   268→   268→          return;
+   269→   269→        }
+   270→   270→
+   271→   271→        // save the address for next time (logged-in buyers)
+   272→   272→        if (user && saveAddress && data.ok) {
+   273→   273→          fetch("/api/account/addresses", {
+   274→   274→            method: "POST",
+   275→   275→            headers: { "content-type": "application/json" },
+   276→   276→            body: JSON.stringify({
+   277→   277→              label: "Home",
+   278→   278→              name: values.customerName,
+   279→   279→              phone: values.phone,
+   280→   280→              line1: values.address,
+   281→   281→              city: values.city,
+   282→   282→              pincode: values.pincode,
+   283→   283→              isDefault: addresses.length === 0,
+   284→   284→            }),
+   285→   285→          }).catch(() => {});
+   286→   286→        }
+   287→   287→
+   288→   288→        // Razorpay flow: order sits in payment_pending until the gateway
+   289→   289→        // callback is verified server-side (HMAC) or the webhook lands.
+   290→   290→        if (values.paymentMethod === "razorpay" && data.orderId) {
+   291→   291→          try {
+   292→   292→            const rz = await fetch("/api/payments/razorpay?action=order", {
+   293→   293→              method: "POST",
+   294→   294→              headers: { "content-type": "application/json" },
+   295→   295→              body: JSON.stringify({ orderId: data.orderId }),
+   296→   296→            });
+   297→   297→            const rzData = await rz.json();
+   298→   298→            if (rz.ok && rzData.gatewayOrderId) {
+   299→   299→              await new Promise<void>((resolve) => {
+   300→   300→                const s = document.createElement("script");
+   301→   301→                s.src = "https://checkout.razorpay.com/v1/checkout.js";
+   302→   302→                s.onload = () => resolve();
+   303→   303→                s.onerror = () => resolve();
+   304→   304→                document.body.appendChild(s);
+   305→   305→              });
+   306→   306→              const RazorpayCtor = (window as unknown as { Razorpay?: new (o: Record<string, unknown>) => { open: () => void } }).Razorpay;
+   307→   307→              if (RazorpayCtor) {
+   308→   308→                await new Promise<void>((resolve) => {
+   309→   309→                  const rzp = new RazorpayCtor({
+   310→   310→                    key: rzData.keyId,
+   311→   311→                    order_id: rzData.gatewayOrderId,
+   312→   312→                    amount: rzData.amountPaise,
+   313→   313→                    currency: "INR",
+   314→   314→                    name: "Dhara Naturals",
+   315→   315→                    description: `Order ${data.orderNo}`,
+   316→   316→                    prefill: { name: values.customerName, contact: values.phone, email: values.email || undefined },
+   317→   317→                    theme: { color: "#2f5233" },
+   318→   318→                    modal: { ondismiss: () => resolve() },
+   319→   319→                    handler: async (response: Record<string, string>) => {
+   320→   320→                      await fetch("/api/payments/razorpay", {
+   321→   321→                        method: "PATCH",
+   322→   322→                        headers: { "content-type": "application/json" },
+   323→   323→                        body: JSON.stringify(response),
+   324→   324→                      });
+   325→   325→                      resolve();
+   326→   326→                    },
+   327→   327→                  });
+   328→   328→                  rzp.open();
+   329→   329→                });
+   330→   330→                toast.success("Payment received — order confirmed!");
+   331→   331→              }
+   332→   332→            } else {
+   333→   333→              toast.info(
+   334→   334→                "Order saved. Online payment is not enabled yet — pay on delivery instead."
+   335→   335→              );
+   336→   336→            }
+   337→   337→          } catch {
+   338→   338→            toast.info("Order saved — we could not start online payment. Pay on delivery.");
+   339→   339→          }
+   340→   340→        }
+   341→   341→
+   342→   342→        setPlaced({
+   343→   343→          orderNo: data.orderNo,
+   344→   344→          total: data.total,
+   345→   345→          itemCount: items.reduce((s, i) => s + i.qty, 0),
+   346→   346→          phone: values.phone,
+   347→   347→          expectedDelivery: data.expectedDelivery,
+   348→   348→          orderId: data.orderId,
+   349→   349→        });
+   350→   350→        clear();
+   351→   351→        setCoupon(null);
+   352→   352→        setCouponInput("");
+   353→   353→        setCouponMsg("");
+   354→   354→        toast.success("Order placed!");
+   355→   355→        setSubmitting(false);
+   356→   356→        return;
+   357→   357→      } catch {
+   358→   358→        setSubmitting(false);
+   359→   359→        toast.error("Server unreachable — please try again");
+   360→   360→        return;
+   361→   361→      }
+   362→   362→    }
+   363→   363→
+   364→   364→    // Static mode (GitHub Pages): orders are confirmed over phone and kept
+   365→   365→    // on this device. No server needed.
+   366→   366→    window.setTimeout(() => {
+   367→   367→      const orderNo = `DHN-${Date.now().toString(36).toUpperCase().slice(-5)}`;
+   368→   368→      const stored: StoredOrder = {
+   369→   369→        ...values,
+   370→   370→        orderNo,
+   371→   371→        total,
+   372→   372→        items: items.map((i) => ({
+   373→   373→          name: i.name,
+   374→   374→          packLabel: i.packLabel,
+   375→   375→          unitPrice: i.unitPrice,
+   376→   376→          qty: i.qty,
+   377→   377→        })),
+   378→   378→        placedAt: new Date().toISOString(),
+   379→   379→      };
+   380→   380→      try {
+   381→   381→        const existing = JSON.parse(
+   382→   382→          localStorage.getItem("dhara-orders") ?? "[]"
+   383→   383→        ) as StoredOrder[];
+   384→   384→        localStorage.setItem(
+   385→   385→          "dhara-orders",
+   386→   386→          JSON.stringify([...existing, stored])
+   387→   387→        );
+   388→   388→      } catch {
+   389→   389→        // storage unavailable — order confirmation still shown
+   390→   390→      }
+   391→   391→      finish(orderNo, total);
+   392→   392→    }, 700);
+   393→   393→  };
+   394→   394→
+   395→   395→  const handleClose = (nextOpen: boolean) => {
+   396→   396→    if (!nextOpen && placed) resetAll();
+   397→   397→    onOpenChange(nextOpen);
+   398→   398→  };
+   399→   399→
+   400→   400→  return (
+   401→   401→    <Dialog open={open} onOpenChange={handleClose}>
+   402→   402→      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-2xl sm:max-w-lg">
+   403→   403→        {placed ? (
+   404→   404→          <div className="flex flex-col items-center gap-3 py-6 text-center">
+   405→   405→            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-gold to-gold-dark shadow-lg">
+   406→   406→              <PartyPopper className="h-7 w-7 text-espresso-deep" aria-hidden="true" />
+   407→   407→            </div>
+   408→   408→            <DialogHeader className="items-center space-y-1.5">
+   409→   409→              <DialogTitle className="font-display text-2xl text-forest">
+   410→   410→                Thank you!
+   411→   411→              </DialogTitle>
+   412→   412→              <DialogDescription>
+   413→   413→                Your order is on its way from the farm. We will call{" "}
+   414→   414→                <span className="font-semibold text-forest">+91 {placed.phone}</span>{" "}
+   415→   415→                to confirm delivery.
+   416→   416→              </DialogDescription>
+   417→   417→            </DialogHeader>
+   418→   418→            <div className="mt-2 w-full space-y-3 rounded-xl border border-border/70 bg-secondary/40 p-4">
+   419→   419→              <div className="flex items-center justify-between text-sm">
+   420→   420→                <span className="font-medium text-muted-foreground">Order number</span>
+   421→   421→                <Badge className="bg-primary font-mono text-xs tracking-wider text-primary-foreground">
+   422→   422→                  {placed.orderNo}
+   423→   423→                </Badge>
+   424→   424→              </div>
+   425→   425→              <div className="flex items-center justify-between text-sm">
+   426→   426→                <span className="font-medium text-muted-foreground">Items</span>
+   427→   427→                <span className="font-semibold tabular-nums text-forest">{placed.itemCount}</span>
+   428→   428→              </div>
+   429→   429→              {placed.expectedDelivery && (
+   430→   430→                <div className="flex items-center justify-between text-sm">
+   431→   431→                  <span className="font-medium text-muted-foreground">Expected delivery</span>
+   432→   432→                  <span className="font-semibold text-forest">
+   433→   433→                    {new Date(placed.expectedDelivery).toDateString()}
+   434→   434→                  </span>
+   435→   435→                </div>
+   436→   436→              )}
+   437→   437→              <Separator />
+   438→   438→              <div className="flex items-center justify-between">
+   439→   439→                <span className="font-semibold text-forest">Amount</span>
+   440→   440→                <span className="font-display text-lg font-semibold tabular-nums text-forest">
+   441→   441→                  {formatINR(placed.total)}
+   442→   442→                </span>
+   443→   443→              </div>
+   444→   444→            </div>
+   445→   445→            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+   446→   446→              <PackageCheck className="h-4 w-4 text-leaf-dark" aria-hidden="true" />
+   447→   447→              {BACKEND_ON && user
+   448→   448→                ? "Track it any time from My Account — Orders."
+   449→   449→                : "Keep your order number handy for delivery updates."}
+   450→   450→            </p>
+   451→   451→            {BACKEND_ON && user && (
+   452→   452→              <Button asChild variant="outline" className="w-full rounded-full border-leaf/40 text-leaf-dark">
+   453→   453→                <a href="/account?tab=orders">Track this order</a>
+   454→   454→              </Button>
+   455→   455→            )}
+   456→   456→            <Button
+   457→   457→              asChild
+   458→   458→              variant="outline"
+   459→   459→              className="mt-1 w-full rounded-full border-leaf/40 text-leaf-dark hover:bg-secondary"
+   460→   460→            >
+   461→   461→              <a href="tel:+919000000000">
+   462→   462→                <Phone className="h-4 w-4" aria-hidden="true" />
+   463→   463→                Call us about this order
+   464→   464→              </a>
+   465→   465→            </Button>
+   466→   466→            <Button
+   467→   467→              onClick={() => handleClose(false)}
+   468→   468→              className="w-full rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_24px_-10px_rgba(46,91,60,0.55)]"
+   469→   469→            >
+   470→   470→              Back to the shelf
+   471→   471→            </Button>
+   472→   472→          </div>
+   473→   473→        ) : (
+   474→   474→          <>
+   475→   475→            <DialogHeader>
+   476→   476→              <DialogTitle className="font-display text-xl text-forest">
+   477→   477→                Checkout
+   478→   478→              </DialogTitle>
+   479→   479→              <DialogDescription>
+   480→   480→                {items.length > 0
+   481→   481→                  ? `${items.reduce((s, i) => s + i.qty, 0)} item(s) — ${formatINR(total)}`
+   482→   482→                  : "Your basket is empty"}
+   483→   483→              </DialogDescription>
+   484→   484→            </DialogHeader>
+   485→   485→
+   486→   486→            {items.length > 0 && (
+   487→   487→              <ul className="max-h-32 space-y-1.5 overflow-y-auto rounded-xl border border-border/70 bg-secondary/30 p-3 text-xs">
+   488→   488→                {items.map((i) => (
+   489→   489→                  <li key={i.key} className="flex justify-between gap-2 text-muted-foreground">
+   490→   490→                    <span className="truncate">
+   491→   491→                      <span className="font-semibold text-forest">{i.name}</span>{" "}
+   492→   492→                      · {i.packLabel} × {i.qty}
+   493→   493→                    </span>
+   494→   494→                    <span className="shrink-0 tabular-nums">
+   495→   495→                      {formatINR(i.unitPrice * i.qty)}
+   496→   496→                    </span>
+   497→   497→                  </li>
+   498→   498→                ))}
+   499→   499→                <Separator />
+   500→   500→                <li className="flex justify-between text-muted-foreground">
+   501→   501→                  <span>Delivery</span>
+   502→   502→                  <span className="tabular-nums">
+   503→   503→                    {shipping === 0 ? "Free" : formatINR(shipping)}
+   504→   504→                  </span>
+   505→   505→                </li>
+   506→   506→                {discount > 0 && (
+   507→   507→                  <li className="flex justify-between font-semibold text-coral">
+   508→   508→                    <span>Coupon {coupon?.code}</span>
+   509→   509→                    <span className="tabular-nums">
+   510→   510→                      −{formatINR(discount)}
+   511→   511→                    </span>
+   512→   512→                  </li>
+   513→   513→                )}
+   514→   514→                <li className="flex justify-between font-semibold text-forest">
+   515→   515→                  <span>Total</span>
+   516→   516→                  <span className="tabular-nums">{formatINR(total)}</span>
+   517→   517→                </li>
+   518→   518→                <li className="text-[0.6rem] text-muted-foreground">
+   519→   519→                  All prices include GST. Delivery ₹59 below ₹999 — free above.
+   520→   520→                </li>
+   521→   521→              </ul>
+   522→   522→            )}
+   523→   523→
+   524→   524→            {items.length > 0 && (
+   525→   525→              <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
+   526→   526→                <div className="flex gap-2">
+   527→   527→                  <div className="relative flex-1">
+   528→   528→                    <TicketPercent
+   529→   529→                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gold-dark"
+   530→   530→                      aria-hidden="true"
+   531→   531→                    />
+   532→   532→                    <Input
+   533→   533→                      value={couponInput}
+   534→   534→                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+   535→   535→                      placeholder="Coupon code — try WELCOME50"
+   536→   536→                      className="h-9 rounded-full pl-9 text-[0.78rem] uppercase"
+   537→   537→                      aria-label="Coupon code"
+   538→   538→                    />
+   539→   539→                  </div>
+   540→   540→                  <Button
+   541→   541→                    type="button"
+   542→   542→                    variant="outline"
+   543→   543→                    size="sm"
+   544→   544→                    onClick={applyCoupon}
+   545→   545→                    className="h-9 rounded-full border-gold/50 font-bold text-gold-dark hover:bg-accent/40"
+   546→   546→                  >
+   547→   547→                    Apply
+   548→   548→                  </Button>
+   549→   549→                </div>
+   550→   550→                {couponMsg && (
+   551→   551→                  <p
+   552→   552→                    className={`mt-1.5 text-[0.66rem] font-semibold ${
+   553→   553→                      coupon ? "text-leaf-dark" : "text-destructive"
+   554→   554→                    }`}
+   555→   555→                  >
+   556→   556→                    {couponMsg}
+   557→   557→                  </p>
+   558→   558→                )}
+   559→   559→              </div>
+   560→   560→            )}
+   561→   561→
+   562→   562→            <Form {...form}>
+   563→   563→              <form
+   564→   564→                onSubmit={form.handleSubmit(onSubmit)}
+   565→   565→                className="space-y-4"
+   566→   566→                noValidate
+   567→   567→              >
+   568→   568→                {/* saved addresses (server mode, logged in) */}
+   569→   569→                {BACKEND_ON && user && addresses.length > 0 && (
+   570→   570→                  <div>
+   571→   571→                    <p className="mb-1.5 flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-forest/70">
+   572→   572→                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> Saved addresses
+   573→   573→                    </p>
+   574→   574→                    <div className="flex flex-wrap gap-2">
+   575→   575→                      {addresses.map((a) => (
+   576→   576→                        <button
+   577→   577→                          key={a.id}
+   578→   578→                          type="button"
+   579→   579→                          onClick={() => applyAddress(a)}
+   580→   580→                          className="rounded-full border border-border bg-card px-3 py-1.5 text-left text-[0.72rem] leading-tight text-forest/85 transition hover:border-leaf-dark hover:bg-secondary/50"
+   581→   581→                        >
+   582→   582→                          <span className="font-bold">{a.label}{a.isDefault ? " ·" : ""}</span>{" "}
+   583→   583→                          {a.city} — {a.pincode}
+   584→   584→                        </button>
+   585→   585→                      ))}
+   586→   586→                    </div>
+   587→   587→                  </div>
+   588→   588→                )}
+   589→   589→
+   590→   590→                <div className="grid grid-cols-2 gap-3">
+   591→   591→                  <FormField
+   592→   592→                    control={form.control}
+   593→   593→                    name="customerName"
+   594→   594→                    render={({ field }) => (
+   595→   595→                      <FormItem className="col-span-2 sm:col-span-1">
+   596→   596→                        <FormLabel>Full name *</FormLabel>
+   597→   597→                        <FormControl>
+   598→   598→                          <Input placeholder="Sita Devi" {...field} />
+   599→   599→                        </FormControl>
+   600→   600→                        <FormMessage />
+   601→   601→                      </FormItem>
+   602→   602→                    )}
+   603→   603→                  />
+   604→   604→                  <FormField
+   605→   605→                    control={form.control}
+   606→   606→                    name="phone"
+   607→   607→                    render={({ field }) => (
+   608→   608→                      <FormItem className="col-span-2 sm:col-span-1">
+   609→   609→                        <FormLabel>Mobile number *</FormLabel>
+   610→   610→                        <FormControl>
+   611→   611→                          <Input
+   612→   612→                            inputMode="numeric"
+   613→   613→                            placeholder="9876543210"
+   614→   614→                            {...field}
+   615→   615→                          />
+   616→   616→                        </FormControl>
+   617→   617→                        <FormMessage />
+   618→   618→                      </FormItem>
+   619→   619→                    )}
+   620→   620→                  />
+   621→   621→                </div>
+   622→   622→
+   623→   623→                <FormField
+   624→   624→                  control={form.control}
+   625→   625→                  name="email"
+   626→   626→                  render={({ field }) => (
+   627→   627→                    <FormItem>
+   628→   628→                      <FormLabel>Email (optional)</FormLabel>
+   629→   629→                      <FormControl>
+   630→   630→                        <Input
+   631→   631→                          type="email"
+   632→   632→                          placeholder="you@example.com"
+   633→   633→                          {...field}
+   634→   634→                        />
+   635→   635→                      </FormControl>
+   636→   636→                      <FormMessage />
+   637→   637→                    </FormItem>
+   638→   638→                  )}
+   639→   639→                />
+   640→   640→
+   641→   641→                <FormField
+   642→   642→                  control={form.control}
+   643→   643→                  name="address"
+   644→   644→                  render={({ field }) => (
+   645→   645→                    <FormItem>
+   646→   646→                      <FormLabel>Delivery address *</FormLabel>
+   647→   647→                      <FormControl>
+   648→   648→                        <Textarea
+   649→   649→                          rows={2}
+   650→   650→                          placeholder="House / street / locality"
+   651→   651→                          {...field}
+   652→   652→                        />
+   653→   653→                      </FormControl>
+   654→   654→                      <FormMessage />
+   655→   655→                    </FormItem>
+   656→   656→                  )}
+   657→   657→                />
+   658→   658→
+   659→   659→                <div className="grid grid-cols-2 gap-3">
+   660→   660→                  <FormField
+   661→   661→                    control={form.control}
+   662→   662→                    name="city"
+   663→   663→                    render={({ field }) => (
+   664→   664→                      <FormItem>
+   665→   665→                        <FormLabel>City *</FormLabel>
+   666→   666→                        <FormControl>
+   667→   667→                          <Input placeholder="Bengaluru" {...field} />
+   668→   668→                        </FormControl>
+   669→   669→                        <FormMessage />
+   670→   670→                      </FormItem>
+   671→   671→                    )}
+   672→   672→                  />
+   673→   673→                  <FormField
+   674→   674→                    control={form.control}
+   675→   675→                    name="pincode"
+   676→   676→                    render={({ field }) => (
+   677→   677→                      <FormItem>
+   678→   678→                        <FormLabel>Pincode *</FormLabel>
+   679→   679→                        <FormControl>
+   680→   680→                          <Input
+   681→   681→                            inputMode="numeric"
+   682→   682→                            placeholder="560001"
+   683→   683→                            {...field}
+   684→   684→                          />
+   685→   685→                        </FormControl>
+   686→   686→                        <FormMessage />
+   687→   687→                      </FormItem>
+   688→   688→                    )}
+   689→   689→                  />
+   690→   690→                </div>
+   691→   691→
+   692→   692→                <FormField
+   693→   693→                  control={form.control}
+   694→   694→                  name="notes"
+   695→   695→                  render={({ field }) => (
+   696→   696→                    <FormItem>
+   697→   697→                      <FormLabel>Delivery notes (optional)</FormLabel>
+   698→   698→                      <FormControl>
+   699→   699→                        <Textarea
+   700→   700→                          rows={2}
+   701→   701→                          placeholder="Landmark, preferred time…"
+   702→   702→                          {...field}
+   703→   703→                        />
+   704→   704→                      </FormControl>
+   705→   705→                      <FormMessage />
+   706→   706→                    </FormItem>
+   707→   707→                  )}
+   708→   708→                />
+   709→   709→
+   710→   710→                <FormField
+   711→   711→                  control={form.control}
+   712→   712→                  name="paymentMethod"
+   713→   713→                  render={({ field }) => (
+   714→   714→                    <FormItem>
+   715→   715→                      <FormLabel>Payment *</FormLabel>
+   716→   716→                      <FormControl>
+   717→   717→                        <RadioGroup
+   718→   718→                          onValueChange={field.onChange}
+   719→   719→                          value={field.value}
+   720→   720→                          className="grid grid-cols-2 gap-3"
+   721→   721→                        >
+   722→   722→                          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors has-[button[data-state=checked]]:border-leaf-dark has-[button[data-state=checked]]:bg-secondary/50">
+   723→   723→                            <RadioGroupItem value="cod" className="mt-0.5" />
+   724→   724→                            <span className="flex flex-col gap-0.5">
+   725→   725→                              <span className="flex items-center gap-1.5 text-sm font-semibold text-forest">
+   726→   726→                                <Banknote className="h-4 w-4" aria-hidden="true" />
+   727→   727→                                Cash on delivery
+   728→   728→                              </span>
+   729→   729→                              <span className="text-[0.68rem] text-muted-foreground">
+   730→   730→                                Pay when the harvest arrives
+   731→   731→                              </span>
+   732→   732→                            </span>
+   733→   733→                          </label>
+   734→   734→                          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors has-[button[data-state=checked]]:border-leaf-dark has-[button[data-state=checked]]:bg-secondary/50">
+   735→   735→                            <RadioGroupItem value="upi" className="mt-0.5" />
+   736→   736→                            <span className="flex flex-col gap-0.5">
+   737→   737→                              <span className="flex items-center gap-1.5 text-sm font-semibold text-forest">
+   738→   738→                                <Smartphone className="h-4 w-4" aria-hidden="true" />
+   739→   739→                                UPI on delivery
+   740→   740→                              </span>
+   741→   741→                              <span className="text-[0.68rem] text-muted-foreground">
+   742→   742→                                Scan &amp; pay at your door
+   743→   743→                              </span>
+   744→   744→                            </span>
+   745→   745→                          </label>
+   746→   746→                          {BACKEND_ON && ONLINE_PAY_ON && (
+   747→   747→                            <label className="col-span-2 flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors has-[button[data-state=checked]]:border-leaf-dark has-[button[data-state=checked]]:bg-secondary/50">
+   748→   748→                              <RadioGroupItem value="razorpay" className="mt-0.5" />
+   749→   749→                              <span className="flex flex-col gap-0.5">
+   750→   750→                                <span className="flex items-center gap-1.5 text-sm font-semibold text-forest">
+   751→   751→                                  <CreditCard className="h-4 w-4" aria-hidden="true" />
+   752→   752→                                  Pay online now
+   753→   753→                                </span>
+   754→   754→                                <span className="text-[0.68rem] text-muted-foreground">
+   755→   755→                                  Cards, UPI, net banking — secured by Razorpay
+   756→   756→                                </span>
+   757→   757→                              </span>
+   758→   758→                            </label>
+   759→   759→                          )}
+   760→   760→                        </RadioGroup>
+   761→   761→                      </FormControl>
+   762→   762→                      <FormMessage />
+   763→   763→                    </FormItem>
+   764→   764→                  )}
+   765→   765→                />
+   766→   766→
+   767→   767→                <Button
+   768→   768→                  type="submit"
+   769→   769→                  disabled={submitting || items.length === 0}
+   770→   770→                  className="btn-sheen h-11 w-full rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 text-[0.95rem] font-bold disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+   771→   771→                >
+   772→   772→                  {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+   773→   773→                  {submitting ? "Placing order…" : `Place order · ${formatINR(total)}`}
+   774→   774→                </Button>
+   775→   775→                <p className="text-center text-[0.68rem] text-muted-foreground">
+   776→   776→                  By placing the order you agree to be contacted about delivery.
+   777→   777→                </p>
+   778→   778→              </form>
+   779→   779→            </Form>
+   780→   780→          </>
+   781→   781→        )}
+   782→   782→      </DialogContent>
+   783→   783→    </Dialog>
+   784→   784→  );
+   785→   785→}
+   786→   786→

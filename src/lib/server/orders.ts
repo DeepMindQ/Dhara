@@ -1,6 +1,8 @@
-// Order lifecycle: canonical statuses, allowed transitions, numbering,
-// stock-aware pack helpers and coupon validation. Shared by the buyer
-// checkout API and every admin management route (Section 3).
+// Order lifecycle: canonical statuses, allowed transitions, atomic
+// numbering and coupon/pricing helpers. Stock reservation lives in
+// ./inventory (batch-based, FEFO). Shared by the buyer checkout API and
+// every admin management route.
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getSettings } from "./settings";
 
@@ -95,12 +97,21 @@ export function orderNo(): string {
 
 const b36 = (n: number) => n.toString(36).toUpperCase().padStart(4, "0");
 
-export async function nextInvoiceNo(): Promise<string> {
-  const count = await db.order.count({ where: { invoiceNo: { not: null } } });
-  return `INV-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, "0")}-${b36(count + 1)}`;
+/**
+ * Atomic invoice numbering via the Counter table
+ * (`UPDATE ... SET n = n + 1 RETURNING n`) — replaces the race-prone
+ * count+1 approach. Must run inside the order-creation transaction.
+ */
+export async function nextInvoiceNo(
+  tx: Prisma.TransactionClient
+): Promise<string> {
+  await tx.$executeRaw`INSERT INTO "Counter" ("key", "n") VALUES ('invoice', 0) ON CONFLICT ("key") DO NOTHING`;
+  const rows = await tx.$queryRaw<{ n: number }[]>`UPDATE "Counter" SET "n" = "n" + 1 WHERE "key" = 'invoice' RETURNING "n"`;
+  const n = rows[0]?.n ?? 1;
+  return `INV-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, "0")}-${b36(n)}`;
 }
 
-/* ——— packs & stock ——— */
+/* ——— packs ——— */
 
 export type PackRow = {
   id: string;
@@ -122,53 +133,20 @@ export const packsOf = (product: { packs: string }): PackRow[] => {
   }
 };
 
-export const lowStockPacks = (product: { packs: string }) =>
-  packsOf(product).filter((p) => typeof p.stock === "number" && p.stock <= 5);
+/** Sellable units per pack (live batch inventory, FEFO-eligible). */
+export const availablePackQty = (
+  availability: Map<string, number>,
+  productId: string,
+  packId: string
+) => availability.get(`${productId}:${packId}`) ?? 0;
 
-/** Decrements pack stock for each line; throws with a readable message when
-    stock is insufficient (real-time inventory validation, Section 8). */
-export async function reserveStock(
-  lines: { productId: string; packId: string; qty: number }[]
-): Promise<void> {
-  for (const line of lines) {
-    const product = await db.product.findFirst({
-      where: { OR: [{ id: line.productId }, { slug: line.productId }] },
-    });
-    if (!product) throw new Error(`Unknown product: ${line.productId}`);
-    const packs = packsOf(product);
-    const pack = packs.find((p) => p.id === line.packId);
-    if (!pack) throw new Error(`Unknown pack for ${product.name}`);
-    if (typeof pack.stock === "number") {
-      if (pack.stock < line.qty)
-        throw new Error(
-          `Only ${pack.stock} left of ${product.name} (${pack.label}) — please reduce the quantity`
-        );
-      pack.stock -= line.qty;
-    }
-    await db.product.update({
-      where: { id: product.id },
-      data: { packs: JSON.stringify(packs) },
-    });
-  }
-}
-
-/** Restores stock (cancellations before dispatch). */
-export async function releaseStock(
-  items: { productId: string | null; packLabel: string; qty: number; qtyCancelled?: number }[]
-): Promise<void> {
-  for (const item of items) {
-    if (!item.productId) continue;
-    const product = await db.product.findUnique({ where: { id: item.productId } });
-    if (!product) continue;
-    const packs = packsOf(product);
-    const pack = packs.find((p) => p.label === item.packLabel);
-    if (pack && typeof pack.stock === "number") pack.stock += item.qty;
-    await db.product.update({
-      where: { id: product.id },
-      data: { packs: JSON.stringify(packs) },
-    });
-  }
-}
+export const lowStockPacks = (
+  product: { id: string; packs: string },
+  availability: Map<string, number>
+) =>
+  packsOf(product).filter(
+    (p) => availablePackQty(availability, product.id, p.id) <= 5
+  );
 
 /* ——— coupons ——— */
 

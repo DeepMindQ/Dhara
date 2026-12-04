@@ -10,6 +10,10 @@
 # afterwards (also on failure, via the EXIT trap). The static /admin page
 # stays in the export and explains that a server is required.
 set -euo pipefail
+
+# Static export does not touch the database, but env validation requires
+# the variable name to exist; provide a placeholder when .env is absent.
+export DATABASE_URL="${DATABASE_URL:-postgresql://placeholder:placeholder@localhost:5432/placeholder}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 

@@ -1,18 +1,18 @@
 // Server-side auth: scrypt password hashing + HMAC-signed session tokens
 // stored in an httpOnly cookie. Zero external dependencies (node:crypto).
+// Production hardening: SESSION_SECRET from env (no fallback in prod),
+// session epochs for server-side revocation, 2FA-aware sessions for staff,
+// DB-persisted brute-force lockouts.
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 
-export const SESSION_COOKIE = "dhara_session";
 const SESSION_TTL_DAYS = 30;
+export const SESSION_COOKIE = env.isProduction ? "__Host-dhara_session" : "dhara_session";
 
 function secret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    // dev fallback so the sandbox works without env setup; must be set in prod
-    "dhara-dev-secret-do-not-use-in-production"
-  );
+  return env.sessionSecret;
 }
 
 /* ——— passwords ——— */
@@ -36,15 +36,17 @@ export function verifyPassword(password: string, stored: string): boolean {
 
 /* ——— sessions (compact HMAC-signed token: base64url(payload).sig) ——— */
 
-type SessionPayload = { uid: string; role: string; exp: number };
+type SessionPayload = { uid: string; role: string; epoch: number; mfa?: boolean; exp: number };
 
 const b64u = (buf: Buffer | string) =>
   Buffer.from(buf).toString("base64url");
 
-export function signSession(uid: string, role: string): string {
+export function signSession(uid: string, role: string, epoch: number, mfa = false): string {
   const payload: SessionPayload = {
     uid,
     role,
+    epoch,
+    mfa: mfa || undefined,
     exp: Date.now() + SESSION_TTL_DAYS * 24 * 3600 * 1000,
   };
   const body = b64u(JSON.stringify(payload));
@@ -71,6 +73,38 @@ export function verifySessionToken(token: string): SessionPayload | null {
   }
 }
 
+/** Bumps the session epoch — instantly invalidates every issued token. */
+export async function revokeAllSessions(userId: string): Promise<void> {
+  await db.user.update({ where: { id: userId }, data: { sessionEpoch: { increment: 1 } } }).catch(() => undefined);
+}
+
+/* ——— brute-force lockout ——— */
+
+const MAX_LOGIN_FAILURES = 5;
+const LOCKOUT_MIN = 15;
+
+export async function registerFailedLogin(userId: string): Promise<void> {
+  const attempts = await db.user.update({
+    where: { id: userId },
+    data: { loginAttempts: { increment: 1 } },
+    select: { loginAttempts: true },
+  });
+  if (attempts.loginAttempts >= MAX_LOGIN_FAILURES) {
+    await db.user.update({
+      where: { id: userId },
+      data: { loginAttempts: 0, lockedUntil: new Date(Date.now() + LOCKOUT_MIN * 60 * 1000) },
+    });
+  }
+}
+
+export const isLocked = (lockedUntil: Date | null) => Boolean(lockedUntil && lockedUntil.getTime() > Date.now());
+
+export async function clearLoginFailures(userId: string): Promise<void> {
+  await db.user
+    .update({ where: { id: userId }, data: { loginAttempts: 0, lockedUntil: null } })
+    .catch(() => undefined);
+}
+
 /* ——— request helpers ——— */
 
 export type SessionUser = {
@@ -90,6 +124,11 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   if (!payload) return null;
   const user = await db.user.findUnique({ where: { id: payload.uid } });
   if (!user || !user.isActive) return null;
+  // Epoch mismatch = token issued before logout-all/password change.
+  if (user.sessionEpoch !== payload.epoch) return null;
+  // Staff with 2FA enabled must hold an mfa-verified session.
+  const staff = ["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"].includes(user.role);
+  if (staff && user.totpEnabled && payload.mfa !== true) return null;
   return {
     id: user.id,
     name: user.name,
@@ -135,8 +174,6 @@ export function setSessionCookie(response: Response, token: string) {
       "HttpOnly",
       "SameSite=Lax",
       `Max-Age=${SESSION_TTL_DAYS * 24 * 3600}`,
-      // Secure omitted so it also works over plain http in local dev;
-      // add Secure when served over https.
       process.env.NODE_ENV === "production" ? "Secure" : "",
     ]
       .filter(Boolean)

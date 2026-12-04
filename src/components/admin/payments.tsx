@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { RefreshCw } from "lucide-react";
 import { StatusChip, Toolbar, Pager, EmptyRow, Loading, api, rupees, fmtDate } from "./shared";
 
 type PaymentRow = {
@@ -43,6 +44,7 @@ export function PaymentsTab() {
   const [net, setNet] = React.useState("0");
   const [ref, setRef] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [syncing, setSyncing] = React.useState<string | null>(null);
   const pageSize = 20;
 
   const load = React.useCallback(async () => {
@@ -82,6 +84,27 @@ export function PaymentsTab() {
     } else toast.error(data.error ?? "Reconciliation failed");
   };
 
+  // Pull charges, GST on charges and net settlement straight from Razorpay.
+  const syncGateway = async (p: PaymentRow) => {
+    setSyncing(p.id);
+    const { ok, data } = await api<{ error?: string }>(`/api/admin/payments?id=${p.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "sync" }),
+    });
+    setSyncing(null);
+    if (ok) {
+      toast.success("Synced from Razorpay — charges, GST and settlement updated");
+      void load();
+    } else toast.error(data.error ?? "Sync failed");
+  };
+
+  const canSync = (p: PaymentRow) =>
+    p.gateway === "razorpay" &&
+    Boolean(p.gatewayPaymentId) &&
+    !p.gatewayPaymentId!.startsWith("sim_") &&
+    p.status === "success";
+
   return (
     <div className="space-y-3">
       <Toolbar
@@ -97,21 +120,24 @@ export function PaymentsTab() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
-            <table className="w-full min-w-[680px] text-sm">
+            <table className="w-full min-w-[880px] text-sm">
               <thead>
                 <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2.5">Payment</th>
                   <th className="px-4 py-2.5">Order</th>
                   <th className="px-4 py-2.5">Method</th>
                   <th className="px-4 py-2.5 text-right">Amount</th>
+                  <th className="px-4 py-2.5 text-right">Charges</th>
+                  <th className="px-4 py-2.5 text-right">GST</th>
                   <th className="px-4 py-2.5 text-right">Net settlement</th>
                   <th className="px-4 py-2.5">Status</th>
                   <th className="px-4 py-2.5">Reconciled</th>
+                  <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <EmptyRow colSpan={7} text="No payments match." />
+                  <EmptyRow colSpan={10} text="No payments match." />
                 ) : (
                   rows.map((p) => (
                     <tr
@@ -142,6 +168,12 @@ export function PaymentsTab() {
                         {rupees(p.amount)}
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-forest/85">
+                        {p.charges != null ? rupees(p.charges) : "—"}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-forest/85">
+                        {p.chargesGst != null ? rupees(p.chargesGst) : "—"}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-forest/85">
                         {p.netSettlement != null ? rupees(p.netSettlement) : "—"}
                       </td>
                       <td className="px-4 py-2.5">
@@ -160,6 +192,31 @@ export function PaymentsTab() {
                         ) : (
                           "—"
                         )}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex justify-end">
+                          {canSync(p) ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 rounded-full"
+                              disabled={syncing === p.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void syncGateway(p);
+                              }}
+                              aria-label={`Sync ${p.order.orderNo} from Razorpay`}
+                            >
+                              <RefreshCw
+                                className={`mr-1 h-3.5 w-3.5 ${syncing === p.id ? "animate-spin" : ""}`}
+                                aria-hidden
+                              />
+                              Sync
+                            </Button>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))

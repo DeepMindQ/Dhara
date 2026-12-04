@@ -1,6 +1,7 @@
 import { Logo } from "./logo";
 import { asset } from "@/lib/asset";
 import { Sun, Droplets, Leaf, Phone, Mail, MapPin, Heart } from "lucide-react";
+import Link from "next/link";
 
 const assurances = [
   {
@@ -132,10 +133,27 @@ export function Footer() {
           <p className="text-[0.74rem] text-cream/50">
             © {new Date().getFullYear()} Dhara Naturals. Nourished by the sun.
           </p>
-          <p className="flex items-center gap-1.5 text-[0.74rem] text-cream/50">
-            Free delivery on orders above ₹999 · COD available
-            <Heart className="h-3 w-3 text-coral" aria-hidden="true" />
-          </p>
+          <nav aria-label="Policies" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.72rem]">
+            {[
+              ["/policies/privacy", "Privacy"],
+              ["/policies/terms", "Terms"],
+              ["/policies/shipping", "Shipping"],
+              ["/policies/cancellation", "Cancellation"],
+              ["/policies/refund", "Refunds"],
+            ].map(([href, label]) => (
+              <Link
+                key={href}
+                href={href}
+                className="text-cream/50 underline-offset-4 transition-colors hover:text-gold hover:underline"
+              >
+                {label}
+              </Link>
+            ))}
+            <span className="flex items-center gap-1.5 text-[0.74rem] text-cream/50">
+              Free delivery over ₹999 · COD available
+              <Heart className="h-3 w-3 text-coral" aria-hidden="true" />
+            </span>
+          </nav>
         </div>
       </div>
       <div className="pb-[env(safe-area-inset-bottom)]" aria-hidden="true" />

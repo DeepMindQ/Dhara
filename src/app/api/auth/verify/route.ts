@@ -1,7 +1,6 @@
 // OTP verification + resend + forgot/reset password + change password.
 import { db } from "@/lib/db";
 import {
-  getSessionUser,
   hashPassword,
   json,
   guarded,
@@ -11,8 +10,11 @@ import {
   verifyPassword,
   SESSION_COOKIE,
 } from "@/lib/server/auth";
-import { issueOtp, otpDevMode, verifyOtp } from "@/lib/server/otp";
+import { issueOtp, verifyOtp } from "@/lib/server/otp";
+import { revokeAllSessions } from "@/lib/server/auth";
 import { audit } from "@/lib/server/audit";
+import { sendTemplateEmail } from "@/lib/server/email";
+import { getSettings } from "@/lib/server/settings";
 import { z } from "zod";
 import { cookies } from "next/headers";
 
@@ -29,8 +31,8 @@ export async function POST(req: Request) {
     if (action === "verify") {
       const parsed = codeSchema.safeParse(await req.json().catch(() => null));
       if (!parsed.success) return json({ error: "Enter the 6-digit code" }, 400);
-      const ok = await verifyOtp(parsed.data.email, "signup", parsed.data.code);
-      if (!ok) return json({ error: "That code is wrong or has expired" }, 400);
+      const result = await verifyOtp(parsed.data.email, "signup", parsed.data.code);
+      if (!result.ok) return json({ error: result.error ?? "That code is wrong or has expired" }, 400);
       const user = await db.user.update({
         where: { email: parsed.data.email.toLowerCase() },
         data: { isVerified: true, lastLoginAt: new Date() },
@@ -39,36 +41,27 @@ export async function POST(req: Request) {
         ok: true,
         user: { name: user.name, email: user.email, phone: user.phone, role: user.role, joinedAt: user.createdAt },
       });
-      setSessionCookie(res, signSession(user.id, user.role));
+      setSessionCookie(res, signSession(user.id, user.role, user.sessionEpoch));
       return res;
     }
 
-    if (action === "resend") {
+    if (action === "resend" || action === "forgot") {
       const body = z.object({ email: z.string().trim().email() }).safeParse(
         await req.json().catch(() => null)
       );
       if (!body.success) return json({ error: "Email required" }, 400);
       const user = await db.user.findUnique({ where: { email: body.data.email.toLowerCase() } });
       if (!user) return json({ ok: true }); // don't leak account existence
-      const otp = await issueOtp(user.email, "signup", user.id);
+      const purpose = action === "resend" ? ("signup" as const) : ("reset" as const);
+      const otp = await issueOtp(user.email, purpose, user.id);
+      if (!otp.ok)
+        return json(
+          { error: otp.error, retryAfterSeconds: otp.retryAfterSeconds },
+          429
+        );
       return json({
         ok: true,
-        devCode: otpDevMode() ? otp.devCode : undefined,
-        expiresInSeconds: otp.expiresInSeconds,
-      });
-    }
-
-    if (action === "forgot") {
-      const body = z.object({ email: z.string().trim().email() }).safeParse(
-        await req.json().catch(() => null)
-      );
-      if (!body.success) return json({ error: "Enter your email" }, 400);
-      const user = await db.user.findUnique({ where: { email: body.data.email.toLowerCase() } });
-      if (!user) return json({ ok: true }); // don't leak account existence
-      const otp = await issueOtp(user.email, "reset", user.id);
-      return json({
-        ok: true,
-        devCode: otpDevMode() ? otp.devCode : undefined,
+        devCode: otp.devCode,
         expiresInSeconds: otp.expiresInSeconds,
       });
     }
@@ -82,18 +75,30 @@ export async function POST(req: Request) {
         })
         .safeParse(await req.json().catch(() => null));
       if (!body.success) return json({ error: "Please check the form" }, 400);
-      const ok = await verifyOtp(body.data.email, "reset", body.data.code);
-      if (!ok) return json({ error: "That code is wrong or has expired" }, 400);
+      const result = await verifyOtp(body.data.email, "reset", body.data.code);
+      if (!result.ok) return json({ error: result.error ?? "That code is wrong or has expired" }, 400);
+      // Password reset invalidates every previously issued session.
+      const target = await db.user.findUnique({
+        where: { email: body.data.email.toLowerCase() },
+        select: { id: true },
+      });
+      if (target) await revokeAllSessions(target.id);
       const user = await db.user.update({
         where: { email: body.data.email.toLowerCase() },
         data: { passwordHash: hashPassword(body.data.password), isVerified: true },
       });
+      const settings = await getSettings();
+      void sendTemplateEmail(user.email, "account_security", {
+        name: user.name,
+        event: "Your password was reset. If this wasn't you, contact support immediately.",
+        supportEmail: settings.supportEmail,
+      }).catch(() => undefined);
       await audit(null, "user.password.reset", "user", user.id);
       const res = json({
         ok: true,
         user: { name: user.name, email: user.email, phone: user.phone, role: user.role, joinedAt: user.createdAt },
       });
-      setSessionCookie(res, signSession(user.id, user.role));
+      setSessionCookie(res, signSession(user.id, user.role, user.sessionEpoch));
       return res;
     }
 
@@ -109,22 +114,29 @@ export async function POST(req: Request) {
       const row = await db.user.findUnique({ where: { id: user.id } });
       if (!row || !verifyPassword(body.data.current, row.passwordHash))
         return json({ error: "Current password is wrong" }, 400);
-      await db.user.update({
+      // Bumping the epoch logs out every device except this one (we re-issue
+      // a fresh session cookie below).
+      await revokeAllSessions(user.id);
+      const updated = await db.user.update({
         where: { id: user.id },
         data: { passwordHash: hashPassword(body.data.password) },
       });
       await audit(user, "user.password.change", "user", user.id);
-      return json({ ok: true });
+      const res = json({ ok: true });
+      setSessionCookie(res, signSession(updated.id, updated.role, updated.sessionEpoch, updated.totpEnabled));
+      return res;
     }
 
     if (action === "logout-all") {
-      await requireUser();
+      const user = await requireUser();
+      // Server-side revocation: bumps the session epoch, so tokens on every
+      // other device stop working immediately — not just this browser's cookie.
+      await revokeAllSessions(user.id);
       const store = await cookies();
       store.delete(SESSION_COOKIE);
       return json({ ok: true });
     }
 
-    void getSessionUser;
     return json({ error: "Unknown action" }, 400);
   });
 }

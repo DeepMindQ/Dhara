@@ -35,6 +35,8 @@ type RefundRow = {
   amount: number;
   status: string;
   method: string | null;
+  gateway: string | null;
+  gatewayRefundId: string | null;
   reference: string | null;
   note: string | null;
   createdAt: string;
@@ -247,6 +249,16 @@ export function ReturnsTab() {
   );
 }
 
+/** The refund's payment went through Razorpay (order-level method signal). */
+const viaGateway = (r: RefundRow) =>
+  r.order.paymentMethod === "razorpay" || r.gateway === "razorpay";
+
+/** A gateway refund has been executed or referenced (rfnd_… id present). */
+const gatewayLinked = (r: RefundRow) =>
+  r.gateway != null ||
+  (r.gatewayRefundId ?? "").startsWith("rfnd_") ||
+  (r.reference ?? "").startsWith("rfnd_");
+
 export function RefundsTab() {
   const [rows, setRows] = React.useState<RefundRow[]>([]);
   const [total, setTotal] = React.useState(0);
@@ -303,7 +315,7 @@ export function RefundsTab() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
-            <table className="w-full min-w-[560px] text-sm">
+            <table className="w-full min-w-[680px] text-sm">
               <thead>
                 <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2.5">Refund</th>
@@ -311,13 +323,14 @@ export function RefundsTab() {
                   <th className="px-4 py-2.5">Source</th>
                   <th className="px-4 py-2.5 text-right">Amount</th>
                   <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Gateway refund</th>
                   <th className="px-4 py-2.5">Reference</th>
                   <th className="px-4 py-2.5">Created</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <EmptyRow colSpan={7} text="No refunds match." />
+                  <EmptyRow colSpan={8} text="No refunds match." />
                 ) : (
                   rows.map((r) => (
                     <tr
@@ -338,6 +351,12 @@ export function RefundsTab() {
                       </td>
                       <td className="px-4 py-2.5">
                         <StatusChip status={r.status} />
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <p className="font-mono text-xs text-forest/80">{r.gatewayRefundId ?? "—"}</p>
+                        <p className="text-[0.65rem] uppercase tracking-wide text-muted-foreground">
+                          {r.gateway ?? "—"}
+                        </p>
                       </td>
                       <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{r.reference ?? "—"}</td>
                       <td className="px-4 py-2.5 text-xs text-muted-foreground">{fmtDate(r.createdAt)}</td>
@@ -364,11 +383,22 @@ export function RefundsTab() {
                 {rupees(open.amount)} to {open.order.customerName} · order {open.order.orderNo} ·{" "}
                 {open.method ?? "original payment method"}
               </p>
+              {(viaGateway(open) || gatewayLinked(open)) && (
+                <p className="rounded-xl border border-sky-teal/30 bg-sky-teal/10 px-3 py-2 text-xs text-forest">
+                  Razorpay payment — marking processing executes the gateway refund; the rfnd_…
+                  reference is recorded automatically when the gateway responds.
+                </p>
+              )}
               <div>
                 <Label htmlFor="ref-utr" className="text-xs text-muted-foreground">
                   Bank / gateway reference (UTR, refund id…)
                 </Label>
                 <Input id="ref-utr" className="mt-1 bg-card" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="UTR…" />
+                <p className="mt-0.5 text-[0.65rem] text-muted-foreground">
+                  {viaGateway(open)
+                    ? "Optional here — the gateway reference is filled in automatically."
+                    : "Required to complete a manual (COD / bank transfer) refund."}
+                </p>
               </div>
               {open.status !== "completed" && (
                 <div className="flex flex-wrap gap-2">
@@ -378,7 +408,7 @@ export function RefundsTab() {
                     </Button>
                   )}
                   <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void setRefundStatus(open, "processing")}>
-                    Mark processing
+                    {viaGateway(open) ? "Execute gateway refund" : "Mark processing"}
                   </Button>
                   <Button
                     size="sm"

@@ -1,9 +1,12 @@
-// Executive dashboard (Section 2): every KPI computed from live database
-// transactions — no hardcoded metrics.
+// Executive dashboard: every KPI computed from live database
+// transactions — no hardcoded metrics. Low stock is derived from batch
+// inventory (FEFO-eligible quantity per pack).
 import { db } from "@/lib/db";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { packsOf } from "@/lib/server/orders";
+import { packAvailability } from "@/lib/server/inventory";
+import { getSettings } from "@/lib/server/settings";
 
 export async function GET() {
   return guarded(async () => {
@@ -31,10 +34,20 @@ export async function GET() {
       .reduce((s, r) => s + r.amount, 0);
     const netSales = grossSales - refundTotal;
 
+    const settings = await getSettings();
+    const availability = await packAvailability(
+      products.map((p) => p.id),
+      settings.minShelfLifeDays
+    );
     const lowStockPacks = products.flatMap((p) =>
       packsOf(p)
-        .filter((pk) => typeof pk.stock === "number" && pk.stock <= 5)
-        .map((pk) => ({ product: p.name, slug: p.slug, pack: pk.label, stock: pk.stock ?? 0 }))
+        .map((pk) => ({
+          product: p.name,
+          slug: p.slug,
+          pack: pk.label,
+          stock: availability.get(`${p.id}:${pk.id}`) ?? 0,
+        }))
+        .filter((r) => r.stock <= 5)
     );
 
     const pendingOrders = orders.filter((o) =>

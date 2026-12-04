@@ -29,7 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone, TicketPercent, CreditCard, MapPin } from "lucide-react";
+import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone, TicketPercent, CreditCard, MapPin, FlaskConical } from "lucide-react";
 import { useCart, cartSubtotal } from "@/lib/cart";
 import { formatINR, shippingFor } from "@/lib/format";
 import { COUPONS } from "@/lib/social";
@@ -50,8 +50,11 @@ type AddressRow = {
 };
 
 // Online payments appear once the Razorpay public key is baked in at build
-// time (RAZORPAY_KEY_ID); until then COD/UPI-on-delivery carry the store.
-const ONLINE_PAY_ON = Boolean(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID);
+// time (RAZORPAY_KEY_ID), or when payment simulation is enabled for dev
+// (NEXT_PUBLIC_PAYMENT_SIMULATION, "off" disables it). In simulation mode
+// the server decides the actual mode when the gateway order is created.
+const simulatePayments = process.env.NEXT_PUBLIC_PAYMENT_SIMULATION !== "off";
+const ONLINE_PAY_ON = Boolean(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) || simulatePayments;
 
 const formSchema = z.object({
   customerName: z.string().trim().min(2, "Please enter your full name"),
@@ -81,6 +84,30 @@ type PlacedOrder = {
   paymentPending?: boolean;
 };
 
+// Gateway order response: "simulation" when the server runs without
+// Razorpay keys (dev), "razorpay" for the live checkout modal.
+type GatewayOrder = {
+  mode?: "razorpay" | "simulation";
+  gatewayOrderId?: string;
+  keyId?: string;
+  amountPaise?: number;
+  currency?: string;
+  orderNo?: string;
+  error?: string;
+};
+
+// Dev payment simulator state (drives the real payment state machine).
+type SimPayment = {
+  orderId: string;
+  orderNo: string;
+  total: number;
+  itemCount: number;
+  phone: string;
+  expectedDelivery?: string;
+  gatewayOrderId?: string;
+  amountPaise?: number;
+};
+
 type StoredOrder = FormValues & {
   orderNo: string;
   total: number;
@@ -107,6 +134,9 @@ export function CheckoutDialog({
   const [couponMsg, setCouponMsg] = React.useState("");
   const [addresses, setAddresses] = React.useState<AddressRow[]>([]);
   const [saveAddress, setSaveAddress] = React.useState(true);
+  const [sim, setSim] = React.useState<SimPayment | null>(null);
+  const [simFailed, setSimFailed] = React.useState(false);
+  const [simBusy, setSimBusy] = React.useState(false);
 
   const subtotal = cartSubtotal(items);
   const shipping = shippingFor(subtotal);
@@ -211,7 +241,80 @@ export function CheckoutDialog({
 
   const resetAll = () => {
     setPlaced(null);
+    setSim(null);
+    setSimFailed(false);
     form.reset();
+  };
+
+  // Dev payment simulator: runs the real payment state machine through
+  // /api/dev/simulate-payment, then mirrors the live handler's flow.
+  const runSimulation = async (outcome: "success" | "failure") => {
+    if (!sim?.gatewayOrderId) return;
+    setSimBusy(true);
+    try {
+      const res = await fetch("/api/dev/simulate-payment", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ gatewayOrderId: sim.gatewayOrderId, outcome }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? "The simulation failed");
+        return;
+      }
+      if (outcome === "success") {
+        toast.success("Payment received — order confirmed!");
+        setSim(null);
+        setPlaced({
+          orderNo: sim.orderNo,
+          total: sim.total,
+          itemCount: sim.itemCount,
+          phone: sim.phone,
+          expectedDelivery: sim.expectedDelivery,
+          orderId: sim.orderId,
+        });
+        clear();
+        setCoupon(null);
+        setCouponInput("");
+        setCouponMsg("");
+        toast.success("Order placed!");
+        setSubmitting(false);
+      } else {
+        toast.error("Payment failed — the order is saved and awaiting payment");
+        setSimFailed(true);
+      }
+    } catch {
+      toast.error("The simulation could not reach the server");
+    } finally {
+      setSimBusy(false);
+    }
+  };
+
+  // Retry after a (simulated) failure: request a fresh gateway order for the
+  // same pending order and re-open the same flow.
+  const retrySimPayment = async () => {
+    if (!sim) return;
+    setSimBusy(true);
+    try {
+      const rz = await fetch("/api/payments/razorpay?action=order", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ orderId: sim.orderId }),
+      });
+      const rzData = (await rz.json()) as GatewayOrder;
+      if (rz.ok && rzData.gatewayOrderId && rzData.mode === "simulation") {
+        setSim({ ...sim, gatewayOrderId: rzData.gatewayOrderId, amountPaise: rzData.amountPaise });
+        setSimFailed(false);
+      } else if (rz.ok && rzData.mode === "razorpay") {
+        toast.info("Live gateway keys are configured — retry from My Account → Orders");
+      } else {
+        toast.error(rzData.error ?? "Could not restart the payment");
+      }
+    } catch {
+      toast.error("Could not restart the payment");
+    } finally {
+      setSimBusy(false);
+    }
   };
 
   const onSubmit = async (values: FormValues) => {
@@ -287,6 +390,8 @@ export function CheckoutDialog({
 
         // Razorpay flow: order sits in payment_pending until the gateway
         // callback is verified server-side (HMAC) or the webhook lands.
+        // Without gateway keys (dev) the server answers mode:"simulation"
+        // and the dev payment simulator panel drives the same state machine.
         if (values.paymentMethod === "razorpay" && data.orderId) {
           try {
             const rz = await fetch("/api/payments/razorpay?action=order", {
@@ -294,8 +399,25 @@ export function CheckoutDialog({
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ orderId: data.orderId }),
             });
-            const rzData = await rz.json();
+            const rzData = (await rz.json()) as GatewayOrder;
             if (rz.ok && rzData.gatewayOrderId) {
+              if (rzData.mode === "simulation") {
+                // Dev simulator: defer the success screen until the payment
+                // resolves through /api/dev/simulate-payment.
+                setSim({
+                  orderId: data.orderId,
+                  orderNo: data.orderNo,
+                  total: data.total,
+                  itemCount: items.reduce((s, i) => s + i.qty, 0),
+                  phone: values.phone,
+                  expectedDelivery: data.expectedDelivery,
+                  gatewayOrderId: rzData.gatewayOrderId,
+                  amountPaise: rzData.amountPaise,
+                });
+                setSimFailed(false);
+                setSubmitting(false);
+                return;
+              }
               await new Promise<void>((resolve) => {
                 const s = document.createElement("script");
                 s.src = "https://checkout.razorpay.com/v1/checkout.js";
@@ -393,7 +515,7 @@ export function CheckoutDialog({
   };
 
   const handleClose = (nextOpen: boolean) => {
-    if (!nextOpen && placed) resetAll();
+    if (!nextOpen && (placed || sim)) resetAll();
     onOpenChange(nextOpen);
   };
 
@@ -483,7 +605,82 @@ export function CheckoutDialog({
               </DialogDescription>
             </DialogHeader>
 
-            {items.length > 0 && (
+            {sim && (
+              <div className="rounded-xl border-2 border-amber-400/70 bg-amber-50 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-2 text-sm font-bold text-amber-900">
+                    <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                    Dev payment simulator
+                  </p>
+                  <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[0.6rem] font-black uppercase tracking-[0.18em] text-amber-950">
+                    Simulation
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[0.7rem] leading-relaxed text-amber-900/80">
+                  Razorpay keys are not configured in this environment. The order was created in
+                  payment_pending; this dev tool drives the real payment state machine without the
+                  gateway.
+                </p>
+                <div className="mt-2.5 flex items-center justify-between rounded-lg border border-amber-300 bg-white/70 px-3 py-2 text-xs text-amber-900">
+                  <span className="font-mono">{sim.orderNo}</span>
+                  <span className="font-bold tabular-nums">{formatINR(sim.total)}</span>
+                </div>
+                {!simFailed ? (
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                    <Button
+                      type="button"
+                      className="flex-1 rounded-full bg-leaf-dark text-cream"
+                      disabled={simBusy}
+                      onClick={() => void runSimulation("success")}
+                    >
+                      {simBusy ? "Running…" : "Pay now (simulate success)"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="flex-1 rounded-full border-destructive/30 text-destructive hover:bg-destructive/10"
+                      disabled={simBusy}
+                      onClick={() => void runSimulation("failure")}
+                    >
+                      Simulate failure
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2.5">
+                    <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
+                      Payment failed — order {sim.orderNo} is saved and awaiting payment.
+                    </p>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Button
+                        type="button"
+                        className="flex-1 rounded-full bg-primary text-primary-foreground"
+                        disabled={simBusy}
+                        onClick={() => void retrySimPayment()}
+                      >
+                        {simBusy ? "Restarting…" : "Retry payment"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="flex-1 rounded-full text-muted-foreground"
+                        disabled={simBusy}
+                        onClick={() => {
+                          setSim(null);
+                          setSimFailed(false);
+                        }}
+                      >
+                        Keep order, pay later
+                      </Button>
+                    </div>
+                    <p className="text-[0.65rem] text-amber-900/70">
+                      You can also retry later from My Account → Orders.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!sim && items.length > 0 && (
               <ul className="max-h-32 space-y-1.5 overflow-y-auto rounded-xl border border-border/70 bg-secondary/30 p-3 text-xs">
                 {items.map((i) => (
                   <li key={i.key} className="flex justify-between gap-2 text-muted-foreground">
@@ -521,7 +718,7 @@ export function CheckoutDialog({
               </ul>
             )}
 
-            {items.length > 0 && (
+            {!sim && items.length > 0 && (
               <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
                 <div className="flex gap-2">
                   <div className="relative flex-1">
@@ -559,7 +756,8 @@ export function CheckoutDialog({
               </div>
             )}
 
-            <Form {...form}>
+            {!sim && (
+              <Form {...form}>
               <form
                 onSubmit={form.handleSubmit(onSubmit)}
                 className="space-y-4"
@@ -752,7 +950,9 @@ export function CheckoutDialog({
                                   Pay online now
                                 </span>
                                 <span className="text-[0.68rem] text-muted-foreground">
-                                  Cards, UPI, net banking — secured by Razorpay
+                                  {process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID
+                                    ? "Cards, UPI, net banking — secured by Razorpay"
+                                    : "Cards, UPI, net banking — Razorpay (dev simulation)"}
                                 </span>
                               </span>
                             </label>
@@ -777,6 +977,7 @@ export function CheckoutDialog({
                 </p>
               </form>
             </Form>
+            )}
           </>
         )}
       </DialogContent>

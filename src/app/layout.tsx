@@ -36,7 +36,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://deepmindq.github.io"),
+  metadataBase: new URL(process.env.SITE_URL ?? (process.env.NODE_ENV === "production" ? "https://dharanatural.com" : "http://localhost:3000")),
   title: {
     default: "Dhara Naturals — గానుగ నూనె · Ganuga Nune · Wood-Pressed Oils & Farm Staples",
     template: "%s · Dhara Naturals",

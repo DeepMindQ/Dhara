@@ -24,8 +24,11 @@ export const useProductStore = create<State>((set) => ({
 
 /** Resolve a product by slug from the hydrated list (falls back to the
     bundled catalog before hydration). */
-export const productIn = (items: Product[], slug: string): CatalogItem | undefined =>
+export const productIn = (items: Product[], slug: string): Product | undefined =>
   items.find((p) => p.slug === slug) ?? itemFor(slug);
 
-const itemFor = (slug: string): CatalogItem | undefined =>
-  CATALOG.find((c) => c.slug === slug);
+const itemFor = (slug: string): Product | undefined => {
+  const c = CATALOG.find((x) => x.slug === slug);
+  return c ? ({ ...c, id: c.slug } as Product) : undefined;
+};
+void (0 as unknown as CatalogItem);

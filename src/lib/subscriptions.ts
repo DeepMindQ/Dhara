@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { CatalogItem, Pack } from "./catalog";
+import type { Product } from "./types";
 
 export type Frequency = "monthly" | "bimonthly";
 
@@ -29,7 +30,7 @@ const daysFor = (f: Frequency) => (f === "monthly" ? 30 : 60);
 
 type SubsState = {
   subs: Subscription[];
-  subscribe: (item: CatalogItem, pack: Pack, qty: number, frequency: Frequency) => Subscription;
+  subscribe: (item: CatalogItem | Product, pack: Pack, qty: number, frequency: Frequency) => Subscription;
   pause: (id: string) => void;
   resume: (id: string) => void;
   cancel: (id: string) => void;

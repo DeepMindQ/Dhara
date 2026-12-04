@@ -1,20 +1,19 @@
 import type { MetadataRoute } from "next";
+import { env } from "@/lib/env";
 
-const SITE = "https://deepmindq.github.io/Dhara";
-const isPagesExport = process.env.PAGES_EXPORT === "1";
-const siteUrl = isPagesExport ? SITE : (process.env.SITE_URL || "http://localhost:3000");
-
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
 export default function robots(): MetadataRoute.Robots {
+  const isPagesExport = process.env.PAGES_EXPORT === "1";
+  const base = isPagesExport ? "https://deepmindq.github.io/Dhara" : env.siteUrl;
   return {
     rules: [
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/api/"],
+        disallow: ["/admin", "/admin/", "/api/", "/account"],
       },
     ],
-    sitemap: `${siteUrl}/sitemap.xml`,
+    sitemap: `${base}/sitemap.xml`,
   };
 }

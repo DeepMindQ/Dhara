@@ -46,6 +46,7 @@ import {
 import { useProductStore } from "@/lib/product-store";
 import { Stars } from "./stars";
 import type { CatalogItem, Pack } from "@/lib/catalog";
+import type { Product } from "@/lib/types";
 
 type Mode = "once" | "sub";
 
@@ -55,7 +56,7 @@ function MiniCard({
   price,
   sub,
 }: {
-  item: CatalogItem;
+  item: CatalogItem | Product;
   onOpen: () => void;
   price: string;
   sub?: string;
@@ -406,16 +407,16 @@ export function ProductDialog() {
   const seeded = backend
     ? summarize([...mine, ...serverReviews])
     : ratingFor(item.slug, mine);
-  const similar: CatalogItem[] = products.length
+  const similar: Product[] = products.length
     ? products
         .filter((p) => p.slug !== item.slug && p.category === item.category)
         .slice(0, 4)
-    : similarFor(item.slug);
-  const alsoBought: CatalogItem[] = products.length
+    : (similarFor(item.slug).map((c) => ({ ...c, id: c.slug })) as Product[]);
+  const alsoBought: Product[] = products.length
     ? ((ALSO_BOUGHT[item.slug] ?? [])
         .map((s) => products.find((p) => p.slug === s))
-        .filter(Boolean) as CatalogItem[])
-    : alsoBoughtFor(item.slug);
+        .filter(Boolean) as Product[])
+    : (alsoBoughtFor(item.slug).map((c) => ({ ...c, id: c.slug })) as Product[]);
   const subPrice = pack ? Math.round(pack.price * (1 - SUB_DISCOUNT_PCT / 100)) : 0;
 
   const handleAdd = () => {
@@ -552,6 +553,60 @@ export function ProductDialog() {
                     {item.specs.note}
                   </p>
                 )}
+              </div>
+            )}
+
+            {/* Food label — ingredients, allergens, FSSAI (compliance) */}
+            {(item.ingredients || item.allergens || item.netQty || item.storageNote) && (
+              <div className="mt-3 rounded-2xl border border-border bg-card p-4">
+                <span className="text-[0.64rem] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                  Food information
+                </span>
+                <dl className="mt-2.5 space-y-2">
+                  {item.netQty && (
+                    <div>
+                      <dt className="text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                        Net quantity
+                      </dt>
+                      <dd className="text-[0.76rem] font-medium text-forest">{item.netQty}</dd>
+                    </div>
+                  )}
+                  {item.ingredients && (
+                    <div>
+                      <dt className="text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                        Ingredients
+                      </dt>
+                      <dd className="text-[0.76rem] leading-relaxed text-forest">{item.ingredients}</dd>
+                    </div>
+                  )}
+                  {item.allergens && (
+                    <div>
+                      <dt className="text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                        Allergen advice
+                      </dt>
+                      <dd className="text-[0.76rem] leading-relaxed text-gold-dark">
+                        Contains: {item.allergens}
+                      </dd>
+                    </div>
+                  )}
+                  {item.storageNote && (
+                    <div>
+                      <dt className="text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                        Storage
+                      </dt>
+                      <dd className="text-[0.76rem] leading-relaxed text-forest">{item.storageNote}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="text-[0.6rem] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                      Batch &amp; FSSAI
+                    </dt>
+                    <dd className="text-[0.72rem] leading-relaxed text-muted-foreground">
+                      Every bottle is batch-coded with a manufacturing and best-before date printed on the
+                      label. {item.fssaiLicence ? `FSSAI Lic. No. ${item.fssaiLicence}.` : ""}
+                    </dd>
+                  </div>
+                </dl>
               </div>
             )}
 

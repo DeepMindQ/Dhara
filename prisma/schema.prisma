@@ -3,31 +3,40 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // Neon pooled connection string on Vercel
+  directUrl = env("DIRECT_DATABASE_URL") // direct connection for migrations
 }
 
 // Roles: CUSTOMER (buyer) | SUPER_ADMIN | OPERATIONS | FINANCE | SUPPORT (admin staff)
 model User {
-  id               String    @id @default(cuid())
-  name             String
-  email            String    @unique
-  phone            String?
-  passwordHash     String
-  role             String    @default("CUSTOMER")
-  isActive         Boolean   @default(true) // false = blocked by admin
-  isVerified       Boolean   @default(false) // OTP verified
-  deleteRequestAt  DateTime? // buyer requested account deletion
-  lastLoginAt      DateTime?
-  createdAt        DateTime  @default(now())
-  orders           Order[]
-  reviews          Review[]
-  addresses        Address[]
-  wishlist         WishlistItem[]
-  notifications    Notification[]
-  tickets          SupportTicket[]
-  returnRequests   ReturnRequest[]
-  otps             OtpCode[]
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  phone           String?
+  passwordHash    String
+  role            String    @default("CUSTOMER")
+  isActive        Boolean   @default(true) // false = blocked by admin
+  isVerified      Boolean   @default(false) // OTP verified
+  deleteRequestAt DateTime? // buyer requested account deletion
+  lastLoginAt     DateTime?
+  // Brute-force protection (persisted so it survives serverless instances)
+  loginAttempts   Int       @default(0)
+  lockedUntil     DateTime?
+  // TOTP two-factor authentication (staff roles)
+  totpEnabled     Boolean   @default(false)
+  totpSecret      String? // encrypted with key derived from SESSION_SECRET
+  sessionEpoch    Int       @default(0) // bump = revoke all existing sessions
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  orders          Order[]
+  reviews         Review[]
+  addresses       Address[]
+  wishlist        WishlistItem[]
+  notifications   Notification[]
+  tickets         SupportTicket[]
+  returnRequests  ReturnRequest[]
+  otps            OtpCode[]
 }
 
 // One-time codes for signup verification and password resets.
@@ -36,11 +45,14 @@ model OtpCode {
   email     String
   codeHash  String
   purpose   String // signup | reset
+  attempts  Int       @default(0) // failed verification attempts on this code
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
   user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String?
+
+  @@index([email, createdAt])
 }
 
 model Address {
@@ -57,6 +69,8 @@ model Address {
   pincode   String
   isDefault Boolean  @default(false)
   createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model WishlistItem {
@@ -71,26 +85,59 @@ model WishlistItem {
 }
 
 model Product {
-  id          String        @id @default(cuid())
-  slug        String        @unique
-  name        String
-  tagline     String?
-  description String?
-  category    String
-  material    String?
-  source      String?
-  image       String
-  unit        String        @default("L")
-  featured    Boolean       @default(false)
-  isActive    Boolean       @default(true)
-  sortOrder   Int           @default(0)
-  taxRate     Int           @default(0) // percent, tax-inclusive pricing
-  packs       String // JSON: [{id,label,sub,price,perUnit,sku?,mrp?,stock?}]
-  specs       String? // JSON: kitchen-intelligence specs
-  createdAt   DateTime      @default(now())
-  orderItems  OrderItem[]
-  reviews     Review[]
-  wishlist    WishlistItem[]
+  id           String  @id @default(cuid())
+  slug         String  @unique
+  name         String
+  tagline      String?
+  description  String?
+  category     String
+  material     String?
+  source       String?
+  image        String
+  unit         String  @default("L")
+  featured     Boolean @default(false)
+  isActive     Boolean @default(true)
+  sortOrder    Int     @default(0)
+  taxRate      Int     @default(0) // percent, tax-inclusive pricing
+  packs        String // JSON: [{id,label,sub,price,perUnit,sku?,mrp?}] — prices only
+  specs        String? // JSON: kitchen-intelligence specs
+  // Food-label compliance fields (FSSAI / 2011 labelling rules)
+  ingredients  String? // comma-separated ingredient list
+  allergens    String? // e.g. "Milk" (bilona ghee), "Mustard seeds"
+  storageNote  String? // storage instructions
+  netQty       String? // e.g. "500 ml"
+  hsnCode      String? // HSN for GST invoice
+  fssaiLicence String? // per-product licence (brand licence lives in settings)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  batches      ProductBatch[]
+  orderItems   OrderItem[]
+  reviews      Review[]
+  wishlist     WishlistItem[]
+}
+
+// SKU-level batch tracking: stock lives here (not in Product.packs JSON).
+// Allocation is FEFO (first-expiry-first-out) over active, unexpired batches.
+model ProductBatch {
+  id          String    @id @default(cuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  packId      String // matches packs[].id in Product.packs JSON
+  packLabel   String
+  sku         String
+  batchCode   String    @unique // lot number printed on the label
+  mfgDate     DateTime? // manufacturing / packing date
+  bestBefore  DateTime? // best-before date
+  qty         Int       @default(0) // units currently sellable
+  status      String    @default("active") // active | recalled | quarantined | depleted
+  note        String? // recall reason / adjustment note
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  items       OrderItem[]
+
+  @@index([productId, status])
+  @@index([bestBefore])
+  @@index([sku])
 }
 
 // Fulfillment lifecycle:
@@ -126,10 +173,15 @@ model Order {
   invoiceNo       String?   @unique
   invoiceAt       DateTime?
   createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
   items           OrderItem[]
   payments        Payment[]
   returnRequests  ReturnRequest[]
   refunds         Refund[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@index([createdAt])
 }
 
 model OrderItem {
@@ -148,29 +200,66 @@ model OrderItem {
   qtyCancelled Int      @default(0)
   qtyReturned  Int      @default(0)
   lineTotal    Int
+  // Batch allocation (set atomically at checkout; enables recall tracking)
+  batchId      String?
+  batch        ProductBatch? @relation(fields: [batchId], references: [id])
+  batchCode    String? // snapshot for invoices
+  bestBefore   DateTime? // snapshot
+
+  @@index([orderId])
+  @@index([batchId])
+  @@index([productId])
 }
 
 // Payment/transaction ledger (COD rows + gateway rows for reconciliation).
 model Payment {
-  id              String    @id @default(cuid())
-  orderId         String
-  order           Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  method          String // cod | upi | razorpay
-  gateway         String? // razorpay
-  gatewayOrderId  String?
-  gatewayPaymentId String? @unique
-  amount          Int
-  status          String // created | pending | success | failed | refunded
-  failureReason   String?
+  id               String    @id @default(cuid())
+  orderId          String
+  order            Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method           String // cod | upi | razorpay
+  gateway          String? // razorpay
+  gatewayOrderId   String?
+  gatewayPaymentId String?   @unique
+  amount           Int
+  status           String // created | pending | success | failed | refunded | partially_refunded
+  failureReason    String?
+  rawPayload       String? // last gateway payload snapshot (JSON)
   // reconciliation (admin)
-  charges         Int? // gateway processing charges
-  chargesGst      Int? // GST on charges
-  netSettlement   Int?
-  settlementDate  DateTime?
-  settlementRef   String?
-  reconciled      Boolean   @default(false)
-  createdAt       DateTime  @default(now())
-  refunds         Refund[]
+  charges          Int? // gateway processing charges
+  chargesGst       Int? // GST on charges
+  netSettlement    Int?
+  settlementDate   DateTime?
+  settlementRef    String?
+  reconciled       Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  refunds          Refund[]
+
+  @@index([orderId])
+  @@index([status])
+  @@index([gatewayPaymentId])
+}
+
+// Idempotency ledger for gateway webhooks: the event id is the primary key,
+// so a duplicate delivery can never double-apply a state change.
+model WebhookEvent {
+  id          String    @id // razorpay event id (evt_xxx)
+  type        String // payment.captured | payment.failed | refund.processed | ...
+  payload     String // raw body (JSON) for forensics
+  status      String    @default("received") // received | processed | error | duplicate
+  error       String?
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@index([type])
+  @@index([receivedAt])
+}
+
+// Atomic named counters (invoice numbering etc.) — incremented inside the
+// same transaction as the row creation, replacing the race-prone count+1.
+model Counter {
+  key String @id
+  n   Int    @default(0)
 }
 
 model ReturnRequest {
@@ -183,7 +272,7 @@ model ReturnRequest {
   type        String // return | replacement
   reason      String
   comment     String?
-  photos      String? // JSON array of upload paths
+  photos      String? // JSON array of upload URLs
   items       String // JSON: [{name,packLabel,qty}]
   status      String // requested | approved | rejected | picked_up | completed
   refundable  Int       @default(0)
@@ -191,24 +280,34 @@ model ReturnRequest {
   createdAt   DateTime  @default(now())
   processedAt DateTime?
   refunds     Refund[]
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
 }
 
 model Refund {
-  id          String    @id @default(cuid())
-  refundNo    String    @unique
-  paymentId   String?
-  payment     Payment?  @relation(fields: [paymentId], references: [id])
-  returnId    String?
-  returnReq   ReturnRequest? @relation(fields: [returnId], references: [id])
-  orderId     String
-  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  amount      Int
-  status      String // pending | approved | processing | completed | failed
-  method      String? // original | upi | bank
-  reference   String? // bank UTR / gateway refund id
-  note        String?
-  createdAt   DateTime  @default(now())
-  processedAt DateTime?
+  id              String   @id @default(cuid())
+  refundNo        String   @unique
+  paymentId       String?
+  payment         Payment? @relation(fields: [paymentId], references: [id])
+  returnId        String?
+  returnReq       ReturnRequest? @relation(fields: [returnId], references: [id])
+  orderId         String
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount          Int
+  status          String // pending | approved | processing | completed | failed
+  method          String? // original | upi | bank
+  gateway         String? // razorpay | manual
+  gatewayRefundId String? // rfnd_xxx
+  reference       String? // bank UTR / gateway refund id
+  note            String?
+  createdAt       DateTime @default(now())
+  processedAt     DateTime?
+
+  @@index([orderId])
+  @@index([paymentId])
+  @@index([status])
 }
 
 model Coupon {
@@ -230,12 +329,14 @@ model Notification {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      String // order | shipment | delivery | cancellation | refund | return | account | ticket | system
+  type      String // order | shipment | delivery | cancellation | refund | return | account | ticket | system | recall
   title     String
   body      String
   link      String?
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model SupportTicket {
@@ -254,6 +355,9 @@ model SupportTicket {
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt
   messages   TicketMessage[]
+
+  @@index([status])
+  @@index([assignedTo])
 }
 
 model TicketMessage {
@@ -264,6 +368,8 @@ model TicketMessage {
   authorName String
   body       String
   createdAt  DateTime      @default(now())
+
+  @@index([ticketId])
 }
 
 model AuditLog {
@@ -278,6 +384,10 @@ model AuditLog {
   after     String? // JSON snapshot
   ip        String?
   createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@index([actorId])
 }
 
 model Review {
@@ -291,13 +401,44 @@ model Review {
   rating    Int // 1..5
   title     String
   body      String
-  photos    String? // JSON array of upload paths
+  photos    String? // JSON array of upload URLs
   verified  Boolean  @default(false)
   approved  Boolean  @default(true)
   createdAt DateTime @default(now())
+
+  @@index([productId])
 }
 
 model Setting {
   key   String @id
   value String // JSON
+}
+
+// Configurable transactional email templates ({{var}} substitution).
+// Seeded with defaults; editable by Super Admin (Communications settings).
+model EmailTemplate {
+  key       String   @id // otp | order_confirmed | payment_confirmed | dispatched | delivered | cancelled | refund | password_reset
+  name      String
+  subject   String // may contain {{vars}}
+  body      String // HTML, may contain {{vars}}
+  active    Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+
+// Outbox / delivery log for every transactional email attempt.
+model EmailLog {
+  id          String   @id @default(cuid())
+  toEmail     String
+  templateKey String
+  subject     String
+  status      String // sent | failed | skipped
+  providerId  String? // Resend email id
+  error       String?
+  vars        String? // JSON of substitution values (debug)
+  createdAt   DateTime @default(now())
+
+  @@index([toEmail, createdAt])
+  @@index([templateKey])
+  @@index([createdAt])
 }

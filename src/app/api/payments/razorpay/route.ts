@@ -1,21 +1,24 @@
-// Razorpay checkout flow (Section 4): create a gateway order for an
-// existing Dhara order, verify the payment callback signature, and receive
-// webhooks. Duplicate prevention: a payment row flips to success exactly
-// once; webhook and verify both converge on the same guard.
+// Razorpay checkout flow: create a gateway order for an existing Dhara
+// order and verify the payment callback signature. The webhook receiver
+// lives at POST /api/webhooks/razorpay (this file no longer receives
+// webhooks). Duplicate prevention and atomic transitions are handled by
+// the shared state machine in lib/server/payments.
+// In development without Razorpay keys, a clearly-marked SIMULATION mode
+// lets the full lifecycle be tested end-to-end (never in production).
 import { db } from "@/lib/db";
-import { json, guarded, requireUser, getSessionUser } from "@/lib/server/auth";
+import { json, guarded, requireUser } from "@/lib/server/auth";
 import {
   razorpayEnabled,
   createRzpOrder,
   verifyPaymentSignature,
-  verifyWebhookSignature,
 } from "@/lib/server/razorpay";
-import { notify } from "@/lib/server/notify";
+import { markPaymentCaptured } from "@/lib/server/payments";
+import { env } from "@/lib/env";
 import { audit } from "@/lib/server/audit";
-import { nextInvoiceNo } from "@/lib/server/orders";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 
-/** POST /api/payments/razorpay/order — create gateway order. */
+/** POST /api/payments/razorpay?action=order — create gateway order (or simulated one). */
 export async function POST(req: Request) {
   return guarded(async () => {
     const user = await requireUser();
@@ -28,12 +31,13 @@ export async function POST(req: Request) {
       .safeParse(await req.json().catch(() => null));
     if (!body.success) return json({ error: "Order required" }, 400);
 
+    // Payment retry: allow both payment_pending and payment_failed orders.
     const order = await db.order.findFirst({
       where: { id: body.data.orderId, userId: user.id },
       include: { payments: true },
     });
     if (!order) return json({ error: "Order not found" }, 404);
-    if (order.status !== "payment_pending")
+    if (!["payment_pending", "payment_failed"].includes(order.status))
       return json({ error: "This order is not awaiting payment" }, 409);
 
     const payment = order.payments.find((p) => p.method === "razorpay");
@@ -41,8 +45,24 @@ export async function POST(req: Request) {
     if (payment.status === "success")
       return json({ error: "This order is already paid" }, 409);
 
-    if (!razorpayEnabled())
-      return json({ error: "Online payments are not configured on this store" }, 503);
+    // SIMULATION MODE (dev only, no Razorpay keys configured).
+    if (!razorpayEnabled()) {
+      if (!env.paymentSimulation)
+        return json({ error: "Online payments are not configured on this store" }, 503);
+      const simOrderId = `sim_${randomBytes(8).toString("hex")}`;
+      await db.payment.update({
+        where: { id: payment.id },
+        data: { gatewayOrderId: simOrderId, status: "pending" },
+      });
+      return json({
+        mode: "simulation",
+        gatewayOrderId: simOrderId,
+        amountPaise: order.total * 100,
+        currency: "INR",
+        orderNo: order.orderNo,
+        customer: { name: order.customerName, email: order.email, contact: order.phone },
+      });
+    }
 
     const rzp = await createRzpOrder(order.total, order.orderNo);
     await db.payment.update({
@@ -53,7 +73,8 @@ export async function POST(req: Request) {
       after: { gatewayOrderId: rzp.id, amount: order.total },
     });
     return json({
-      keyId: process.env.RAZORPAY_KEY_ID,
+      mode: "razorpay",
+      keyId: env.RAZORPAY_KEY_ID,
       gatewayOrderId: rzp.id,
       amountPaise: rzp.amount,
       currency: rzp.currency,
@@ -81,95 +102,27 @@ export async function PATCH(req: Request) {
 
     const payment = await db.payment.findFirst({
       where: { gatewayOrderId: body.data.razorpay_order_id },
-      include: { order: true },
     });
     if (!payment) return json({ error: "Unknown gateway order" }, 404);
-    if (payment.order.userId !== user.id) return json({ error: "Not your payment" }, 403);
-    if (payment.status === "success") return json({ ok: true, already: true }); // duplicate prevention
-
     const order = await db.order.findUnique({ where: { id: payment.orderId } });
     if (!order) return json({ error: "Order missing" }, 404);
+    if (order.userId !== user.id) return json({ error: "Not your payment" }, 403);
 
-    await db.payment.update({
-      where: { id: payment.id },
-      data: {
-        gatewayPaymentId: body.data.razorpay_payment_id,
-        status: "success",
-        netSettlement: payment.amount, // gateway charges reconciled later
-      },
+    const result = await markPaymentCaptured({
+      gatewayPaymentId: body.data.razorpay_payment_id,
+      gatewayOrderId: body.data.razorpay_order_id,
     });
+    if (!result.ok) return json({ error: "Payment could not be recorded" }, 400);
 
-    const invoiceNo = order.invoiceNo ?? (await nextInvoiceNo());
-    await db.order.update({
-      where: { id: order.id },
-      data: { status: "placed", invoiceNo, invoiceAt: new Date() },
-    });
-
-    await notify(
-      user.id,
-      "order",
-      `Payment received for ${order.orderNo}`,
-      `₹${payment.amount} paid successfully. Invoice ${invoiceNo}.`
-    );
     await audit(user, "payment.verify.success", "payment", payment.id, {
       before: { status: payment.status },
       after: { status: "success", paymentId: body.data.razorpay_payment_id },
     });
-    return json({ ok: true });
+    return json({ ok: true, already: result.already });
   });
 }
 
-/** PUT — webhook receiver (payment.captured / payment.failed). */
-export async function PUT(req: Request) {
-  return guarded(async () => {
-    const raw = await req.text();
-    const signature = req.headers.get("x-razorpay-signature") ?? "";
-    if (!verifyWebhookSignature(raw, signature))
-      return json({ error: "Invalid webhook signature" }, 400);
-
-    const event = JSON.parse(raw) as {
-      event: string;
-      payload?: { payment?: { entity?: { id?: string; order_id?: string; error_description?: string } } };
-    };
-    const entity = event.payload?.payment?.entity;
-    if (event.event === "payment.captured" && entity?.order_id) {
-      const payment = await db.payment.findFirst({
-        where: { gatewayOrderId: entity.order_id },
-        include: { order: true },
-      });
-      if (payment && payment.status !== "success") {
-        const order = payment.order;
-        const invoiceNo = order.invoiceNo ?? (await nextInvoiceNo());
-        await db.payment.update({
-          where: { id: payment.id },
-          data: { gatewayPaymentId: entity.id, status: "success" },
-        });
-        await db.order.update({
-          where: { id: order.id },
-          data: { status: "placed", invoiceNo, invoiceAt: new Date() },
-        });
-        await notify(order.userId, "order", `Payment received for ${order.orderNo}`, `₹${payment.amount} paid.`);
-        await audit(null, "payment.webhook.captured", "payment", payment.id);
-      }
-    } else if (event.event === "payment.failed" && entity?.order_id) {
-      const payment = await db.payment.findFirst({
-        where: { gatewayOrderId: entity.order_id },
-        include: { order: true },
-      });
-      if (payment && payment.status !== "success") {
-        await db.payment.update({
-          where: { id: payment.id },
-          data: { status: "failed", failureReason: entity.error_description ?? "payment failed" },
-        });
-        await db.order.update({
-          where: { id: payment.orderId },
-          data: { status: "payment_failed" },
-        });
-        await notify(payment.order.userId, "system", `Payment failed for ${payment.order.orderNo}`, "You can retry the payment from your orders.");
-        await audit(null, "payment.webhook.failed", "payment", payment.id);
-      }
-    }
-    void getSessionUser;
-    return json({ ok: true });
-  });
+/** DELETE is unused — retained hook for future payment cancellation. */
+export async function DELETE() {
+  return json({ error: "Not supported" }, 405);
 }

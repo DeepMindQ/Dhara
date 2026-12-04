@@ -1,21 +1,28 @@
-// Checkout (Section 1 + 3 + 8): server-computed pricing with real-time
-// stock validation and reservation, address selection, coupon validation,
-// GST computation, payment ledger rows and lifecycle notifications.
+// Checkout: server-computed pricing, FEFO batch allocation with atomic
+// stock reservation, coupon validation with atomic usage increment, atomic
+// invoice numbering, payment ledger rows and lifecycle notifications —
+// all inside ONE database transaction (no oversell, no dangling rows).
 import { db } from "@/lib/db";
 import { getSessionUser, json, guarded } from "@/lib/server/auth";
 import {
   orderNo,
   packsOf,
-  reserveStock,
   shippingFor,
   validateCoupon,
   taxIncluded,
   expectedDelivery,
   nextInvoiceNo,
 } from "@/lib/server/orders";
+import {
+  planAndReserveBatches,
+  InsufficientStockError,
+  StockConflictError,
+} from "@/lib/server/inventory";
 import { notify } from "@/lib/server/notify";
+import { sendTemplateEmail } from "@/lib/server/email";
 import { audit } from "@/lib/server/audit";
-import { razorpayEnabled } from "@/lib/server/razorpay";
+import { getSettings } from "@/lib/server/settings";
+import { env } from "@/lib/env";
 import { z } from "zod";
 
 const itemSchema = z.object({
@@ -43,8 +50,12 @@ export async function POST(req: Request) {
     if (!parsed.success)
       return json({ error: "Please check the delivery details and try again" }, 400);
     const input = parsed.data;
-    if (input.paymentMethod === "razorpay" && !razorpayEnabled())
-      return json({ error: "Online payments are not enabled yet — please choose COD or UPI on delivery" }, 400);
+    const onlineAllowed = env.razorpayEnabled || env.paymentSimulation;
+    if (input.paymentMethod === "razorpay" && !onlineAllowed)
+      return json(
+        { error: "Online payments are not enabled yet — please choose COD or UPI on delivery" },
+        400
+      );
 
     // Resolve every line against the live catalog so prices are computed
     // server-side (never trust client totals).
@@ -52,6 +63,7 @@ export async function POST(req: Request) {
     let taxTotal = 0;
     const lines: {
       productId: string;
+      packId: string;
       name: string;
       packLabel: string;
       sku: string | null;
@@ -71,19 +83,13 @@ export async function POST(req: Request) {
       const packs = packsOf(product);
       const pack = packs.find((p) => p.id === it.packId);
       if (!pack) return json({ error: `Unknown pack for ${product.name}` }, 400);
-      if (typeof pack.stock === "number" && pack.stock < it.qty)
-        return json(
-          {
-            error: `Only ${pack.stock} left of ${product.name} (${pack.label}) — please reduce the quantity`,
-          },
-          409
-        );
       const lineTotal = pack.price * it.qty;
       const tax = taxIncluded(lineTotal, product.taxRate);
       subtotal += lineTotal;
       taxTotal += tax;
       lines.push({
         productId: product.id,
+        packId: it.packId,
         name: product.name,
         packLabel: pack.label,
         sku: pack.sku ?? null,
@@ -100,9 +106,12 @@ export async function POST(req: Request) {
     let discount = 0;
     let couponCode: string | null = null;
     let couponId: string | undefined;
+    let couponMaxUses: number | null = null;
     if (input.couponCode) {
       const c = await validateCoupon(input.couponCode, subtotal);
       if (c.ok) {
+        const row = await db.coupon.findUnique({ where: { id: c.couponId! } });
+        couponMaxUses = row?.maxUses ?? null;
         couponCode = input.couponCode;
         discount = c.discount;
         couponId = c.couponId;
@@ -114,21 +123,55 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     const total = subtotal + shipping - discount;
     const status = input.paymentMethod === "razorpay" ? "payment_pending" : "placed";
-
-    // Reserve stock (real-time inventory, Section 8).
-    try {
-      await reserveStock(input.items);
-    } catch (e) {
-      return json({ error: (e as Error).message }, 409);
-    }
-
-    const invoiceNo = status === "placed" ? await nextInvoiceNo() : null;
     const eta = await expectedDelivery();
+    const settings = await getSettings();
 
-    const order = await (async () => {
-      for (let i = 0; i < 3; i++) {
-        try {
-          return await db.order.create({
+    // ONE transaction: batch reservation → invoice number → coupon usage →
+    // order + items (with batch snapshots) + payment row. Any conflict
+    // rolls everything back — no oversell, no partial orders.
+    const createOrder = async () =>
+      db.$transaction(
+        async (tx) => {
+          const allocations = await planAndReserveBatches(
+            tx,
+            input.items,
+            settings.minShelfLifeDays
+          );
+
+          const invoiceNo = status === "placed" ? await nextInvoiceNo(tx) : null;
+
+          if (couponId) {
+            const used = await tx.coupon.updateMany({
+              where: {
+                id: couponId,
+                active: true,
+                ...(couponMaxUses ? { usedCount: { lt: couponMaxUses } } : {}),
+              },
+              data: { usedCount: { increment: 1 } },
+            });
+            if (used.count === 0) throw new Error("This code just reached its usage limit");
+          }
+
+          // One order item per (line, batch) slice — exact recall traceability.
+          const itemRows = allocations.flatMap((alloc) => {
+            const line = lines.find((l) => l.productId === alloc.productId && l.packId === alloc.packId)!;
+            return alloc.slices.map((slice) => ({
+              productId: line.productId,
+              name: line.name,
+              packLabel: line.packLabel,
+              sku: line.sku,
+              mrp: line.mrp,
+              taxRate: line.taxRate,
+              unitPrice: line.unitPrice,
+              qty: slice.qty,
+              lineTotal: line.unitPrice * slice.qty,
+              batchId: slice.batchId,
+              batchCode: slice.batchCode,
+              bestBefore: slice.bestBefore,
+            }));
+          });
+
+          return await tx.order.create({
             data: {
               orderNo: orderNo(),
               userId: user?.id ?? null,
@@ -149,42 +192,31 @@ export async function POST(req: Request) {
               status,
               expectedDelivery: eta,
               ...(invoiceNo ? { invoiceNo, invoiceAt: new Date() } : {}),
-              items: {
-                create: lines.map((l) => ({
-                  productId: l.productId,
-                  name: l.name,
-                  packLabel: l.packLabel,
-                  sku: l.sku,
-                  mrp: l.mrp,
-                  taxRate: l.taxRate,
-                  unitPrice: l.unitPrice,
-                  qty: l.qty,
-                  lineTotal: l.lineTotal,
-                })),
-              },
+              items: { create: itemRows },
               payments: {
                 create: {
                   method: input.paymentMethod,
                   gateway: input.paymentMethod === "razorpay" ? "razorpay" : null,
                   amount: total,
-                  status: input.paymentMethod === "razorpay" ? "created" : input.paymentMethod === "cod" ? "pending" : "pending",
+                  status: "pending",
                 },
               },
             },
             include: { items: true, payments: true },
           });
-        } catch (e) {
-          if (i === 2) throw e;
-        }
-      }
-      throw new Error("unreachable");
-    })();
+        },
+        { timeout: 20000, maxWait: 10000 }
+      );
 
-    if (couponId) {
-      await db.coupon.update({
-        where: { id: couponId },
-        data: { usedCount: { increment: 1 } },
-      });
+    let order;
+    try {
+      order = await createOrder();
+    } catch (e) {
+      if (e instanceof InsufficientStockError || e instanceof StockConflictError)
+        return json({ error: (e as Error).message, retry: true }, 409);
+      if (String((e as Error)?.message).includes("usage limit"))
+        return json({ error: "This code just reached its usage limit" }, 409);
+      throw e;
     }
 
     await notify(
@@ -195,6 +227,16 @@ export async function POST(req: Request) {
         ? `Thank you! Your order of ₹${total} is confirmed and will reach you by ${eta.toDateString()}.`
         : `Your order of ₹${total} is awaiting payment.`
     );
+    // Transactional order-confirmation email (COD/UPI orders; Razorpay
+    // orders send it after payment confirmation instead).
+    if (status === "placed") {
+      void sendTemplateEmail(order.email ?? user?.email, "order_confirmed", {
+        orderNo: order.orderNo,
+        total: `₹${total}`,
+        eta: eta.toDateString(),
+        name: order.customerName,
+      }).catch(() => undefined);
+    }
     await audit(null, "order.create", "order", order.id, {
       after: { orderNo: order.orderNo, total, paymentMethod: input.paymentMethod },
     });
@@ -209,13 +251,20 @@ export async function POST(req: Request) {
         discount,
         taxTotal,
         total: order.total,
-        itemCount: lines.reduce((n, l) => n + l.qty, 0),
+        itemCount: itemCountOf(order),
         status: order.status,
         expectedDelivery: eta,
+        paymentMode: input.paymentMethod === "razorpay"
+          ? env.razorpayEnabled ? "razorpay" : "simulation"
+          : "manual",
       },
       201
     );
   });
+}
+
+function itemCountOf(order: { items: { qty: number }[] }) {
+  return order.items.reduce((n, i) => n + i.qty, 0);
 }
 
 export async function GET() {

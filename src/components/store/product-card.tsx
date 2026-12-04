@@ -20,11 +20,21 @@ function ProductCard({ product }: { product: Product }) {
   const [adding, setAdding] = React.useState(false);
   const pack: Pack | undefined = product.packs[packIdx];
   const rating = React.useMemo(() => ratingFor(product.slug), [product.slug]);
-  const low = LOW_STOCK[product.slug];
+  // Live batch inventory (server mode) drives the badge; the static export
+  // falls back to the marketing copy.
+  const liveStock = pack?.stock;
+  const low =
+    liveStock !== undefined
+      ? liveStock > 0 && liveStock <= 5
+        ? liveStock
+        : null
+      : LOW_STOCK[product.slug];
+  const soldOut = liveStock !== undefined && liveStock <= 0;
 
   if (!pack) return null;
 
   const handleAdd = () => {
+    if (soldOut) return;
     add(product, pack, 1);
     setAdding(true);
     toast.success(`${product.name} · ${pack.label} added to basket`, {
@@ -67,7 +77,11 @@ function ProductCard({ product }: { product: Product }) {
             Save {formatINR(pack.save)}
           </Badge>
         ) : null}
-        {low ? (
+        {soldOut ? (
+          <span className="absolute left-3 top-[3.6rem] inline-flex items-center gap-1 rounded-full bg-coral/90 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
+            Out of stock
+          </span>
+        ) : low ? (
           <span className="absolute left-3 top-[3.6rem] inline-flex items-center gap-1 rounded-full bg-espresso-deep/90 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-gold backdrop-blur-sm">
             <Flame className="h-3 w-3" aria-hidden="true" />
             Only {low} left

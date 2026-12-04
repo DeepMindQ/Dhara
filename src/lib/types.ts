@@ -32,6 +32,13 @@ export type Product = {
   sortOrder: number;
   packs: Pack[];
   specs?: Specs;
+  // Food-label compliance (FSSAI labelling rules)
+  ingredients?: string;
+  allergens?: string;
+  storageNote?: string;
+  netQty?: string;
+  hsnCode?: string;
+  fssaiLicence?: string;
 };
 
 export type CartItem = {

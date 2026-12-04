@@ -27,17 +27,24 @@ export type Specs = {
 export type CatalogItem = {
   slug: string;
   name: string;
-  tagline: string;
-  description: string;
+  tagline: string | null;
+  description: string | null;
   category: "oils" | "ghee" | "sweeteners" | "pantry";
-  material: string;
-  source: string;
+  material: string | null;
+  source: string | null;
   image: string;
   unit: string;
   featured: boolean;
   sortOrder: number;
   packs: Pack[];
-  specs: Specs;
+  specs?: Specs;
+  // Food-label compliance (present on DB products; optional on catalog items)
+  ingredients?: string;
+  allergens?: string;
+  storageNote?: string;
+  netQty?: string;
+  hsnCode?: string;
+  fssaiLicence?: string;
 };
 
 const oilPacks = (
