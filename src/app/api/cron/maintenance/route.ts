@@ -4,17 +4,20 @@
 //   • marks batches past their best-before date as depleted so they can
 //     never be allocated (belt-and-braces; the FEFO query already excludes them)
 //   • expires stale OTP codes (housekeeping)
-// Auth: ?secret= or Authorization: Bearer <CRON_SECRET> when configured.
+// Production requires Authorization: Bearer <CRON_SECRET>. Query secrets are development-only.
 import { db } from "@/lib/db";
 import { sweepAbandonedPayments } from "@/lib/server/payments";
 import { env } from "@/lib/env";
 import { json } from "@/lib/server/auth";
 
 export async function GET(req: Request) {
+  if ((env.isProduction || env.appEnv === "production") && !env.CRON_SECRET) {
+    return json({ error: "Maintenance scheduler is not configured" }, 503);
+  }
   if (env.CRON_SECRET) {
     const url = new URL(req.url);
     const provided =
-      url.searchParams.get("secret") ??
+      (env.isProduction || env.appEnv === "production" ? null : url.searchParams.get("secret")) ??
       (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
     if (provided !== env.CRON_SECRET) return json({ error: "Unauthorized" }, 401);
   }
