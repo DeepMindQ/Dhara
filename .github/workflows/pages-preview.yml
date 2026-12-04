@@ -36,7 +36,7 @@ jobs:
         run: |
           test -s out/index.html
           test -f out/.nojekyll
-          ! grep -q 'DEVELOPMENT PREVIEW — catalogue' out/index.html
+          if grep -q 'DEVELOPMENT PREVIEW — catalogue' out/index.html; then echo 'Unexpected preview banner'; exit 1; fi
           grep -q 'noindex' out/index.html
           test ! -d out/api
           printf '%s\n' "${{ github.event.workflow_run.head_sha }}" > out/revision.txt
