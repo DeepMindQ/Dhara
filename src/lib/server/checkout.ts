@@ -1,0 +1,287 @@
+// Checkout: server-computed pricing, FEFO batch allocation with atomic
+// stock reservation, coupon validation with atomic usage increment, atomic
+// invoice numbering, payment ledger rows and lifecycle notifications —
+// all inside ONE database transaction (no oversell, no dangling rows).
+import { db } from "@/lib/db";
+import { json, type SessionUser } from "@/lib/server/auth";
+import {
+  orderNo,
+  packsOf,
+  shippingFor,
+  validateCoupon,
+  expectedDelivery,
+  nextInvoiceNo,
+} from "@/lib/server/orders";
+import {
+  planAndReserveBatches,
+  InsufficientStockError,
+  StockConflictError,
+} from "@/lib/server/inventory";
+import { notify } from "@/lib/server/notify";
+import { queueBusinessEmail } from "@/lib/server/outbox";
+import { audit } from "@/lib/server/audit";
+import { getSettings } from "@/lib/server/settings";
+import { env } from "@/lib/env";
+import { z } from "zod";
+import { createHash } from "node:crypto";
+import { isServiceablePin } from "@/lib/server/serviceability";
+import { orderMoney } from "@/lib/server/order-money";
+import {paise,validMoney,sumPaise} from "@/lib/money";
+
+const itemSchema = z.object({
+  productId: z.string().min(1),
+  packId: z.string().min(1),
+  qty: z.number().int().min(1).max(20),
+});
+
+const orderSchema = z.object({
+  customerName: z.string().trim().min(2).max(80),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/),
+  email: z.string().trim().email().optional().or(z.literal("")),
+  address: z.string().trim().min(10).max(300),
+  city: z.string().trim().min(2).max(60),
+  pincode: z.string().trim().regex(/^\d{6}$/),
+  notes: z.string().trim().max(500).optional().or(z.literal("")),
+  paymentMethod: z.enum(["cod", "upi", "razorpay"]),
+  couponCode: z.string().trim().uppercase().optional().or(z.literal("")),
+  items: z.array(itemSchema).min(1).max(30),
+});
+
+export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"|"email"|"role">|null,offline?:{actor:SessionUser;source:"phone"|"whatsapp"|"walk_in"}) {
+    const parsed = orderSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success)
+      return json({ error: "Please check the delivery details and try again" }, 400);
+    const input = parsed.data;
+    const checkoutKey = req.headers.get("idempotency-key");
+    if (checkoutKey && !/^[A-Za-z0-9_-]{16,100}$/.test(checkoutKey)) return json({error:"Invalid checkout key"},400);
+    if (!offline && env.isProduction && (!user || user.role !== "CUSTOMER")) return json({error:"Sign in with a verified customer account before checkout"},401);
+    if ((offline||env.isProduction) && !checkoutKey) return json({error:"Checkout key required"},400);
+    if(offline&&input.paymentMethod==="razorpay")return json({error:"Offline order must use COD or UPI on delivery"},400);
+    if (input.paymentMethod === "razorpay" && !user) return json({error:"Sign in before online payment"},401);
+    const checkoutHash = createHash("sha256").update(JSON.stringify(offline?{input,source:offline.source,customer:user?.id??null}:input)).digest("hex");
+    const offlineKey=offline&&checkoutKey?offline.actor.id+":"+checkoutKey:null;
+    const existing = offlineKey?await db.order.findUnique({where:{offlineKey},include:{items:true}}):user && checkoutKey ? await db.order.findUnique({where:{userId_checkoutKey:{userId:user.id,checkoutKey}},include:{items:true}}) : null;
+    if (existing) {
+      if (existing.checkoutHash !== checkoutHash) return json({error:"Checkout key already used for a different basket"},409);
+      return checkoutResponse(existing, true);
+    }
+    const onlineAllowed = env.razorpayEnabled || env.paymentSimulation;
+    if (input.paymentMethod === "razorpay" && !onlineAllowed)
+      return json(
+        { error: "Online payments are not enabled yet — please choose COD or UPI on delivery" },
+        400
+      );
+
+    // Resolve every line against the live catalog so prices are computed
+    // server-side (never trust client totals).
+    let subtotal = 0;
+    const lines: {
+      productId: string;
+      packId: string;
+      name: string;
+      packLabel: string;
+      sku: string | null;
+      mrp: number | null;
+      taxRate: number;
+      unitPrice: number;
+      qty: number;
+      lineTotal: number;
+    }[] = [];
+
+    for (const it of input.items) {
+      const product = await db.product.findFirst({
+        where: { OR: [{ id: it.productId }, { slug: it.productId }] },
+      });
+      if (!product || !product.isActive)
+        return json({ error: `Not available: ${it.productId}` }, 400);
+      const packs = packsOf(product);
+      const pack = packs.find((p) => p.id === it.packId);
+      if (!pack) return json({ error: `Unknown pack for ${product.name}` }, 400);
+      if (!validMoney(pack.price) || pack.price < 0.01 || pack.price > 1000000) return json({error:"Product price unavailable"},409);
+      const prior = lines.find(l=>l.productId===product.id && l.packId===it.packId);
+      if (prior) return json({error:"Duplicate product pack; combine quantities before checkout"},400);
+      const lineTotal = paise(pack.price)*it.qty/100;
+      lines.push({
+        productId: product.id,
+        packId: it.packId,
+        name: product.name,
+        packLabel: pack.label,
+        sku: pack.sku ?? null,
+        mrp: typeof pack.mrp === "number" ? pack.mrp : null,
+        taxRate: product.taxRate,
+        unitPrice: pack.price,
+        qty: it.qty,
+        lineTotal,
+      });
+    }
+
+    subtotal=sumPaise(lines.map(l=>l.lineTotal))/100;
+    const shipping = await shippingFor(subtotal);
+
+    let discount = 0;
+    let couponCode: string | null = null;
+    let couponId: string | undefined;
+    let couponMaxUses: number | null = null;
+    if (input.couponCode) {
+      const c = await validateCoupon(input.couponCode, subtotal);
+      if (c.ok) {
+        const row = await db.coupon.findUnique({ where: { id: c.couponId! } });
+        couponMaxUses = row?.maxUses ?? null;
+        couponCode = input.couponCode;
+        discount = c.discount;
+        couponId = c.couponId;
+      } else {
+        return json({ error: c.error ?? "Coupon not valid" }, 400);
+      }
+    }
+
+    const money = orderMoney(lines,discount,shipping);
+    const taxTotal = money.merchandiseTaxPaise/100;
+    const total = money.totalPaise/100;
+    if(total<=0 || money.totalPaise>2147483647) return json({error:"Order amount outside supported range"},400);
+    const status = input.paymentMethod === "razorpay" ? "payment_pending" : "placed";
+    const eta = await expectedDelivery();
+    const settings = await getSettings();
+    if (!isServiceablePin(input.pincode,settings.deliveryPinPrefixes,env.isProduction)) return json({error:"Delivery is not available for this PIN code"},400);
+    if (input.paymentMethod === "cod" && !settings.codEnabled) return json({error:"Cash on delivery is unavailable"},400);
+    let replayed = false;
+
+    // ONE transaction: batch reservation → invoice number → coupon usage →
+    // order + items (with batch snapshots) + payment row. Any conflict
+    // rolls everything back — no oversell, no partial orders.
+    const createOrder = async () =>
+      db.$transaction(
+        async (tx) => {
+          if(offlineKey){
+            await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${offlineKey}))`;
+            const prior=await tx.order.findUnique({where:{offlineKey},include:{items:true,payments:true}});
+            if(prior){if(prior.checkoutHash!==checkoutHash)throw json({error:"Offline key already used for a different order"},409);replayed=true;return prior;}
+          }else if (user && checkoutKey) {
+            await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${user.id + ":" + checkoutKey}))`;
+            const prior = await tx.order.findUnique({where:{userId_checkoutKey:{userId:user.id,checkoutKey}},include:{items:true,payments:true}});
+            if (prior) {
+              if (prior.checkoutHash !== checkoutHash) throw json({error:"Checkout key already used for a different basket"},409);
+              replayed = true; return prior;
+            }
+          }
+          const allocations = await planAndReserveBatches(
+            tx,
+            lines.map(({productId,packId,qty})=>({productId,packId,qty})).sort((a,b)=>(a.productId+":"+a.packId).localeCompare(b.productId+":"+b.packId)),
+            settings.minShelfLifeDays
+          );
+
+          const invoiceNo = status === "placed" ? await nextInvoiceNo(tx) : null;
+
+          if (couponId) {
+            await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${couponId} FOR UPDATE`;
+            const fresh = await validateCoupon(couponCode!, subtotal, tx);
+            if (!fresh.ok || fresh.discount !== discount || fresh.couponId !== couponId) throw new Error("This code just reached its usage limit or changed");
+            const used = await tx.coupon.updateMany({
+              where: {
+                id: couponId,
+                active: true,
+                ...(couponMaxUses ? { usedCount: { lt: couponMaxUses } } : {}),
+              },
+              data: { usedCount: { increment: 1 } },
+            });
+            if (used.count === 0) throw new Error("This code just reached its usage limit");
+          }
+
+          // One order item per (line, batch) slice — exact recall traceability.
+          const itemRows = allocations.flatMap((alloc) => {
+            const line = lines.find((l) => l.productId === alloc.productId && l.packId === alloc.packId)!;
+            return alloc.slices.map((slice) => ({
+              productId: line.productId,
+              name: line.name,
+              packLabel: line.packLabel,
+              sku: line.sku,
+              mrp: line.mrp,
+              taxRate: line.taxRate,
+              unitPrice: line.unitPrice,
+              qty: slice.qty,
+              lineTotal: paise(line.unitPrice)*slice.qty/100,
+              batchId: slice.batchId,
+              batchCode: slice.batchCode,
+              bestBefore: slice.bestBefore,
+            }));
+          });
+
+          const created=await tx.order.create({
+            data: {
+              orderNo: orderNo(),
+              userId: user?.id ?? null,
+              source:offline?.source??"website",
+              offlineKey,
+              checkoutKey: !offline&&user ? checkoutKey : null,
+              checkoutHash: (offline||user) && checkoutKey ? checkoutHash : null,
+              customerName: input.customerName,
+              phone: input.phone,
+              email: input.email || user?.email || null,
+              address: input.address,
+              city: input.city,
+              pincode: input.pincode,
+              notes: input.notes || null,
+              paymentMethod: input.paymentMethod,
+              couponCode,
+              subtotal,
+              shipping,
+              discount,
+              taxTotal,
+              financialSnapshot: JSON.stringify(money),
+              total,
+              status,
+              expectedDelivery: eta,
+              ...(invoiceNo ? { invoiceNo, invoiceAt: new Date() } : {}),
+              items: { create: itemRows },
+              payments: {
+                create: {
+                  method: input.paymentMethod,
+                  gateway: input.paymentMethod === "razorpay" ? "razorpay" : null,
+                  amount: total,
+                  status: "pending",
+                },
+              },
+            },
+            include: { items: true, payments: true },
+          });
+          await tx.orderEvent.create({data:{orderId:created.id,kind:"created",status,actorName:offline?.actor.name??"Customer"}});
+          if(status==="placed") await queueBusinessEmail(tx,"order:"+created.id,created.email,"order_confirmed",{orderNo:created.orderNo,total:`₹${total}`,eta:eta.toDateString(),name:created.customerName,items:String(itemCountOf(created))});
+          return created;
+        },
+        { timeout: 20000, maxWait: 10000 }
+      );
+
+    let order;
+    try {
+      order = await createOrder();
+    } catch (e) {
+      if (e instanceof InsufficientStockError || e instanceof StockConflictError)
+        return json({ error: (e as Error).message, retry: true }, 409);
+      if (String((e as Error)?.message).includes("usage limit"))
+        return json({ error: "This code just reached its usage limit" }, 409);
+      throw e;
+    }
+
+    if (replayed) return checkoutResponse(order,true);
+    await notify(
+      user?.id,
+      status === "placed" ? "order" : "system",
+      status === "placed" ? `Order ${order.orderNo} placed` : `Complete payment for ${order.orderNo}`,
+      status === "placed"
+        ? `Thank you! Your order of ₹${total} is confirmed and will reach you by ${eta.toDateString()}.`
+        : `Your order of ₹${total} is awaiting payment.`
+    );
+    await audit(offline?.actor??null, "order.create", "order", order.id, {
+      after: { orderNo: order.orderNo, total, paymentMethod: input.paymentMethod },
+    });
+
+    return checkoutResponse(order,false);
+}
+function checkoutResponse(order: {id:string;orderNo:string;subtotal:number;shipping:number;discount:number;taxTotal:number;total:number;status:string;expectedDelivery:Date|null;paymentMethod:string;items:{qty:number}[]}, replayed:boolean) {
+  return json({ok:true,orderId:order.id,orderNo:order.orderNo,subtotal:order.subtotal,shipping:order.shipping,discount:order.discount,taxTotal:order.taxTotal,total:order.total,itemCount:itemCountOf(order),status:order.status,expectedDelivery:order.expectedDelivery,paymentMode:order.paymentMethod==="razorpay"?(env.razorpayEnabled?"razorpay":"simulation"):"manual",replayed},replayed?200:201);
+}
+
+function itemCountOf(order: { items: { qty: number }[] }) {
+  return order.items.reduce((n, i) => n + i.qty, 0);
+}
+

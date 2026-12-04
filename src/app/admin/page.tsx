@@ -137,8 +137,8 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
   const modules=me.modules??[];
   const entries=[
     {id:"overview",label:"Overview",module:"dashboard",group:"Workspace",node:<Overview onNavigate={navigate}/>},
-    {id:"orders",label:"Orders",module:"orders",group:"Commerce",node:<OrdersTab initialStatus={target.status} initialQuery={target.query}/>},
-    {id:"fulfilment",label:"Fulfilment & dispatch",module:"orders",group:"Commerce",node:<OrdersTab fulfilment initialStatus={target.status} initialQuery={target.query}/>},
+    {id:"orders",label:"Orders",module:"orders",group:"Commerce",node:<OrdersTab canManage={me.role!=="FINANCE"} initialStatus={target.status} initialQuery={target.query}/>},
+    {id:"fulfilment",label:"Fulfilment & dispatch",module:"orders",group:"Commerce",node:<OrdersTab fulfilment canManage={me.role!=="FINANCE"} initialStatus={target.status} initialQuery={target.query}/>},
     {id:"products",label:"Product catalogue",module:"products",group:"Commerce",node:<ProductsTab/>},
     {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab/>},
     {id:"customers",label:"Customers",module:"customers",group:"Customer experience",node:<CustomersTab/>},

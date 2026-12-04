@@ -11,12 +11,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {OfflineOrder} from "./offline-order";
 import { ShipmentTracking } from "@/components/shipment-tracking";
 import { Truck, FileText, Ban, Package, Printer } from "lucide-react";
 import { StatusChip, Toolbar, Pager, EmptyRow, Loading, api, rupees, fmtDate } from "./shared";
 
 type AdminOrder = {
   id: string;
+  source?:string;
   orderNo: string;
   customerName: string;
   phone: string;
@@ -69,7 +71,7 @@ const ORDER_STATUSES = [
   "returned",
 ] as const;
 
-export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false}:{initialStatus?:string;initialQuery?:string;fulfilment?:boolean}={}) {
+export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,canManage=true}:{initialStatus?:string;initialQuery?:string;fulfilment?:boolean;canManage?:boolean}={}) {
   const [rows, setRows] = React.useState<AdminOrder[]>([]);
   const [total, setTotal] = React.useState(0);
   const [q, setQ] = React.useState(initialQuery);
@@ -110,6 +112,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false}
 
   return (
     <div className="space-y-4">
+      {canManage&&!fulfilment&&<div className="flex justify-end"><OfflineOrder onCreated={()=>void load()}/></div>}
       {fulfilment&&<div className="rounded-xl border bg-card p-4"><h2 className="text-lg font-semibold text-forest">Offline fulfilment workbench</h2><p className="mt-1 text-sm text-muted-foreground">Pick, pack, print and register the courier handover. Use Xpressbees for live movement.</p><div className="mt-3 flex flex-wrap gap-2">{[["confirmed","Pick"],["processing","Pack"],["ready","Ready to dispatch"],["shipped","Dispatched"],["out_for_delivery","Out for delivery"],["exceptions","Exceptions"],["delivered","Delivered"]].map(([id,label])=><Button key={id} size="sm" variant={status===id?"default":"outline"} onClick={()=>{setStatus(id);setPage(1);}}>{label}</Button>)}</div></div>}
       <Toolbar
         q={q}
@@ -159,7 +162,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false}
                       className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
                     >
                       <td className="p-3" onClick={e=>e.stopPropagation()}><input type="checkbox" aria-label={"Select "+o.orderNo} checked={selected.includes(o.id)} onChange={e=>setSelected(prev=>e.target.checked?[...prev,o.id]:prev.filter(id=>id!==o.id))}/></td>
-                      <td className="px-4 py-2.5"><button className="font-semibold text-forest hover:underline" onClick={e=>{e.stopPropagation();openDetail(o);}}>{o.orderNo}</button>{o.trackingNumber&&<p className="text-xs text-muted-foreground">AWB {o.trackingNumber}</p>}</td>
+                      <td className="px-4 py-2.5"><button className="font-semibold text-forest hover:underline" onClick={e=>{e.stopPropagation();openDetail(o);}}>{o.orderNo}</button>{o.source&&o.source!=="website"&&<p className="text-xs text-muted-foreground">{o.source.replaceAll("_"," ")}</p>}{o.trackingNumber&&<p className="text-xs text-muted-foreground">AWB {o.trackingNumber}</p>}</td>
                       <td className="px-4 py-2.5">
                         <span className="text-forest/90">{o.customerName}</span>
                         <span className="ml-1 text-xs text-muted-foreground">· {o.city}</span>

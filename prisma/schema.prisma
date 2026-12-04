@@ -150,6 +150,8 @@ model ProductBatch {
 model Order {
   id              String    @id @default(cuid())
   orderNo         String    @unique
+  source          String @default("website")
+  offlineKey      String? @unique
   checkoutKey     String?
   checkoutHash    String?
   userId          String?

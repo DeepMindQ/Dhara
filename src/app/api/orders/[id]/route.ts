@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       where: { OR: [{ id }, { orderNo: id }], userId: user.id },
       include: {
         items: true,
-        payments: { orderBy: { createdAt: "desc" } },
+        payments: { orderBy: { createdAt: "desc" },select:{id:true,method:true,status:true,gatewayPaymentId:true,amount:true} },
         returnRequests: {
           include: { refunds: true },
           orderBy: { createdAt: "desc" },
@@ -27,9 +27,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       },
     });
     if (!order) return json({ error: "Order not found" }, 404);
+    const {packingEvidence,handoverReference,deliveryReference,offlineKey,checkoutHash,checkoutKey,...publicOrder}=order;
+    void packingEvidence;void handoverReference;void deliveryReference;void offlineKey;void checkoutHash;void checkoutKey;
     return json({
       order: {
-        ...order,
+        ...publicOrder,
         canCancel: buyerCancelEligible(order.status),
         canReturn: order.status === "delivered",
       },

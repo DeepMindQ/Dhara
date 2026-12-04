@@ -181,6 +181,17 @@ try {
   assert.equal((await request(opath,ops,"PATCH",{status:"delivered",deliveryReference:"CI delivery evidence"})).status,200);
   const history=await request("/api/orders/"+handoverOrder.id,a);
   assert.equal(history.status,200);const h=(await history.json()).order.events;assert.equal(h.length,3);assert.equal(h.some(e=>e.actorName||e.detail),false);
+  const offlineKey=randomUUID(),offlineBody={...payload,source:"whatsapp"};
+  const offline=(actor,body=offlineBody)=>fetch(base+"/api/admin/offline-orders",{method:"POST",headers:{cookie:actor.cookie,"content-type":"application/json","idempotency-key":offlineKey},body:JSON.stringify(body)});
+  assert.equal((await offline(a)).status,401);
+  const offlineResults=await Promise.all([offline(ops),offline(ops)]);
+  assert.equal(offlineResults.filter(r=>r.status===201).length,1);assert.equal(offlineResults.filter(r=>r.status===200).length,1);
+  const offlineId=(await offlineResults[0].json()).orderId;
+  assert.equal((await db.order.findUniqueOrThrow({where:{id:offlineId}})).source,"whatsapp");
+  assert.equal((await request("/api/orders/"+offlineId,a)).status,404);
+  assert.equal((await offline(ops,{...offlineBody,city:"Other city"})).status,409);
+  await db.order.delete({where:{id:offlineId}});
+  console.log("D3 smoke passed: staff-only offline checkout, idempotency, source and customer isolation");
   console.log("D3/D4 smoke passed: packing, handover and delivery evidence, safe customer timeline");
   console.log("D4 smoke passed: authorized label, thermal page size, cancelled order rejection, customer isolation");
   console.log("M5/M6 additional smoke passed: fractional settlement, replacement allocation, support isolation and expired email retry protection");
