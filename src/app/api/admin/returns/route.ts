@@ -8,6 +8,7 @@ import { notify } from "@/lib/server/notify";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import {paise,sumPaise} from "@/lib/money";
 import { planAndReserveBatches, InsufficientStockError, StockConflictError } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
 import { queueBusinessEmail } from "@/lib/server/outbox";
@@ -125,8 +126,8 @@ export async function PATCH(req: Request) {
         if(current.refunds.length)throw json({error:"Refund already exists; review before completion"},409);
         const payment=await tx.payment.findFirst({where:{orderId:current.orderId,status:{in:["success","partially_refunded"]}}});
         if(!payment)throw json({error:"Finance must record the original payment before issuing a refund"},409);
-        const prior=await tx.refund.aggregate({where:{paymentId:payment.id,status:{not:"failed"}},_sum:{amount:true}});
-        if((prior._sum.amount??0)+current.refundable>payment.amount)throw json({error:"Refund exceeds remaining payment"},409);
+        const prior=await tx.refund.findMany({where:{paymentId:payment.id,status:{not:"failed"}},select:{amount:true}});
+        if(sumPaise(prior.map(r=>r.amount))+paise(current.refundable)>paise(payment.amount))throw json({error:"Refund exceeds remaining payment"},409);
         refund=await tx.refund.create({data:{refundNo:"RFD-"+randomUUID(),paymentId:payment.id,returnId:current.id,orderId:current.orderId,amount:current.refundable,status:"pending",method:payment.gateway==="razorpay"?"original":"bank"}});
       }
       await tx.returnRequest.update({where:{id},data:{status:input.status,adminNote:input.adminNote??current.adminNote,processedAt:new Date(),...(shipment?{replacementShipment:shipment}:{}),...(current.type==="replacement"&&input.status==="completed"?{replacementDeliveredAt:new Date()}: {})}});

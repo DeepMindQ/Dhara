@@ -359,7 +359,7 @@ function ProductEditor({
                     <Input className="h-8 bg-card" placeholder="Label" value={pk.label} onChange={(e) => setPack(i, { label: e.target.value })} aria-label="Variant label" />
                   </div>
                   <Input className="h-8 bg-card" placeholder="SKU" value={pk.sku ?? ""} onChange={(e) => setPack(i, { sku: e.target.value })} aria-label="SKU" />
-                  <Input className="h-8 bg-card" type="number" placeholder="₹" value={pk.price} onChange={(e) => setPack(i, { price: Number(e.target.value) })} aria-label="Selling price" />
+                  <Input className="h-8 bg-card" type="number" step="0.01" min="0.01" placeholder="₹" value={pk.price} onChange={(e) => setPack(i, { price: Number(e.target.value) })} aria-label="Selling price" />
                   <Input className="h-8 bg-card" type="number" placeholder="MRP" value={pk.mrp ?? ""} onChange={(e) => setPack(i, { mrp: e.target.value ? Number(e.target.value) : undefined })} aria-label="MRP" />
                   <Button
                     size="icon"

@@ -26,6 +26,7 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { isServiceablePin } from "@/lib/server/serviceability";
 import { orderMoney } from "@/lib/server/order-money";
+import {paise,validMoney,sumPaise} from "@/lib/money";
 
 const itemSchema = z.object({
   productId: z.string().min(1),
@@ -96,11 +97,10 @@ export async function POST(req: Request) {
       const packs = packsOf(product);
       const pack = packs.find((p) => p.id === it.packId);
       if (!pack) return json({ error: `Unknown pack for ${product.name}` }, 400);
-      if (!Number.isSafeInteger(pack.price) || pack.price < 1 || pack.price > 1000000) return json({error:"Product price unavailable"},409);
+      if (!validMoney(pack.price) || pack.price < 0.01 || pack.price > 1000000) return json({error:"Product price unavailable"},409);
       const prior = lines.find(l=>l.productId===product.id && l.packId===it.packId);
       if (prior) return json({error:"Duplicate product pack; combine quantities before checkout"},400);
-      const lineTotal = pack.price * it.qty;
-      subtotal += lineTotal;
+      const lineTotal = paise(pack.price)*it.qty/100;
       lines.push({
         productId: product.id,
         packId: it.packId,
@@ -115,6 +115,7 @@ export async function POST(req: Request) {
       });
     }
 
+    subtotal=sumPaise(lines.map(l=>l.lineTotal))/100;
     const shipping = await shippingFor(subtotal);
 
     let discount = 0;
@@ -135,7 +136,7 @@ export async function POST(req: Request) {
     }
 
     const money = orderMoney(lines,discount,shipping);
-    const taxTotal = Math.round(money.merchandiseTaxPaise/100);
+    const taxTotal = money.merchandiseTaxPaise/100;
     const total = money.totalPaise/100;
     if(total<=0 || money.totalPaise>2147483647) return json({error:"Order amount outside supported range"},400);
     const status = input.paymentMethod === "razorpay" ? "payment_pending" : "placed";
@@ -194,7 +195,7 @@ export async function POST(req: Request) {
               taxRate: line.taxRate,
               unitPrice: line.unitPrice,
               qty: slice.qty,
-              lineTotal: line.unitPrice * slice.qty,
+              lineTotal: paise(line.unitPrice)*slice.qty/100,
               batchId: slice.batchId,
               batchCode: slice.batchCode,
               bestBefore: slice.bestBefore,

@@ -7,9 +7,10 @@ test("captured payment must match exact order, payment, currency and amount",()=
   expect(captureMatches(entity,expected)).toBe(true);
   for(const patch of [{amount:10499},{currency:"USD"},{status:"authorized"},{order_id:"other"},{id:"other"}]) expect(captureMatches({...entity,...patch},expected)).toBe(false);
 });
-test("gateway conversion rejects zero, negative, fractional and unsafe amounts",()=>{
+test("gateway conversion supports paise and rejects fractional paise",()=>{
   expect(rupeesToPaise(105)).toBe(10500);
-  for(const n of [0,-1,1.2,Infinity,Number.MAX_SAFE_INTEGER]) expect(()=>rupeesToPaise(n)).toThrow();
+  expect(rupeesToPaise(1.23)).toBe(123);
+  for(const n of [0,-1,1.234,Infinity,Number.MAX_SAFE_INTEGER]) expect(()=>rupeesToPaise(n)).toThrow();
 });
 test("signature validation uses explicit fixtures without env mutation",()=>{
  const key="fixture-only",raw='{"event":"payment.captured"}';

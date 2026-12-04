@@ -6,6 +6,7 @@
 // the gateway works in paise.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
+import {paise} from "@/lib/money";
 
 export const razorpayEnabled = () => env.razorpayEnabled;
 
@@ -109,8 +110,9 @@ export function verifyWebhookSignature(raw:string,signature:string):boolean {
   return verifyHmac(raw,signature,env.RAZORPAY_WEBHOOK_SECRET);
 }
 export function rupeesToPaise(amount:number):number {
-  if (!Number.isSafeInteger(amount) || amount<=0 || !Number.isSafeInteger(amount*100)) throw new Error("Invalid whole-rupee gateway amount");
-  return amount*100;
+  const result=paise(amount);
+  if(result<=0)throw new Error("Invalid gateway amount");
+  return result;
 }
 export function captureMatches(entity:unknown,expected:{paymentId:string;orderId:string;amountPaise:number}):entity is RzpPaymentEntity {
   if (!entity || typeof entity!=="object") return false;

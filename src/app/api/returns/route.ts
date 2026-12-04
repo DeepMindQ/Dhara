@@ -10,6 +10,7 @@ import { allocateReturn } from "@/lib/server/return-allocation";
 import { getSettings } from "@/lib/server/settings";
 import { env } from "@/lib/env";
 import { randomUUID } from "node:crypto";
+import {sumPaise,proratedReturnPaise} from "@/lib/money";
 
 const returnSchema = z.object({
   orderId: z.string().min(1),
@@ -81,9 +82,15 @@ export async function POST(req: Request) {
       if(await tx.returnRequest.findFirst({where:{orderId:order.id,status:{in:["requested","approved","picked_up","replacement_shipped"]}}}))throw json({error:"A request for this order is already open"},409);
       let allocations;
       try{allocations=allocateReturn(order.items,input.items);}catch(e){throw json({error:(e as Error).message},400);}
-      const gross=allocations.reduce((n,x)=>n+x.gross,0);
-      // Legacy whole-rupee refund policy; round conservatively and cap at remaining merchandise.
-      const refundable=input.type==="return"?Math.max(0,Math.floor(gross*(order.subtotal-order.discount)/Math.max(1,order.subtotal))):0;
+      const gross=sumPaise(allocations.map(x=>x.gross))/100;
+      const prior=await tx.returnRequest.findMany({where:{orderId:order.id,type:"return",status:"completed"}});
+      let previousGross=0;
+      for(const row of prior){
+        if(!row.allocationSnapshot)throw json({error:"Historical return requires finance review"},409);
+        previousGross+=sumPaise((JSON.parse(row.allocationSnapshot) as {gross:number}[]).map(x=>x.gross));
+      }
+      const previousRefund=sumPaise(prior.map(r=>r.refundable));
+      const refundable=input.type==="return"?proratedReturnPaise(gross,order.subtotal,order.discount,previousGross/100,previousRefund/100)/100:0;
       const request=await tx.returnRequest.create({data:{returnNo,orderId:order.id,userId:user.id,type:input.type,reason:REASON_LABEL[input.reason]??input.reason,comment:input.comment||null,photos:photos.length?JSON.stringify(photos):null,items:JSON.stringify(input.items),allocationSnapshot:JSON.stringify(allocations),status:"requested",refundable}});
       for(const item of allocations)await tx.orderItem.update({where:{id:item.id},data:{qtyReturned:{increment:item.qty}}});
       return {order,request};

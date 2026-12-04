@@ -6,6 +6,7 @@ import { verifyWebhookSignature,rupeesToPaise } from "@/lib/server/razorpay";
 import { markPaymentCaptured,markPaymentFailed } from "@/lib/server/payments";
 import { env } from "@/lib/env";
 import { Prisma } from "@prisma/client";
+import {paise,sumPaise} from "@/lib/money";
 import { queueBusinessEmail } from "@/lib/server/outbox";
 type Entity={id?:string;order_id?:string;payment_id?:string;method?:string;error_description?:string;amount?:number;currency?:string;status?:string};
 type Event={id?:string;event:string;payload?:{payment?:{entity?:Entity};refund?:{entity?:Entity}}};
@@ -50,10 +51,10 @@ export async function POST(req:Request){
         if(current.status==="completed")return;
         if(current.status!=="processing")throw Error("Refund has no processing claim");
         await tx.refund.update({where:{id:refund.id},data:{status:"completed",processedAt:new Date(),reference:r.id}});
-        const sum=await tx.refund.aggregate({where:{paymentId:refund.paymentId,status:"completed"},_sum:{amount:true}});
-        const total=sum._sum.amount??0;
-        if(total>refund.payment!.amount) throw Error("Refund exceeds capture");
-        await tx.payment.update({where:{id:refund.payment!.id},data:{status:total===refund.payment!.amount?"refunded":"partially_refunded"}});
+        const sum=await tx.refund.findMany({where:{paymentId:refund.paymentId,status:"completed"},select:{amount:true}});
+        const total=sumPaise(sum.map(r=>r.amount));
+        if(total>paise(refund.payment!.amount)) throw Error("Refund exceeds capture");
+        await tx.payment.update({where:{id:refund.payment!.id},data:{status:total===paise(refund.payment!.amount)?"refunded":"partially_refunded"}});
         await queueBusinessEmail(tx,"refund:"+refund.id,refund.order.email,"refund_processed",{name:refund.order.customerName,amount:`₹${refund.amount}`,orderNo:refund.order.orderNo,status:"processed",reference:r.id??""});
       });
     }

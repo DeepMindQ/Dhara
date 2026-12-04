@@ -5,6 +5,7 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getSettings } from "./settings";
+import { paise } from "@/lib/money";
 
 /* ——— lifecycle ——— */
 
@@ -173,7 +174,7 @@ export async function validateCoupon(
       error: `Add items worth ₹${row.minSubtotal - subtotal} more to use this code`,
     };
   let discount =
-    row.kind === "flat" ? Math.min(row.value, subtotal) : Math.round((subtotal * row.value) / 100);
+    row.kind === "flat" ? Math.min(row.value, subtotal) : Math.round(paise(subtotal)*row.value/100)/100;
   if (row.maxDiscount) discount = Math.min(discount, row.maxDiscount);
   return { ok: true, discount: Math.max(0,Math.min(discount,subtotal)), couponId: row.id };
 }

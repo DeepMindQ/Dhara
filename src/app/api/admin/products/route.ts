@@ -4,6 +4,7 @@ import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
+import {validMoney} from "@/lib/money";
 import type { Prisma } from "@prisma/client";
 
 export async function GET(req: Request) {
@@ -47,10 +48,10 @@ const packSchema = z.object({
   id: z.string().min(1),
   label: z.string().trim().min(1).max(40),
   sub: z.string().trim().max(20).optional(),
-  price: z.number().int().min(1).max(100000),
+  price: z.number().min(0.01).max(100000).refine(validMoney,"Use at most two decimal places"),
   perUnit: z.string().trim().max(40).optional(),
   sku: z.string().trim().max(40).optional(),
-  mrp: z.number().int().min(1).max(100000).optional(),
+  mrp: z.number().min(1).max(100000).refine(validMoney,"Use at most two decimal places").optional(),
   stock: z.number().int().min(0).max(100000).optional(),
 });
 

@@ -1,3 +1,4 @@
+import {paise} from "@/lib/money";
 type Item={id:string;name:string;packLabel:string;qty:number;qtyCancelled:number;qtyReturned:number;unitPrice:number};
 type Requested={name:string;packLabel:string;qty:number};
 export function allocateReturn(items:Item[],requested:Requested[]){
@@ -14,7 +15,7 @@ export function allocateReturn(items:Item[],requested:Requested[]){
   for(const item of items.filter(i=>i.name===line.name&&i.packLabel===line.packLabel).sort((a,b)=>a.id.localeCompare(b.id))){
    const available=Math.max(0,item.qty-item.qtyCancelled-item.qtyReturned);
    const qty=Math.min(left,available);
-   if(qty>0){allocations.push({id:item.id,qty,gross:qty*item.unitPrice});left-=qty;}
+   if(qty>0){allocations.push({id:item.id,qty,gross:qty*paise(item.unitPrice)/100});left-=qty;}
    if(!left)break;
   }
   if(left)throw Error("Return quantity exceeds remaining delivered units");

@@ -10,6 +10,7 @@ import { notify } from "@/lib/server/notify";
 import { queueBusinessEmail } from "@/lib/server/outbox";
 import { createRzpRefund, razorpayEnabled, rupeesToPaise } from "@/lib/server/razorpay";
 import { z } from "zod";
+import {paise,sumPaise,validMoney} from "@/lib/money";
 import type { Prisma } from "@prisma/client";
 
 export async function GET(req: Request) {
@@ -77,14 +78,14 @@ export async function PATCH(req: Request) {
       if (!(allowed[current.status]??[]).includes(input.status)) throw json({error:"Refund transition unavailable; reconcile uncertain gateway outcomes before retrying"},409);
       if (input.status==="processing" || input.status==="completed") {
         const payment=current.payment;
-        if (!payment || payment.orderId!==current.orderId || !["success","partially_refunded"].includes(payment.status) || !Number.isSafeInteger(current.amount) || current.amount<=0) throw json({error:"Captured payment required"},409);
-        const other=await tx.refund.aggregate({where:{paymentId:payment.id,id:{not:id},status:{in:["processing","completed"]}},_sum:{amount:true}});
-        if ((other._sum.amount??0)+current.amount>payment.amount) throw json({error:"Refund exceeds remaining captured amount"},409);
+        if (!payment || payment.orderId!==current.orderId || !["success","partially_refunded"].includes(payment.status) || !validMoney(current.amount) || current.amount<=0) throw json({error:"Captured payment required"},409);
+        const other=await tx.refund.findMany({where:{paymentId:payment.id,id:{not:id},status:{in:["processing","completed"]}},select:{amount:true}});
+        if (sumPaise(other.map(r=>r.amount))+paise(current.amount)>paise(payment.amount)) throw json({error:"Refund exceeds remaining captured amount"},409);
       }
       const changed=await tx.refund.update({where:{id},data:{status:input.status,reference:input.reference??current.reference,note:input.note??current.note,...(input.status==="completed"||input.status==="failed"?{processedAt:new Date()}:{}),...(realGateway && input.status==="processing"?{gateway:"razorpay"}:{})}});
       if(input.status==="completed" && current.payment){
-        const sum=await tx.refund.aggregate({where:{paymentId:current.payment.id,status:"completed"},_sum:{amount:true}});
-        await tx.payment.update({where:{id:current.payment.id},data:{status:(sum._sum.amount??0)===current.payment.amount?"refunded":"partially_refunded"}});
+        const sum=await tx.refund.findMany({where:{paymentId:current.payment.id,status:"completed"},select:{amount:true}});
+        await tx.payment.update({where:{id:current.payment.id},data:{status:sumPaise(sum.map(r=>r.amount))===paise(current.payment.amount)?"refunded":"partially_refunded"}});
       }
       if(input.status==="completed") await queueBusinessEmail(tx,"refund:"+id,refund.order.email,"refund_processed",{name:refund.order.customerName,amount:`₹${refund.amount}`,orderNo:refund.order.orderNo,status:"processed",reference:changed.reference??"—"});
       return changed;

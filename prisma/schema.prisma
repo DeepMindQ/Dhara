@@ -163,12 +163,12 @@ model Order {
   notes           String?
   paymentMethod   String // cod | upi (on delivery) | razorpay
   couponCode      String?
-  subtotal        Int // tax-inclusive
-  shipping        Int
-  discount        Int       @default(0)
+  subtotal        Float // tax-inclusive
+  shipping        Float
+  discount        Float       @default(0)
   financialSnapshot String? // immutable merchandise calculation in paise
-  taxTotal        Int       @default(0) // GST included in subtotal (CGST+SGST)
-  total          Int
+  taxTotal        Float       @default(0) // GST included in subtotal (CGST+SGST)
+  total          Float
   status          String    @default("placed")
   trackingNumber  String?
   courier         String?
@@ -200,13 +200,13 @@ model OrderItem {
   name         String
   packLabel    String
   sku          String?
-  mrp          Int?
+  mrp          Float?
   taxRate      Int      @default(0)
-  unitPrice    Int
+  unitPrice    Float
   qty          Int
   qtyCancelled Int      @default(0)
   qtyReturned  Int      @default(0)
-  lineTotal    Int
+  lineTotal    Float
   // Batch allocation (set atomically at checkout; enables recall tracking)
   batchId      String?
   batch        ProductBatch? @relation(fields: [batchId], references: [id])
@@ -228,7 +228,7 @@ model Payment {
   gatewayOrderId   String?   @unique
   gatewayCreateState String @default("not_started")
   gatewayPaymentId String?   @unique
-  amount           Int
+  amount           Float
   status           String // created | pending | success | failed | refunded | partially_refunded
   failureReason    String?
   rawPayload       String? // last gateway payload snapshot (JSON)
@@ -293,7 +293,7 @@ model ReturnRequest {
   replacementShipment String? // immutable dispatch evidence and batch allocation
   replacementDeliveredAt DateTime?
   status      String // requested | approved | rejected | picked_up | completed
-  refundable  Int       @default(0)
+  refundable  Float       @default(0)
   adminNote   String?
   createdAt   DateTime  @default(now())
   processedAt DateTime?
@@ -313,7 +313,7 @@ model Refund {
   returnReq       ReturnRequest? @relation(fields: [returnId], references: [id])
   orderId         String
   order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  amount          Int
+  amount          Float
   status          String // pending | approved | processing | completed | failed
   method          String? // original | upi | bank
   gateway         String? // razorpay | manual

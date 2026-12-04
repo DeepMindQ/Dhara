@@ -1,8 +1,9 @@
 // Exact merchandise accounting in paise for whole-rupee catalogue inputs.
+import {paise} from "@/lib/money";
 export type MoneyLine={lineTotal:number;taxRate:number};
 export function orderMoney(lines:MoneyLine[],discount:number,shipping:number){
- const gross=lines.map(l=>l.lineTotal*100);
- const subtotal=gross.reduce((a,b)=>a+b,0),discountPaise=discount*100,shippingPaise=shipping*100;
+ const gross=lines.map(l=>paise(l.lineTotal));
+ const subtotal=gross.reduce((a,b)=>a+b,0),discountPaise=paise(discount),shippingPaise=paise(shipping);
  if(![...gross,subtotal,discountPaise,shippingPaise].every(n=>Number.isSafeInteger(n)&&n>=0)||subtotal<=0||discountPaise>subtotal) throw Error("Invalid money inputs");
  const fractions=gross.map((g,i)=>({i,base:Number(BigInt(g)*BigInt(discountPaise)/BigInt(subtotal)),rem:BigInt(g)*BigInt(discountPaise)%BigInt(subtotal)}));
  let remaining=discountPaise-fractions.reduce((n,x)=>n+x.base,0);
