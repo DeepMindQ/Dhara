@@ -1,33 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter, Noto_Sans_Telugu, Cinzel } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { BASE_PATH } from "@/lib/asset";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
-
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-const cinzel = Cinzel({
-  variable: "--font-cinzel",
-  subsets: ["latin"],
-  weight: ["400", "700"],
-});
-
-const telugu = Noto_Sans_Telugu({
-  variable: "--font-telugu",
-  subsets: ["telugu"],
-  weight: ["400", "600", "700"],
-});
 
 export const viewport: Viewport = {
   themeColor: "#f7f3e9",
@@ -114,8 +89,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Fraunces:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;600;700&display=swap" /></head>
       <body
-        className={`${fraunces.variable} ${inter.variable} ${cinzel.variable} ${telugu.variable} antialiased bg-background text-foreground`}
+        className="antialiased bg-background text-foreground"
       >
         <ThemeProvider
           attribute="class"

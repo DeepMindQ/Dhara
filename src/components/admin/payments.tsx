@@ -28,6 +28,7 @@ type PaymentRow = {
   feeTaxPaise: number | null;
   expectedNetPaise: number | null;
   bankNetPaise: number | null;
+  adjustments?: {id:string;kind:string;amountPaise:number;reference:string}[];
   settlementDate: string | null;
   settlementRef: string | null;
   reconciled: boolean;
@@ -114,6 +115,14 @@ export function PaymentsTab() {
     setBusy(false);
     if(ok){toast.success("Collection recorded; bank reconciliation still required");void load();}else toast.error(data.error??"Could not record collection");
   };
+  const addAdjustment=async(p:PaymentRow)=>{
+    const kind=window.prompt("Adjustment type: refund, debit or credit");if(!kind||!["refund","debit","credit"].includes(kind))return;
+    const amount=window.prompt("Actual adjustment in rupees (two decimals)"),reference=window.prompt("Unique settlement line reference"),evidence=window.prompt("Provider/bank statement evidence");if(!amount||!reference||!evidence)return;
+    const refundId=kind==="refund"?window.prompt("Completed internal refund ID"):undefined;
+    if(kind==="refund"&&!refundId)return;
+    const {ok,data}=await api<{error?:string}>(`/api/admin/payments?id=${p.id}`,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({action:"adjustment",kind,amount,reference,evidence,refundId})});
+    if(ok){toast.success("Adjustment recorded");setOpen(null);void load();}else toast.error(data.error??"Adjustment failed");
+  };
   const canSync = (p: PaymentRow) =>
     p.gateway === "razorpay" &&
     Boolean(p.gatewayPaymentId) &&
@@ -158,7 +167,7 @@ export function PaymentsTab() {
                     <tr
                       key={p.id}
                       onClick={() => {
-                        if (p.status !== "success") return;
+                        if (!["success","partially_refunded","refunded"].includes(p.status)) return;
                         setOpen(p);
                         setCharges(p.feePaise===null?"0":((p.feePaise-(p.feeTaxPaise??0))/100).toFixed(2));
                         setChargesGst(((p.feeTaxPaise??0)/100).toFixed(2));
@@ -282,6 +291,7 @@ export function PaymentsTab() {
                   <Input className="mt-1 bg-card" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="UTR…" />
                 </div>
               </div>
+              <div className="space-y-1"><Label>Settlement adjustments</Label>{open.adjustments?.map(a=><p key={a.id} className="text-xs">{a.kind} · {exactMoney(a.amountPaise)} · {a.reference}</p>)}{!open.reconciled&&<Button variant="outline" size="sm" onClick={()=>void addAdjustment(open)}>Record statement adjustment</Button>}</div>
               <div><Label className="text-xs text-muted-foreground">Actual bank credit date</Label><Input type="date" value={date} onChange={e=>setDate(e.target.value)}/></div>
               <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || open.reconciled || !date || !ref.trim() || !net} onClick={reconcile}>
                 Save reconciliation

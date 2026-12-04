@@ -9,6 +9,7 @@ import { requireRole } from "@/lib/server/roles";
 import { audit } from "@/lib/server/audit";
 import { fetchRzpPayment, razorpayEnabled, captureMatches, rupeesToPaise } from "@/lib/server/razorpay";
 import { z } from "zod";
+import { adjustedBankCredit } from "@/lib/server/settlement";
 import { gatewayFeeBreakdown,parseRupees } from "@/lib/server/payment-money";
 import type { Prisma } from "@prisma/client";
 
@@ -44,7 +45,7 @@ export async function GET(req: Request) {
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { order: { select: { orderNo: true, customerName: true, status: true } } },
+        include: { order: { select: { orderNo: true, customerName: true, status: true } },adjustments:true },
       }),
     ]);
 
@@ -86,7 +87,25 @@ export async function PATCH(req: Request) {
       await audit(actor,"payment.manual_collection","payment",id,{after:{reference:collect.data.reference}});
       return json({payment:updated});
     }
-    if (payment.status !== "success") return json({ error: "Only successful payments can be reconciled" }, 409);
+    const adjustment=z.object({action:z.literal("adjustment"),kind:z.enum(["refund","debit","credit"]),amount:z.string(),reference:z.string().trim().min(3).max(100),evidence:z.string().trim().min(8).max(500),refundId:z.string().optional()}).safeParse(raw);
+    if(adjustment.success){
+      const input=adjustment.data;let amountPaise;
+      try{amountPaise=parseRupees(input.amount);if(!amountPaise)throw Error("zero");}catch{return json({error:"Invalid adjustment amount"},400);}
+      const entry=await db.$transaction(async tx=>{
+        await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
+        const fresh=await tx.payment.findUniqueOrThrow({where:{id}});
+        if(fresh.reconciled||!["success","partially_refunded","refunded"].includes(fresh.status))throw json({error:"Settlement is closed or not captured"},409);
+        if(input.kind==="refund"){
+          const refund=input.refundId?await tx.refund.findFirst({where:{id:input.refundId,paymentId:id,status:"completed"}}):null;
+          if(!refund||rupeesToPaise(refund.amount)!==amountPaise)throw json({error:"Select a matching completed refund"},409);
+        }else if(input.refundId)throw json({error:"Refund link is only valid for a refund deduction"},400);
+        if(await tx.settlementAdjustment.findFirst({where:{OR:[{paymentId:id,reference:input.reference},...(input.refundId?[{refundId:input.refundId}]:[])]}}))throw json({error:"Adjustment already recorded"},409);
+        return tx.settlementAdjustment.create({data:{paymentId:id,kind:input.kind,amountPaise,reference:input.reference,evidence:input.evidence,refundId:input.refundId,createdBy:actor.id}});
+      });
+      await audit(actor,"payment.adjustment","payment",id,{after:{id:entry.id,amountPaise,kind:entry.kind}});
+      return json({adjustment:entry},201);
+    }
+    if (!["success","partially_refunded","refunded"].includes(payment.status)) return json({ error: "Only captured payments can be reconciled" }, 409);
     const sync = syncSchema.safeParse(raw);
 
     // Gateway-driven reconciliation: pull fee, GST and settlement from Razorpay.
@@ -123,13 +142,16 @@ export async function PATCH(req: Request) {
       fees=gatewayFeeBreakdown(rupeesToPaise(payment.amount),feeExTax+tax,tax);
     }catch{return json({error:"Invalid reconciliation amounts"},400);}
     const date=new Date(input.settlementDate+"T00:00:00+05:30");
-    if(!Number.isFinite(+date)||new Date(+date+19800000).toISOString().slice(0,10)!==input.settlementDate||date.getTime()>Date.now()||bankNetPaise!==fees.expectedNetPaise) return json({error:"Bank credit must match gross less fee and GST; reconcile adjustments separately"},409);
+    if(!Number.isFinite(+date)||new Date(+date+19800000).toISOString().slice(0,10)!==input.settlementDate||date.getTime()>Date.now()) return json({error:"Bank credit must match gross less fee and GST; reconcile adjustments separately"},409);
     if(payment.gateway==="razorpay" && (payment.feePaise!==fees.feePaise || payment.feeTaxPaise!==fees.feeTaxPaise)) return json({error:"Sync provider fees before confirming bank credit"},409);
     const updated=await db.$transaction(async tx=>{
       await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
       const fresh=await tx.payment.findUniqueOrThrow({where:{id}});
-      if(fresh.status!=="success"||fresh.reconciled||fresh.feePaise!==payment.feePaise||fresh.feeTaxPaise!==payment.feeTaxPaise) throw json({error:"Payment changed or already reconciled"},409);
-      if(await tx.refund.count({where:{paymentId:id,status:{in:["processing","completed"]}}})) throw json({error:"Refund adjustments require separate settlement review"},409);
+      if(!["success","partially_refunded","refunded"].includes(fresh.status)||fresh.reconciled||fresh.feePaise!==payment.feePaise||fresh.feeTaxPaise!==payment.feeTaxPaise) throw json({error:"Payment changed or already reconciled"},409);
+      if(await tx.refund.count({where:{paymentId:id,status:"processing"}})) throw json({error:"In-flight refunds require separate settlement review"},409);
+      const adjustments=await tx.settlementAdjustment.findMany({where:{paymentId:id}});
+      let expected;try{expected=adjustedBankCredit(rupeesToPaise(fresh.amount),fees.feePaise,adjustments);}catch{throw json({error:"Settlement requires batch-level review"},409);}
+      if(expected!==bankNetPaise)throw json({error:"Bank credit does not match gross, inclusive fees and recorded adjustments"},409);
       return tx.payment.update({where:{id},data:{...fees,bankNetPaise,settlementDate:date,settlementRef:input.settlementRef,reconciled:true}});
     });
     await audit(actor,"payment.bank_reconcile","payment",payment.id,{after:{...fees,bankNetPaise,settlementRef:input.settlementRef}});

@@ -499,3 +499,6 @@
     animation: none;
   }
 }
+
+/* Browser-loaded fonts; build never depends on Google font responses. */
+body { --font-inter: "Inter", Arial, sans-serif; --font-fraunces: "Fraunces", Georgia, serif; --font-cinzel: "Cinzel", Georgia, serif; --font-telugu: "Noto Sans Telugu", "Nirmala UI", sans-serif; }
