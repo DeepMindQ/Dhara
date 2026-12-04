@@ -214,8 +214,8 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
             const fresh=await tx.product.findUnique({where:{id:pid}});
             if(!fresh||!fresh.isActive||lines.filter(l=>l.productId===pid).some(l=>fresh.taxRate!==l.taxRate||fresh.category!==l.category||!packsOf(fresh).some(pk=>pk.id===l.packId&&paise(pk.price)===paise(l.unitPrice))))throw json({error:"Catalogue changed; review your basket"},409);
           }
+          if(couponId)await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${couponId} FOR UPDATE`;
           if(quoted){
-            if(couponId)await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${couponId} FOR UPDATE`;
             let fresh;try{fresh=await promotionPrice(lines,input.couponCode??"",couponContext.customerId,tx);}catch(e){if(e instanceof Response)throw json({error:"Offers or coupon changed; review basket"},409);throw e;}
             if(fresh.fingerprint!==quoted.fingerprint)throw json({error:"Offers changed; review basket"},409);
           }
@@ -229,7 +229,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
           const invoiceNo = status === "placed" ? await nextInvoiceNo(tx) : null;
 
           if (couponId) {
-            if(!quoted){await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${couponId} FOR UPDATE`;
+            if(!quoted){
             const fresh = await validateCoupon(couponCode!, subtotal, tx,couponContext);
             if (!fresh.ok || fresh.discount !== discount || fresh.couponId !== couponId) throw json({error:fresh.error??"Coupon changed; review your basket"},409);}
             const used = await tx.coupon.updateMany({

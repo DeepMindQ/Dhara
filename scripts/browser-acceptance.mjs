@@ -158,6 +158,17 @@ try{
   assert.equal((await cp.request.patch(base+"/api/orders/"+row.id,{data:{action:"cancel",reason:"QA promotion cancellation"}})).status(),200);
   assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:batch.id}})).qty,firstQty);assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:honeyBatch.id}})).qty,stock);
   assert.equal((await db.coupon.findUniqueOrThrow({where:{id:coupon.id}})).usedCount,0);
+  const paidQuote=await quote("QARD03").then(r=>r.json()),paidResponse=await order({...data,address:"QA paid promotion return",couponCode:"QARD03",expectedCouponDiscount:10,expectedPromotionQuote:paidQuote.fingerprint});assert.equal(paidResponse.status(),201);
+  const paid=await paidResponse.json(),po=await db.order.findUniqueOrThrow({where:{id:paid.orderId},include:{items:true,payments:true}}),ev=JSON.parse(po.financialSnapshot);
+  const orderApi=base+"/api/admin/orders/"+po.id;
+  for(const state of [{status:"confirmed"},{status:"processing"},{status:"ready",packing:{itemsVerified:true,conditionVerified:true,labelAttached:true,weightGrams:2500}},{status:"shipped",courier:"Xpressbees",trackingNumber:"QA-RD03-PAID",handoverReference:"QA promotion handover"},{status:"delivered",deliveryReference:"QA promotion delivery"}])assert.equal((await p.request.patch(orderApi,{data:state})).status(),200);
+  assert.equal((await p.request.patch(base+"/api/admin/payments?id="+po.payments[0].id,{data:{action:"collect",reference:"QA-RD03-COD"}})).status(),200);
+  const component=po.items.find(i=>i.productId===honey.id),itemValue=ev.itemValues.find(i=>i.id===component.id);assert.equal(component.qty,1);assert.ok(itemValue.netPaise<15023&&itemValue.netPaise>0);
+  const retResponse=await cp.request.post(base+"/api/returns",{data:{orderId:po.id,type:"return",reason:"damaged",items:[{name:component.name,packLabel:component.packLabel,qty:1}]}});assert.equal(retResponse.status(),201);const ret=(await retResponse.json()).request;assert.equal(Math.round(ret.refundable*100),itemValue.netPaise);
+  for(const status of ["approved","picked_up","completed"])assert.equal((await p.request.patch(base+"/api/admin/returns?id="+ret.id,{data:{status}})).status(),200);
+  const refund=await db.refund.findFirstOrThrow({where:{returnId:ret.id}});assert.equal(Math.round(refund.amount*100),itemValue.netPaise);
+  for(const status of ["approved","processing","completed"])assert.equal((await p.request.patch(base+"/api/admin/refunds?id="+refund.id,{data:{status,reference:"QA-RD03-REFUND"}})).status(),200);
+  assert.equal((await db.payment.findUniqueOrThrow({where:{id:po.payments[0].id}})).status,"partially_refunded");assert.equal((await db.coupon.findUniqueOrThrow({where:{id:coupon.id}})).usedCount,1);
  }finally{bogo=await update(bogo,{enabled:false});if(tier)await update(tier,{enabled:false});if(coupon)await p.request.delete(couponUrl+"?id="+coupon.id);}
  },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
