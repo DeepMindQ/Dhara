@@ -1,8 +1,13 @@
 // System settings (company info, GSTIN, shipping, policies) stored in the
 // Setting table as JSON. All values editable from the admin Settings module.
+import {DEFAULT_SEARCH} from "@/lib/search-settings";
 import { db } from "@/lib/db";
 
 export type StoreSettings = {
+  searchTitle: string;
+  searchDescription: string;
+  googleVerification: string;
+  bingVerification: string;
   merchantFeedApproved: boolean;
   companyName: string;
   companyAddress: string;
@@ -35,6 +40,7 @@ export type StoreSettings = {
 const KEY = "store";
 
 export const DEFAULT_SETTINGS: StoreSettings = {
+  ...DEFAULT_SEARCH,
   merchantFeedApproved: false,
   companyName: "Dhara Naturals",
   companyAddress: "Farm-direct · Andhra Pradesh & Telangana, India",

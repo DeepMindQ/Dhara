@@ -4,6 +4,7 @@ import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { audit } from "@/lib/server/audit";
 import { getSettings, saveSettings, type StoreSettings } from "@/lib/server/settings";
+import {verificationPattern} from "@/lib/search-settings";
 import { z } from "zod";
 
 export async function GET() {
@@ -15,6 +16,10 @@ export async function GET() {
 
 const schema = z.object({
   merchantFeedApproved:z.boolean().optional(),
+  searchTitle:z.string().trim().max(120).optional(),
+  searchDescription:z.string().trim().max(320).optional(),
+  googleVerification:z.string().trim().regex(verificationPattern).optional(),
+  bingVerification:z.string().trim().regex(verificationPattern).optional(),
   companyName: z.string().trim().min(2).max(80).optional(),
   companyAddress: z.string().trim().min(2).max(200).optional(),
   companyPhone: z.string().trim().max(20).optional(),
