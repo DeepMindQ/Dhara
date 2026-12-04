@@ -44,6 +44,7 @@ export type Product = {
 };
 
 export type CartItem = {
+  maxQty?:number; // client-side convenience; server revalidates stock and component limits
   key: string; // `${productId}:${packId}`
   productId: string;
   slug: string;

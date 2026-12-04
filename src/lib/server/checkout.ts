@@ -254,7 +254,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
               shipping,
               discount,
               taxTotal,
-              financialSnapshot: JSON.stringify(money),
+              financialSnapshot: JSON.stringify({...money,...(bundleRow&&bundleItem?{bundle:{plan:JSON.parse(bundleRow.value),quantity:bundleItem.qty,netPaise:bundleNet}}:{})}),
               total,
               status,
               expectedDelivery: eta,

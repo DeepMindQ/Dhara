@@ -126,10 +126,16 @@ export function CheckoutDialog({
   const checkoutAttempt = React.useRef<{payload:string;key:string}|null>(null);
   const [placed, setPlaced] = React.useState<PlacedOrder | null>(null);
   const [couponInput, setCouponInput] = React.useState("");
-  const [coupon, setCoupon] = React.useState<
+  const [quotedCoupon, setCoupon] = React.useState<
     (typeof COUPONS)[keyof typeof COUPONS] | null
   >(null);
   const [couponMsg, setCouponMsg] = React.useState("");
+  const [quotedScope,setQuotedScope]=React.useState("");
+  const quoteSequence=React.useRef(0);
+  const [checkingCoupon,setCheckingCoupon]=React.useState(false);
+  const hasBundle=items.some(i=>i.productId.startsWith("bundle:"));
+  const basketScope=JSON.stringify([user?.email??"",items.map(i=>[i.productId,i.packId,i.qty,i.unitPrice])]);
+  const coupon=quotedScope===basketScope&&!hasBundle?quotedCoupon:null;
   const [addresses, setAddresses] = React.useState<AddressRow[]>([]);
   const [saveAddress, setSaveAddress] = React.useState(true);
   const [sim, setSim] = React.useState<SimPayment | null>(null);
@@ -200,13 +206,17 @@ export function CheckoutDialog({
 
   const applyCoupon = async () => {
     const code = couponInput.trim().toUpperCase();
-    if (!code) return;
+    if (!code||hasBundle||checkingCoupon) return;
+    const seq=++quoteSequence.current,scope=basketScope;
+    setCoupon(null);setCouponMsg("");setCheckingCoupon(true);
     if (BACKEND_ON) {
       // server mode: validate against the live coupon table
       try {
         const res = await fetch("/api/coupons",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code,items:items.map(i=>({productId:i.productId,packId:i.packId,qty:i.qty}))})});
         const data = await res.json();
-        if (data.valid) {
+        if(seq!==quoteSequence.current)return;
+        if (res.ok&&data.valid) {
+          setQuotedScope(scope);
           setCoupon({ code, kind: "flat", value: data.discount, minSubtotal: 0, label: code });
           setCouponMsg(`${code} applied — you save ${formatINR(data.discount)}.`);
           toast.success(`Coupon ${code} applied!`);
@@ -215,10 +225,11 @@ export function CheckoutDialog({
           setCouponMsg(data.error ?? "That code is not valid.");
         }
       } catch {
-        setCouponMsg("Could not check the code right now.");
-      }
+        if(seq===quoteSequence.current)setCouponMsg("Could not check the code right now.");
+      }finally{if(seq===quoteSequence.current)setCheckingCoupon(false);}
       return;
     }
+    setCheckingCoupon(false);
     const found = COUPONS[code];
     if (!found) {
       setCoupon(null);
@@ -232,13 +243,14 @@ export function CheckoutDialog({
       );
       return;
     }
-    setCoupon(found);
+    setQuotedScope(scope);setCoupon(found);
     setCouponMsg(`${code} applied — ${found.label.toLowerCase()}.`);
     toast.success(`Coupon ${code} applied!`);
   };
 
   const resetAll = () => {
     checkoutAttempt.current = null;
+    quoteSequence.current++;setCheckingCoupon(false);setCoupon(null);setCouponMsg("");setCouponInput("");
     setPlaced(null);
     setSim(null);
     setSimFailed(false);
@@ -318,6 +330,8 @@ export function CheckoutDialog({
 
   const onSubmit = async (values: FormValues) => {
     if (BACKEND_ON && !user) { toast.error("Please sign in and verify your email before checkout"); return; }
+    if(checkingCoupon){toast.info("Finish checking the coupon first");return;}
+    if(quotedCoupon&&!coupon&&!hasBundle){setCoupon(null);setCouponMsg("Basket changed — apply the coupon again.");toast.info("Basket changed. Review your discount before placing the order.");return;}
     if (items.length === 0) {
       toast.error("Your basket is empty");
       return;
@@ -367,6 +381,7 @@ export function CheckoutDialog({
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           setSubmitting(false);
+          if(coupon){setCoupon(null);setCouponMsg("Review and apply your coupon again before retrying.");}
           toast.error(data.error ?? "Could not place the order — please try again");
           return;
         }
@@ -487,6 +502,7 @@ export function CheckoutDialog({
 
   const handleClose = (nextOpen: boolean) => {
     if(!nextOpen&&submitting)return;
+    if(!nextOpen){quoteSequence.current++;setCheckingCoupon(false);setCoupon(null);setCouponMsg("");setCouponInput("");}
     if(!nextOpen&&sim){clear();setCoupon(null);setCouponInput("");setCouponMsg("");toast.info("Order saved; check its payment status in My Account before paying again.");}
     if (!nextOpen && (placed || sim)) resetAll();
     onOpenChange(nextOpen);
@@ -689,7 +705,8 @@ export function CheckoutDialog({
               </ul>
             )}
 
-            {!sim && items.length > 0 && (
+            {!sim&&hasBundle&&<p className="rounded border bg-secondary/30 p-3 text-xs text-muted-foreground">Bundle pricing includes its own discount. Additional coupon codes do not apply.</p>}
+            {!sim && items.length > 0 && !hasBundle && (
               <div className="rounded-xl border border-border/70 bg-secondary/30 p-3">
                 <div className="flex gap-2">
                   <div className="relative flex-1">
@@ -699,7 +716,7 @@ export function CheckoutDialog({
                     />
                     <Input
                       value={couponInput}
-                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      onChange={(e) => {quoteSequence.current++;setCheckingCoupon(false);setCoupon(null);setCouponMsg("");setCouponInput(e.target.value.toUpperCase());}}
                       placeholder="Coupon code"
                       className="h-9 rounded-full pl-9 text-[0.78rem] uppercase"
                       aria-label="Coupon code"
@@ -710,18 +727,19 @@ export function CheckoutDialog({
                     variant="outline"
                     size="sm"
                     onClick={applyCoupon}
+                    disabled={checkingCoupon||!couponInput.trim()}
                     className="h-9 rounded-full border-gold/50 font-bold text-gold-dark hover:bg-accent/40"
                   >
-                    Apply
+                    {checkingCoupon?"Checking…":"Apply"}
                   </Button>
                 </div>
-                {couponMsg && (
+                {(couponMsg||quotedCoupon&&!coupon) && (
                   <p
                     className={`mt-1.5 text-[0.66rem] font-semibold ${
                       coupon ? "text-leaf-dark" : "text-destructive"
                     }`}
                   >
-                    {couponMsg}
+                    {quotedCoupon&&!coupon?"Basket changed — apply the coupon again.":couponMsg}
                   </p>
                 )}
               </div>
@@ -938,7 +956,7 @@ export function CheckoutDialog({
                 {!config&&<p role="status" className="text-sm">{configError?"Checkout configuration unavailable. Close and reopen checkout to retry.":"Loading delivery and payment options…"}</p>}
                 <Button
                   type="submit"
-                  disabled={submitting || items.length === 0 || !config || (form.watch("paymentMethod")==="cod"&&!config.codEnabled)||(form.watch("paymentMethod")==="razorpay"&&config.onlineMode==="off")}
+                  disabled={submitting || checkingCoupon || items.length === 0 || !config || (form.watch("paymentMethod")==="cod"&&!config.codEnabled)||(form.watch("paymentMethod")==="razorpay"&&config.onlineMode==="off")}
                   className="btn-sheen h-11 w-full rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 text-[0.95rem] font-bold disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

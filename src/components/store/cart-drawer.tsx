@@ -140,6 +140,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                         </span>
                         <button
                           type="button"
+                          disabled={item.qty>=(item.maxQty??20)}
                           onClick={() => setQty(item.key, item.qty + 1)}
                           aria-label={`Increase quantity of ${item.name}`}
                           className="flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors hover:text-leaf-dark"
