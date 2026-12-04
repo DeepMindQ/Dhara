@@ -6,7 +6,6 @@ import { json, guarded, requireUser } from "@/lib/server/auth";
 import { buyerCancelEligible } from "@/lib/server/orders";
 import { cancelUnpaidOrder } from "@/lib/server/cancellation";
 import { notify } from "@/lib/server/notify";
-import { sendTemplateEmail } from "@/lib/server/email";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
 
@@ -66,12 +65,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       `Order ${order.orderNo} cancelled`,
       `Your order has been cancelled (${parsed.data.reason}). No payment refund was initiated by this cancellation.`
     );
-    void sendTemplateEmail(order.email ?? user.email, "cancelled", {
-      name: order.customerName,
-      orderNo: order.orderNo,
-      reason: ` — reason: ${parsed.data.reason}`,
-      refundNote: "",
-    }).catch(() => undefined);
     await audit(user, "order.cancel", "order", order.id, {
       before: { status: order.status },
       after: { status: "cancelled", reason: parsed.data.reason },

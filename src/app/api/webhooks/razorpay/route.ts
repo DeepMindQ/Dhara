@@ -6,6 +6,7 @@ import { verifyWebhookSignature,rupeesToPaise } from "@/lib/server/razorpay";
 import { markPaymentCaptured,markPaymentFailed } from "@/lib/server/payments";
 import { env } from "@/lib/env";
 import { Prisma } from "@prisma/client";
+import { queueBusinessEmail } from "@/lib/server/outbox";
 type Entity={id?:string;order_id?:string;payment_id?:string;method?:string;error_description?:string;amount?:number;currency?:string;status?:string};
 type Event={id?:string;event:string;payload?:{payment?:{entity?:Entity};refund?:{entity?:Entity}}};
 export async function POST(req:Request){
@@ -41,15 +42,19 @@ export async function POST(req:Request){
       if(!result.ok) throw Error(result.reason);
     }else if(event.event==="refund.processed"){
       if(!r?.id || !r.payment_id || r.status!=="processed" || r.currency!=="INR") throw Error("Missing refund evidence");
-      const refund=await db.refund.findFirst({where:{gatewayRefundId:r.id},include:{payment:true}});
+      const refund=await db.refund.findFirst({where:{gatewayRefundId:r.id},include:{payment:true,order:true}});
       if(!refund?.payment || refund.payment.gatewayPaymentId!==r.payment_id || rupeesToPaise(refund.amount)!==r.amount) throw Error("Unmatched refund evidence");
       await db.$transaction(async tx=>{
         await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${refund.orderId} FOR UPDATE`;
+        const current=await tx.refund.findUniqueOrThrow({where:{id:refund.id}});
+        if(current.status==="completed")return;
+        if(current.status!=="processing")throw Error("Refund has no processing claim");
         await tx.refund.update({where:{id:refund.id},data:{status:"completed",processedAt:new Date(),reference:r.id}});
         const sum=await tx.refund.aggregate({where:{paymentId:refund.paymentId,status:"completed"},_sum:{amount:true}});
         const total=sum._sum.amount??0;
         if(total>refund.payment!.amount) throw Error("Refund exceeds capture");
         await tx.payment.update({where:{id:refund.payment!.id},data:{status:total===refund.payment!.amount?"refunded":"partially_refunded"}});
+        await queueBusinessEmail(tx,"refund:"+refund.id,refund.order.email,"refund_processed",{name:refund.order.customerName,amount:`₹${refund.amount}`,orderNo:refund.order.orderNo,status:"processed",reference:r.id??""});
       });
     }
     await db.webhookEvent.updateMany({where:{id:eventId,claimToken:token},data:{status:"processed",processedAt:new Date(),error:null,claimToken:null}});

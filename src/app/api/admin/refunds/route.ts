@@ -7,7 +7,7 @@ import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { audit } from "@/lib/server/audit";
 import { notify } from "@/lib/server/notify";
-import { sendTemplateEmail } from "@/lib/server/email";
+import { queueBusinessEmail } from "@/lib/server/outbox";
 import { createRzpRefund, razorpayEnabled, rupeesToPaise } from "@/lib/server/razorpay";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -86,6 +86,7 @@ export async function PATCH(req: Request) {
         const sum=await tx.refund.aggregate({where:{paymentId:current.payment.id,status:"completed"},_sum:{amount:true}});
         await tx.payment.update({where:{id:current.payment.id},data:{status:(sum._sum.amount??0)===current.payment.amount?"refunded":"partially_refunded"}});
       }
+      if(input.status==="completed") await queueBusinessEmail(tx,"refund:"+id,refund.order.email,"refund_processed",{name:refund.order.customerName,amount:`₹${refund.amount}`,orderNo:refund.order.orderNo,status:"processed",reference:changed.reference??"—"});
       return changed;
     });
     // A durable processing claim precedes the external call. On unknown outcome,
@@ -110,15 +111,6 @@ export async function PATCH(req: Request) {
         ? `₹${refund.amount} has been refunded${final.reference ? ` (ref ${final.reference})` : ""}. It reaches your account in 2–5 working days.`
         : `Your refund of ₹${refund.amount} is now ${input.status}.`
     );
-    if (input.status === "completed") {
-      void sendTemplateEmail(refund.order.email, "refund_processed", {
-        name: refund.order.customerName,
-        amount: `₹${refund.amount}`,
-        orderNo: refund.order.orderNo,
-        status: "processed",
-        reference: final.reference ?? "—",
-      }).catch(() => undefined);
-    }
     await audit(actor, `refund.${input.status}`, "refund", refund.id, {
       before: { status: refund.status },
       after: {

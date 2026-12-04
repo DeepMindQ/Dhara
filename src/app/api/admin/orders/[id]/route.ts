@@ -10,7 +10,6 @@ import { cancelUnpaidOrder } from "@/lib/server/cancellation";
 import { dispatchBatchesEligible } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
 import { notify } from "@/lib/server/notify";
-import { sendTemplateEmail } from "@/lib/server/email";
 import { queueBusinessEmail } from "@/lib/server/outbox";
 import { z } from "zod";
 
@@ -71,12 +70,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       if (!await cancelUnpaidOrder(order.id,reason)) return json({error:"Cannot cancel paid or dispatched orders through this route; contact finance"},409);
 
       await notify(order.userId, "cancellation", `Order ${order.orderNo} cancelled`, `Cancelled by the store (${reason}). No payment refund was initiated.`);
-      void sendTemplateEmail(order.email, "cancelled", {
-        name: order.customerName,
-        orderNo: order.orderNo,
-        reason: ` — reason: ${reason}`,
-        refundNote: "",
-      }).catch(() => undefined);
       await audit(actor, "order.admin_cancel", "order", order.id, {
         before: { status: order.status },
         after: { status: "cancelled", reason },
