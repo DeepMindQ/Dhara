@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Copy, Save, ShieldCheck } from "lucide-react";
 import { Loading, api, useConfirm } from "./shared";
+import {IntegrationStatus} from "./integration-status";
 
 const STAFF_ROLES = ["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"];
 
@@ -300,6 +301,7 @@ export function SettingsTab() {
         ))}
       </div>
 
+      {role==="SUPER_ADMIN"&&<IntegrationStatus/>}
       {role==="SUPER_ADMIN"&&<section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Search & Merchant Centre</h2><div className="grid gap-3 sm:grid-cols-2">{field("Homepage search title","searchTitle",{hint:"Leave blank to retain brand default; suggested 50–60 characters."})}{field("Homepage search description","searchDescription",{hint:"Use accurate merchant-approved claims."})}{field("Google Search Console verification token","googleVerification",{hint:"HTML tag content value only; not the entire tag."})}{field("Bing Webmaster verification token","bingVerification",{hint:"HTML tag content value only."})}</div><p className="text-sm"><a className="underline" href="/sitemap.xml" target="_blank" rel="noreferrer">View XML sitemap</a> · <a className="underline" href="/robots.txt" target="_blank" rel="noreferrer">View robots.txt</a></p><p className="text-xs text-muted-foreground">Save settings, then verify the approved domain in your own search account. Verification does not enable indexing.</p><p className="text-sm text-muted-foreground">Download the current catalogue for review. Confirm product identifiers, prices, imagery, food labels, delivery and returns before publication. Public feed requires hosting-level SEO release approval as well.</p><a className="underline text-sm" href="/api/admin/merchant-feed">Download draft product feed (XML)</a><label className="flex items-center gap-3 text-sm"><Switch checked={form.merchantFeedApproved} onCheckedChange={v=>setForm({...form,merchantFeedApproved:v})}/>Approve public merchant feed (save settings to apply)</label><p className="text-xs text-muted-foreground">Feed path: /api/merchant-feed. Google account verification and acceptance are separate.</p></section>}
       {role==="SUPER_ADMIN"&&<section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Website analytics & privacy</h2>{field("Google Analytics measurement ID","analyticsMeasurementId",{hint:"G-… measurement ID; never enter a password or API secret."})}<label className="flex items-center gap-3 text-sm"><Switch checked={form.analyticsEnabled} onCheckedChange={v=>setForm({...form,analyticsEnabled:v})}/>Enable optional analytics (save to apply)</label><p className="text-xs text-muted-foreground">Requires commercial SEO release and visitor opt-in. Advertising is disabled. No customer contact or payment fields are sent. Configure the GA property and approved privacy notice before activation.</p></section>}
       {twoFA && STAFF_ROLES.includes(role) && (
