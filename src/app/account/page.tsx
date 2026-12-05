@@ -268,6 +268,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   const params = useSearchParams();
   const add = useCart((s) => s.add);
   const [tab, setTab] = React.useState(validTab(params.get("tab")));
+  const [selectedOrder,setSelectedOrder]=React.useState<string|null>(params.get("order"));
 
   const [orders, setOrders] = React.useState<Order[]>([]);
   const [addresses, setAddresses] = React.useState<AddressRow[]>([]);
@@ -282,12 +283,15 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   const [notificationTotal,setNotificationTotal]=React.useState(0);
   const [loaded, setLoaded] = React.useState(false);
   const [loadError,setLoadError]=React.useState(false);
+  const [refreshing,setRefreshing]=React.useState(false),[lastUpdated,setLastUpdated]=React.useState<string|null>(null);
+  const hasSnapshot=React.useRef(false);
 
   const requestSequence=React.useRef(0),notificationSequence=React.useRef(0);
   const email=user?.email;
   const loadAll = React.useCallback(async () => {
     const seq=++requestSequence.current;notificationSequence.current++;
     if(!email){setLoaded(true);return;}
+    setRefreshing(true);
     const current=()=>seq===requestSequence.current&&useAuth.getState().user?.email===email;
     try{const [o, a, w, r, t, n, p] = await Promise.all([
       api<{ orders: Order[] }>("/api/orders"),
@@ -300,7 +304,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
     ]);
     if(!current())return;
     if(![o,a,w,r,t,n,p].every(r=>r.ok)){setLoadError(true);return;}
-    setLoadError(false);
+    setLoadError(false);hasSnapshot.current=true;setLastUpdated(new Date().toISOString());
     setOrders(o.data.orders ?? []);
     setAddresses(a.data.addresses ?? []);
     setWishlist(w.data.items ?? []);
@@ -308,7 +312,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
     setTickets(t.data.tickets ?? []);
     setNotifications(n.data.notifications ?? []);
     setUnread(n.data.unread ?? 0);setNotificationTotal(n.data.total??0);setNotificationPage(1);setOnlyUnread(false);setPurchase(p.data);
-    }catch{if(current())setLoadError(true);}finally{if(current())setLoaded(true);}
+    }catch{if(current())setLoadError(true);}finally{if(current()){setLoaded(true);setRefreshing(false);}}
   }, [email]);
 
   React.useEffect(()=>{void loadAll();return()=>{requestSequence.current++;notificationSequence.current++;};},[loadAll]);
@@ -316,6 +320,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   React.useEffect(() => {
     const deep = params.get("tab");
     if (deep) setTab(validTab(deep));
+    setSelectedOrder(params.get("order"));
   }, [params]);
 
   async function loadNotifications(page:number,unreadOnly:boolean){const seq=++notificationSequence.current;try{const {ok,data}=await api<{notifications:NotificationRow[];unread:number;total:number}>("/api/account/notifications?page="+page+"&unread="+(unreadOnly?"1":"0"));if(seq!==notificationSequence.current||useAuth.getState().user?.email!==email)return;if(!ok)throw Error();setNotifications(data.notifications);setUnread(data.unread);setNotificationTotal(data.total);setOnlyUnread(unreadOnly);setNotificationPage(page);}catch{toast.error("Could not refresh notifications");}}
@@ -337,7 +342,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   }
 
   if(!loaded)return <main className="p-8" role="status">Loading your account…</main>;
-  if(loadError)return <main className="mx-auto max-w-xl p-8"><h1 className="text-xl font-semibold">Account information unavailable</h1><p className="my-3">We could not retrieve your complete account information. Please retry.</p><Button onClick={()=>void loadAll()}>Retry</Button></main>;
+  if(loadError&&!hasSnapshot.current)return <main className="mx-auto max-w-xl p-8"><h1 className="text-xl font-semibold">Account information unavailable</h1><p className="my-3">We could not retrieve your complete account information. Please retry.</p><div className="flex flex-wrap gap-2"><Button disabled={refreshing} onClick={()=>void loadAll()}>{refreshing?"Retrying…":"Retry"}</Button><Button asChild variant="outline"><Link href="/">Storefront</Link></Button></div></main>;
   /* derived KPIs */
   const live = orders.filter((o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status));
   const inTransit = orders.filter((o) => ["shipped", "out_for_delivery", "ready", "processing", "confirmed", "placed"].includes(o.status));
@@ -404,6 +409,8 @@ function AccountInner({ onShop }: { onShop: () => void }) {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{lastUpdated?"Account snapshot: "+new Date(lastUpdated).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+" IST":"Account information"}</span><Button size="sm" variant="outline" disabled={refreshing} onClick={()=>void loadAll()}>{refreshing?"Refreshing…":"Refresh account"}</Button></div>
+        {loadError&&<div role="alert" className="mb-4 rounded-xl border border-amber-600/60 bg-card p-3 text-sm"><strong>Unable to refresh account information.</strong><p>Showing your last successful snapshot. Current order, refund and stock information may have changed. Refresh before relying on these details.</p></div>}
         {tab==="overview"&&<><section className="mb-5 rounded-2xl bg-primary p-5 text-primary-foreground sm:p-7"><p className="text-xs font-semibold uppercase tracking-[.18em]">Your everyday essentials</p><h1 className="mt-2 font-display text-2xl sm:text-3xl">Welcome to My Dhara</h1><p className="mt-1 text-sm text-primary-foreground/90">Track deliveries, manage your orders and get help in one place.</p></section>
         {/* KPI cards */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -475,11 +482,8 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                         size="sm"
                         className="mt-3 border-leaf/40 text-leaf-dark"
                         onClick={() => {
+                          setSelectedOrder(o.id);
                           setTab("orders");
-                          window.setTimeout(
-                            () => window.dispatchEvent(new CustomEvent("dhara:open-order", { detail: o.id })),
-                            60
-                          );
                         }}
                       >
                         View details
@@ -519,7 +523,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
 
           {/* ——— Orders ——— */}
           <TabsContent value="orders" className="mt-5">
-            <OrdersTab orders={orders} onChanged={loadAll} eligible={purchase?.returnEligible??[]} returnWindowDays={purchase?.returnWindowDays??0} initialOrder={params.get("order")}/>
+            <OrdersTab orders={orders} onChanged={loadAll} eligible={purchase?.returnEligible??[]} returnWindowDays={purchase?.returnWindowDays??0} initialOrder={selectedOrder}/>
           </TabsContent>
 
           {/* ——— Addresses ——— */}
@@ -668,11 +672,7 @@ function OrdersTab({orders,onChanged,eligible,returnWindowDays,initialOrder}:{or
   const [query,setQuery]=React.useState(""),[filter,setFilter]=React.useState("all"),[page,setPage]=React.useState(1);
   const matching=orders.filter(o=>(filter==="all"||filter==="documents"&&!!o.invoiceNo&&!["payment_pending","payment_failed","cancelled"].includes(o.status)||filter==="active"&&["placed","confirmed","processing","ready","shipped","out_for_delivery"].includes(o.status)||filter===o.status)&&(!query||(o.orderNo+" "+o.items.map(i=>i.name+" "+i.packLabel).join(" ")).toLowerCase().includes(query.toLowerCase())));
 
-  React.useEffect(() => {
-    const handler = (e: Event) => setOpenId((e as CustomEvent).detail as string);
-    window.addEventListener("dhara:open-order", handler);
-    return () => window.removeEventListener("dhara:open-order", handler);
-  }, []);
+
 
   const order = orders.find((o) => o.id === openId) ?? null;
 
