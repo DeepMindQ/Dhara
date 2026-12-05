@@ -38,6 +38,7 @@ test("volume savings use current stock-aware prices and exact matching physical 
  const big={id:"b",label:"1 kg",sub:"1kg",price:550,perUnit:"550/kg",stock:3};
  expect(packVolumeSavings(big,[small,big],true)).toEqual({savings:50,count:2,label:"500 g"});
  expect(packVolumeSavings(big,[{...small,stock:0},big],true)).toBeNull();
+ expect(packVolumeSavings(big,[{...small,stock:1},big],true)).toBeNull();
  expect(packVolumeSavings({...big,stock:0},[small,big],true)).toBeNull();
  expect(packVolumeSavings(big,[{...small,label:"500 ml",sub:"500ml"},big],true)).toBeNull();
  expect(packVolumeSavings({...big,price:600},[small,big],true)).toBeNull();
