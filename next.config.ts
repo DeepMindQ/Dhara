@@ -53,7 +53,7 @@ const nextConfig: NextConfig = {
     { key: "X-Frame-Options", value: "DENY" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-  ] }]; } } : {}),
+  ] }, ...["/admin/:path*","/account/:path*","/api/admin/:path*","/api/account/:path*","/api/auth/:path*"].map(source=>({source,headers:[{key:"Cache-Control",value:"private, no-store, max-age=0"},{key:"X-Robots-Tag",value:"noindex, nofollow"}]}))]; } } : {}),
   reactStrictMode: false,
 };
 
