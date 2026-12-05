@@ -525,3 +525,30 @@ body { --font-inter: "Inter", Arial, sans-serif; --font-fraunces: "Fraunces", Ge
 .dhara-admin th {font-weight:600;color:#435866}
 .dhara-admin ::-webkit-scrollbar-thumb {background:#b9c6cc}
 @media (prefers-reduced-motion:reduce){.dhara-admin * {scroll-behavior:auto}}
+
+/* RD15: admin-only design system. No storefront selectors or business logic. */
+.dhara-admin .rd15-navigation {border-color:#d9e3e8;box-shadow:0 2px 8px rgb(23 44 54 / .04)}
+.dhara-admin .rd15-toolbar {box-shadow:0 2px 8px rgb(23 44 54 / .06)}
+.dhara-admin .rd15-heading {border-bottom:1px solid var(--border)}
+.dhara-admin .rd15-heading h1 {letter-spacing:-.025em}
+.dhara-admin .rd15-content {min-width:0;overflow-wrap:anywhere}
+.dhara-admin .rd15-content :is(section,[data-slot="card"]) {min-width:0}
+.dhara-admin .rd15-content [data-slot="card"] {box-shadow:0 2px 7px rgb(23 44 54 / .035)}
+.dhara-admin .rd15-content [data-slot="card-title"] {font-weight:650;letter-spacing:-.012em}
+.dhara-admin .rd15-content :is(button,a,input,select,textarea):focus-visible {outline:2px solid #176b62;outline-offset:2px}
+.dhara-admin .rd15-content :is(table,[role="table"]) {font-variant-numeric:tabular-nums}
+.dhara-admin .rd15-content thead th {background:#f2f5f7;color:#344653;font-size:.75rem}
+.dhara-admin .rd15-content tbody tr:hover {background:#f8fafb}
+.dhara-admin .rd15-kpi {position:relative;border-top:3px solid #176b62;box-shadow:0 2px 6px rgb(23 44 54 / .05)}
+.dhara-admin .rd15-kpi:hover {border-color:#176b62;background:#f2f8f6}
+.dhara-admin .rd15-filter-panel {border-left:3px solid #176b62}
+.dhara-admin .rd15-chart-panel .recharts-default-tooltip {border-radius:8px!important;border:1px solid #dce3e8!important;box-shadow:0 4px 14px rgb(23 44 54 / .12)}
+.dhara-admin .rd15-content .recharts-cartesian-axis-tick-value {fill:#536575}
+.dhara-admin .rd15-content .recharts-legend-item-text {color:#344653!important;font-size:11px}
+@media(max-width:640px) {
+ .dhara-admin .rd15-kpi {padding:.7rem}
+ .dhara-admin .rd15-kpi p {overflow-wrap:anywhere}
+ .dhara-admin .rd15-report select {max-width:100%}
+ .dhara-admin .rd15-heading {padding-block:.5rem}
+ .dhara-admin .rd15-chart-panel {padding:.75rem}
+}
