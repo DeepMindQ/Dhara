@@ -3,16 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { MapPin, Plus, Check, Sparkles, Eye, Flame } from "lucide-react";
+import { MapPin, Plus, Check, Sparkles, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { asset } from "@/lib/asset";
 import {trackCommerce} from "@/lib/analytics-client";
 import { useCart } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
-import { ratingFor, LOW_STOCK } from "@/lib/social";
 import { useUI } from "@/lib/ui";
-import { Stars } from "./stars";
 import type { Pack, Product } from "@/lib/types";
 import {packPurchasable} from "@/lib/catalogue-discovery";
 
@@ -22,16 +20,6 @@ function ProductCard({ product, preferredPackId,compact=false }: { product: Prod
   const [packIdx, setPackIdx] = React.useState(()=>Math.max(0,product.packs.findIndex(p=>p.id===preferredPackId)));
   const [adding, setAdding] = React.useState(false);
   const pack: Pack | undefined = product.packs[packIdx] ?? product.packs[0];
-  const rating = React.useMemo(() => ratingFor(product.slug), [product.slug]);
-  // Live batch inventory (server mode) drives the badge; the static export
-  // falls back to the marketing copy.
-  const liveStock = pack?.stock;
-  const low =
-    liveStock !== undefined
-      ? liveStock > 0 && liveStock <= 5
-        ? liveStock
-        : null
-      : LOW_STOCK[product.slug];
   const soldOut = !packPurchasable(pack,process.env.NEXT_PUBLIC_BACKEND==="1");
 
   if (!pack) return null;
@@ -65,68 +53,22 @@ function ProductCard({ product, preferredPackId,compact=false }: { product: Prod
             loading="lazy"
           />
         </button>
-        {/* soft bottom fade over the photo */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-espresso-deep/35 to-transparent"
-        />
-        {product.featured && (
-          <Badge className="absolute left-3 top-3 gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-espresso-deep shadow-md">
-            <Sparkles className="h-3 w-3" aria-hidden="true" />
-            {process.env.NEXT_PUBLIC_BACKEND==="1"?"Featured":"Bestseller"}
-          </Badge>
-        )}
-        {pack.save ? (
-          <Badge className="absolute right-3 top-3 rounded-full bg-coral px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-white shadow-md">
-            Save {formatINR(pack.save)}
-          </Badge>
-        ) : null}
-        {soldOut ? (
-          <span className="absolute left-3 top-[3.6rem] inline-flex items-center gap-1 rounded-full bg-coral/90 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
-            Out of stock
-          </span>
-        ) : low ? (
-          <span className="absolute left-3 top-[3.6rem] inline-flex items-center gap-1 rounded-full bg-espresso-deep/90 px-2.5 py-1 text-[0.6rem] font-bold uppercase tracking-wider text-gold backdrop-blur-sm">
-            <Flame className="h-3 w-3" aria-hidden="true" />
-            Only {low} left
-          </span>
-        ) : null}
-        <button
-          type="button"
-          onClick={() => openProduct(product.slug)}
-          aria-label={`Quick view ${product.name}`}
-          className="absolute bottom-2 right-2 flex h-10 w-10 items-center justify-center rounded-full border border-gold/40 bg-espresso/85 text-gold-light shadow-md backdrop-blur-sm transition-all duration-300 hover:scale-110 hover:border-gold hover:bg-espresso"
-        >
-          <Eye className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <span className="pointer-events-none absolute bottom-2 right-2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-forest shadow-sm"><Eye className="h-4 w-4" aria-hidden="true"/></span>
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-4">
+        <div className="mb-2 flex flex-wrap gap-1.5 text-xs">{product.featured&&<Badge variant="outline" className="gap-1 text-gold-dark"><Sparkles className="h-3 w-3" aria-hidden="true"/>Featured</Badge>}<span className={"rounded-full border px-2 py-0.5 "+(soldOut?"text-destructive":"text-leaf-dark")}>{soldOut?"Out of stock":pack.stock===undefined?"Catalogue preview":"In stock"}</span></div>
         <h3 className="font-display text-[1.05rem] font-semibold leading-snug text-forest">
           <Link className="cursor-pointer text-left transition-colors hover:text-leaf-dark" href={"/products/"+encodeURIComponent(product.slug)}>{product.name}</Link>
         </h3>
-        {process.env.NEXT_PUBLIC_BACKEND!=="1"&&<button
-          type="button"
-          className="mt-1 inline-flex items-center gap-1.5"
-          onClick={() => openProduct(product.slug)}
-          aria-label={`${product.name} — ${rating.avg.toFixed(1)} out of 5, ${rating.count} reviews`}
-        >
-          <Stars value={rating.avg} size={13} />
-          <span className="text-[0.68rem] font-bold text-forest/85">
-            {rating.avg.toFixed(1)}
-          </span>
-          <span className="text-[0.68rem] font-medium text-muted-foreground">
-            ({rating.count})
-          </span>
-        </button>}
-        <p className="mt-1 line-clamp-1 text-[0.78rem] text-muted-foreground">
+        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
           {product.tagline}
         </p>
 
-        <p className="mt-2.5 flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wide text-gold-dark">
+        {(product.source||product.material)&&<p className="mt-2.5 flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wide text-gold-dark">
           <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-          <span className="line-clamp-1">{product.source}</span>
-        </p>
+          <span className="line-clamp-2">{[product.source,product.material].filter(Boolean).join(" · ")}</span>
+        </p>}
 
         <div
           role="group"
