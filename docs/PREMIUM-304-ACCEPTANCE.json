@@ -7,17 +7,24 @@
     "failed": 0,
     "runId": 47532675540
   },
-  "statusPolicy": "Source candidates are not proof of implementation or acceptance. Accepted requires exact criterion-specific evidence, tested revision, scope, and reviewer decision; hosted measurements must not be replaced by isolated CI results.",
+  "statusPolicy": "Source candidates are not proof of implementation or acceptance. Accepted requires exact criterion-specific evidence, tested revision, scope, and reviewer decision; hosted measurements must not be replaced by isolated CI results. Tested means scoped historical evidence exists, not complete acceptance. Latest revision must pass regression and all applicable conditions must be reviewed before acceptance.",
   "items": [
     {
       "id": "E001",
       "group": "Top Announcement & Shopping Process",
       "requirement": "Premium three-stage shopping journey with distinctive icons",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/header.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11 restored three-stage shopping banner",
+          "scope": "Three list stages and default offer text render; 320px fit."
         }
       ]
     },
@@ -198,11 +205,18 @@
       "id": "E021",
       "group": "Premium Hero Banner",
       "requirement": "Preserve the original golden hexagonal artwork",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Original emblem asset path retained; earlier artwork-load check."
         }
       ]
     },
@@ -358,11 +372,18 @@
       "id": "E036",
       "group": "Horizontal Bundle Showcase",
       "requirement": "Preserve all eight original curated collection definitions",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/commercial-bundles.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Eight exact original collection names with thirteen catalogue fixtures."
         }
       ]
     },
@@ -432,11 +453,18 @@
       "id": "E043",
       "group": "Horizontal Bundle Showcase",
       "requirement": "Original bundle photographs with enhanced presentation",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/commercial-bundles.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11 original collection shelf without published bundle plans",
+          "scope": "Original first bundle image path; full catalogue image requests."
         }
       ]
     },
@@ -487,11 +515,18 @@
       "id": "E048",
       "group": "Horizontal Bundle Showcase",
       "requirement": "Quick View for published bundles",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/commercial-bundles.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "16n-commercial bundle checkout, exact pricing, idempotency and stock release",
+          "scope": "Published bundle Quick View shows exact published price and returns to shelf."
         }
       ]
     },
@@ -499,11 +534,18 @@
       "id": "E049",
       "group": "Horizontal Bundle Showcase",
       "requirement": "One-touch Add Bundle to Basket",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/commercial-bundles.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "16n-commercial bundle checkout, exact pricing, idempotency and stock release",
+          "scope": "Published bundle added to basket in isolated checkout fixture."
         }
       ]
     },
@@ -542,11 +584,18 @@
       "id": "E053",
       "group": "Horizontal Bundle Showcase",
       "requirement": "Mobile carousel progress indicator",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/commercial-bundles.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11 original collection shelf without published bundle plans",
+          "scope": "Scroll progress increases when next control activated."
         }
       ]
     },
@@ -604,11 +653,18 @@
       "id": "E059",
       "group": "Intelligent Product Search",
       "requirement": "Typographical error tolerance",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/search.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "groundnt matches Groundnut Oil fixture."
         }
       ]
     },
@@ -784,11 +840,18 @@
       "id": "E076",
       "group": "Product Discovery & Catalogue",
       "requirement": "Pack-size filtering",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/shop.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "Named pack combobox selects 1 L; matching product count."
         }
       ]
     },
@@ -871,11 +934,18 @@
       "id": "E084",
       "group": "Product Discovery & Catalogue",
       "requirement": "Recently viewed products",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/recently-viewed.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "Premium mobile product quick view, basket shortcut and recent history",
+          "scope": "Viewed product reopens and history clears within application session."
         }
       ]
     },
@@ -1205,11 +1275,18 @@
       "id": "E116",
       "group": "Quick View & Faster Purchasing",
       "requirement": "Open Quick View without leaving the landing page",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/product-dialog.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "12a-RD17 live catalogue search and unavailable pack controls",
+          "scope": "Quick View opened from catalogue and header search."
         }
       ]
     },
@@ -1217,11 +1294,18 @@
       "id": "E117",
       "group": "Quick View & Faster Purchasing",
       "requirement": "Full-screen mobile Quick View",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/product-dialog.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "Premium mobile product quick view, basket shortcut and recent history",
+          "scope": "390×844 Quick View fills viewport."
         }
       ]
     },
@@ -1322,11 +1406,18 @@
       "id": "E127",
       "group": "Quick View & Faster Purchasing",
       "requirement": "Buy Now shortcut with stock validation",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/product-dialog.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "Premium mobile product quick view, basket shortcut and recent history",
+          "scope": "Two selected units passed to basket review; final checkout revalidates."
         }
       ]
     },
@@ -1360,11 +1451,18 @@
       "id": "E131",
       "group": "Mobile Shopping Experience",
       "requirement": "Premium fixed bottom navigation bar",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/mobile-shopping-nav.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "Mobile navigation renders five controls."
         }
       ]
     },
@@ -1396,11 +1494,18 @@
       "id": "E134",
       "group": "Mobile Shopping Experience",
       "requirement": "Search shortcut",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/mobile-shopping-nav.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "Mobile search shortcut focuses header search."
         }
       ]
     },
@@ -1408,11 +1513,18 @@
       "id": "E135",
       "group": "Mobile Shopping Experience",
       "requirement": "Basket shortcut with live quantity",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/mobile-shopping-nav.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "Mobile basket shortcut opens drawer; live count present in source, not separately asserted."
         }
       ]
     },
@@ -1895,11 +2007,18 @@
       "id": "E181",
       "group": "Ganuga Manufacturing Experience",
       "requirement": "Preserve the original six-stage manufacturing timeline",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/method.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Six process timeline steps rendered."
         }
       ]
     },
@@ -2015,11 +2134,18 @@
       "id": "E193",
       "group": "Brand Story & Product Origins",
       "requirement": "Preserve the original rural brand-story artwork",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/story.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Original story asset path and image response verified."
         }
       ]
     },
@@ -2295,11 +2421,18 @@
       "id": "E221",
       "group": "Premium Footer",
       "requirement": "Official dark-background logo",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/footer.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11-A official brand and responsive storefront header",
+          "scope": "Footer dark variant on tested light and dark pages."
         }
       ]
     },
@@ -2950,29 +3083,61 @@
       "id": "T10",
       "group": "Measurable acceptance",
       "requirement": "Horizontal page overflow zero",
-      "status": "review-required",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "No horizontal page overflow on tested desktop/mobile and theme configurations only."
+        }
+      ]
     },
     {
       "id": "T11",
       "group": "Measurable acceptance",
       "requirement": "Broken navigation links zero",
-      "status": "review-required",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Internal default-CMS links and anchors audited; external and hosted links excluded."
+        }
+      ]
     },
     {
       "id": "T12",
       "group": "Measurable acceptance",
       "requirement": "Broken product photographs zero",
-      "status": "review-required",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Local catalogue image URLs return successful image content; hosted and external media excluded."
+        }
+      ]
     },
     {
       "id": "T13",
       "group": "Measurable acceptance",
       "requirement": "Existing functionality regression zero",
-      "status": "review-required",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        {
+          "kind": "browser-regression",
+          "revision": "638524704df9fa092d446f0974b1a872435426d3",
+          "runId": 47534359054,
+          "test": "Production browser acceptance",
+          "scope": "99/99 isolated browser checks plus green application and resilience workflows at this revision; latest revision requires revalidation."
+        }
+      ]
     },
     {
       "id": "T14",

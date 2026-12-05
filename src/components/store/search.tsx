@@ -11,6 +11,9 @@ import { asset } from "@/lib/asset";
 export function SearchBox() {
   const [q, setQ] = React.useState("");
   const [open, setOpen] = React.useState(false);
+  // Only successful search selections, retained in this mounted session.
+  // Never transmit or persist free-text search history.
+  const [recent,setRecent]=React.useState<string[]>([]);
   const openProduct = useUI((s) => s.openProduct);
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const products = useProductStore(s => s.items);
@@ -25,6 +28,7 @@ export function SearchBox() {
   }, [q, products]);
 
   const pick = (slug: string) => {
+    const term=q.trim();if(term.length>=2)setRecent(old=>[term,...old.filter(t=>t.toLocaleLowerCase()!==term.toLocaleLowerCase())].slice(0,5));
     openProduct(slug);
     setOpen(false);
     setQ("");
@@ -64,13 +68,14 @@ export function SearchBox() {
               setQ("");
               wrapRef.current?.querySelector("input")?.focus();setOpen(false);
             }}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:text-foreground"
+            className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
       </div>
 
+      {open&&!q.trim()&&recent.length>0&&<div className="absolute left-0 right-0 top-12 z-50 rounded-2xl border bg-popover p-3 shadow-xl" aria-label="Recent searches"><div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold text-muted-foreground">Recent searches</p><button type="button" className="min-h-11 px-2 text-xs font-semibold text-leaf-dark underline" onClick={()=>{setRecent([]);wrapRef.current?.querySelector("input")?.focus();}}>Clear recent searches</button></div><ul className="space-y-1">{recent.map(term=><li key={term}><button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-secondary" onClick={()=>{setQ(term);setOpen(true);wrapRef.current?.querySelector("input")?.focus();}}><Search className="h-4 w-4 shrink-0" aria-hidden="true"/><span className="min-w-0 break-all">{term}</span></button></li>)}</ul></div>}
       {open && q.trim().length >= 2 && (
         <>
           <ul id={resultId} ref={resultRef} aria-label="Matching products" onKeyDown={e=>{if(e.key==="Escape"){wrapRef.current?.querySelector("input")?.focus();setOpen(false);}if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const list=[...e.currentTarget.querySelectorAll("button")],i=list.indexOf(document.activeElement as HTMLButtonElement);list[(i+(e.key==="ArrowDown"?1:-1)+list.length)%list.length]?.focus();}}} className="absolute left-0 right-0 top-12 z-50 max-h-[min(55dvh,28rem)] overflow-y-auto rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
