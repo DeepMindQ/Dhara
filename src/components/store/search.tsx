@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Search, X } from "lucide-react";
 import { useProductStore } from "@/lib/product-store";
-import { catalogueMatches, lowestPackPrice } from "@/lib/catalogue-discovery";
+import { rankedCatalogueSearch, lowestPackPrice, packPurchasable } from "@/lib/catalogue-discovery";
 import { useUI } from "@/lib/ui";
 import { formatINR } from "@/lib/format";
 import { asset } from "@/lib/asset";
@@ -21,7 +21,7 @@ export function SearchBox() {
   const results = React.useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (needle.length < 2) return [];
-    return products.filter(c => catalogueMatches(c, needle)).slice(0, 6);
+    return rankedCatalogueSearch(products,needle).slice(0,8);
   }, [q, products]);
 
   const pick = (slug: string) => {
@@ -73,8 +73,8 @@ export function SearchBox() {
 
       {open && q.trim().length >= 2 && (
         <>
-          <ul id={resultId} ref={resultRef} aria-label="Matching products" onKeyDown={e=>{if(e.key==="Escape"){wrapRef.current?.querySelector("input")?.focus();setOpen(false);}if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const list=[...e.currentTarget.querySelectorAll("button")],i=list.indexOf(document.activeElement as HTMLButtonElement);list[(i+(e.key==="ArrowDown"?1:-1)+list.length)%list.length]?.focus();}}} className="absolute left-0 right-0 top-12 z-50 max-h-[min(65vh,28rem)] overflow-y-auto rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
-            {!results.length && <li className="px-4 py-3 text-sm text-muted-foreground">No matching products</li>}
+          <ul id={resultId} ref={resultRef} aria-label="Matching products" onKeyDown={e=>{if(e.key==="Escape"){wrapRef.current?.querySelector("input")?.focus();setOpen(false);}if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const list=[...e.currentTarget.querySelectorAll("button")],i=list.indexOf(document.activeElement as HTMLButtonElement);list[(i+(e.key==="ArrowDown"?1:-1)+list.length)%list.length]?.focus();}}} className="absolute left-0 right-0 top-12 z-50 max-h-[min(55dvh,28rem)] overflow-y-auto rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
+            {!results.length && <li className="px-4 py-3 text-sm text-muted-foreground">No matching products. Try a product name, ingredient or origin.</li>}
             {results.map((c) => {
               return (
                 <li key={c.slug}>
@@ -98,7 +98,7 @@ export function SearchBox() {
                       </span>
                     </span>
                     <span className="shrink-0 text-[0.72rem] font-bold text-leaf-dark">
-                      {c.packs.length?"from "+formatINR(lowestPackPrice(c)):"No packs"}
+                      {c.packs.length?"from "+formatINR(lowestPackPrice(c)):"No packs"}<span className="mt-1 block text-right text-[10px] font-normal text-muted-foreground">{c.packs.some(p=>packPurchasable(p,process.env.NEXT_PUBLIC_BACKEND==="1"))?(process.env.NEXT_PUBLIC_BACKEND==="1"?"In stock":"Preview"):"Unavailable"}</span>
                     </span>
                   </button>
                 </li>

@@ -1,5 +1,5 @@
 import {describe,test,expect} from "bun:test";
-import {catalogueMatches,lowestPackPrice,packPurchasable,matchingPacks,browseProducts,restoreBrowse,DEFAULT_BROWSE,priceBounds} from "../src/lib/catalogue-discovery";
+import {catalogueMatches,rankedCatalogueSearch,lowestPackPrice,packPurchasable,matchingPacks,browseProducts,restoreBrowse,DEFAULT_BROWSE,priceBounds} from "../src/lib/catalogue-discovery";
 import type {Product} from "../src/lib/types";
 const p:Product={id:"real",slug:"new-oil",name:"New Groundnut Oil",tagline:"Cold pressed",description:null,category:"oils",material:null,source:"Anantapur",image:"/logo.png",unit:"L",featured:false,sortOrder:1,packs:[{id:"large",label:"2 L",sub:"2L",price:800,perUnit:"400",stock:0},{id:"small",label:"1 L",sub:"1L",price:400,perUnit:"400",stock:3}]};
 describe("commercial catalogue discovery",()=>{
@@ -10,3 +10,6 @@ describe("commercial catalogue discovery",()=>{
 
 test("price and stock filters must match the same pack",()=>{expect(matchingPacks(p,{...DEFAULT_BROWSE,min:"700",availableOnly:true},true)).toEqual([]);expect(matchingPacks(p,{...DEFAULT_BROWSE,max:"500",availableOnly:true},true).map(pk=>pk.id)).toEqual(["small"]);expect(matchingPacks(p,{...DEFAULT_BROWSE,source:"Other"},true)).toEqual([]);expect(priceBounds("900","500").valid).toBe(false);});
 test("sort uses matching pack price, session restore validates values",()=>{const q={...p,id:"q",name:"Another",packs:[{...p.packs[1],price:600}]};expect(browseProducts([p,q],{...DEFAULT_BROWSE,min:"500",sort:"price-asc"},true).map(r=>r.product.id)).toEqual(["q","real"]);expect(restoreBrowse(JSON.stringify({sort:"bogus",view:"compact",min:"-1",availableOnly:true}))).toMatchObject({sort:"recommended",view:"compact",min:"",availableOnly:true});});
+
+test("English and Telugu aliases, exact-first search and bounded spelling tolerance",()=>{const ground={...p,slug:"groundnut-oil",name:"Groundnut Oil"};const other={...p,id:"other",slug:"coconut-oil",name:"Coconut Oil"};expect(catalogueMatches(ground,"వేరుశెనగ")).toBe(true);expect(rankedCatalogueSearch([other,ground],"peanut").map(p=>p.id)).toEqual(["real"]);expect(rankedCatalogueSearch([other,ground],"groundnt").map(p=>p.id)).toEqual(["real"]);expect(rankedCatalogueSearch([other,ground],"zzzzz")).toEqual([]);});
+test("pack filter selects same purchasable pack",()=>{expect(matchingPacks(p,{...DEFAULT_BROWSE,packLabel:"1L",availableOnly:true},true).map(pk=>pk.id)).toEqual(["small"]);expect(matchingPacks(p,{...DEFAULT_BROWSE,packLabel:"2L",availableOnly:true},true)).toEqual([]);});

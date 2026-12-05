@@ -50,7 +50,7 @@ function ProductCard({ product, preferredPackId,compact=false }: { product: Prod
               product.source ? `from ${product.source}` : ""
             }`}
             className="h-full w-full object-contain transition-transform duration-300 motion-safe:group-hover:scale-[1.025]"
-            loading="lazy"
+            loading="lazy" decoding="async"
           />
         </button>
         <span className="pointer-events-none absolute bottom-2 right-2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-forest shadow-sm"><Eye className="h-4 w-4" aria-hidden="true"/></span>
@@ -81,7 +81,7 @@ function ProductCard({ product, preferredPackId,compact=false }: { product: Prod
               type="button"
               onClick={() => setPackIdx(i)}
               aria-pressed={i === packIdx}
-              className={`min-h-9 rounded-full border px-3 py-1.5 text-[0.72rem] font-bold transition-all duration-300 ${
+              className={`min-h-11 rounded-full border px-3 py-1.5 text-[0.72rem] font-bold transition-all duration-300 ${
                 i === packIdx
                   ? "border-leaf-dark/60 bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.18)]"
                   : "border-border bg-secondary text-forest/75 hover:border-leaf/50 hover:text-leaf-dark"
@@ -104,10 +104,10 @@ function ProductCard({ product, preferredPackId,compact=false }: { product: Prod
             </div>
             <Button
               onClick={handleAdd}
-              disabled={soldOut}
+              disabled={soldOut||adding}
               size="sm"
               aria-label={`Add ${product.name} ${pack.label} to basket`}
-              className="btn-sheen h-9 gap-1.5 rounded-full bg-primary px-4 text-[0.8rem] font-bold text-primary-foreground shadow-[0_8px_20px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:bg-leaf-dark hover:shadow-[0_12px_26px_-8px_rgba(46,91,60,0.7),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.25)]"
+              className="btn-sheen min-h-11 gap-1.5 rounded-full bg-primary px-4 text-[0.8rem] font-bold text-primary-foreground shadow-[0_8px_20px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:bg-leaf-dark hover:shadow-[0_12px_26px_-8px_rgba(46,91,60,0.7),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.25)]"
             >
               {adding ? (
                 <Check className="h-4 w-4" aria-hidden="true" />

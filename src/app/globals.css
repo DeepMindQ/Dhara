@@ -601,3 +601,7 @@ body { --font-inter: "Inter", Arial, sans-serif; --font-fraunces: "Fraunces", Ge
 :root:not(:has(.dhara-admin)) :is([data-slot="dialog-content"],[data-slot="sheet-content"]) {max-height:100dvh;overscroll-behavior:contain}
 :root:not(:has(.dhara-admin)) [data-slot="dialog-close"],:root:not(:has(.dhara-admin)) [data-slot="sheet-content"]>button:last-child {min-width:40px;min-height:40px;display:flex;align-items:center;justify-content:center}
 @media(prefers-reduced-motion:reduce){:root:not(:has(.dhara-admin)),:root:not(:has(.dhara-admin)) *,:root:not(:has(.dhara-admin)) *::before,:root:not(:has(.dhara-admin)) *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Mobile storefront: reserve the safe area for the shopping bar; avoid
+ * covering the soft keyboard while a customer is typing. */
+@media(max-width:767px){.dhara-mobile-storefront:has(:is(input:not([type="checkbox"]):not([type="radio"]),textarea):focus) :is([data-mobile-shopping-nav],[data-whatsapp-fab]){visibility:hidden;pointer-events:none}}
