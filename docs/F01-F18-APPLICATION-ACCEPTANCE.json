@@ -643,12 +643,19 @@
       ],
       "sources": [
         "src/app/admin/page.tsx",
-        "scripts/browser-acceptance.mjs"
+        "scripts/browser-acceptance.mjs",
+        "src/components/admin/console-workspace.tsx",
+        "src/components/admin/marketing-intelligence.tsx"
       ],
       "baselineEvidence": [
         "Baseline browser RD02–RD15, staff creation, reporting, responsive admin"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Role-scoped workspace shortcuts, deferred module loading, focus management, stale marketing report suppression.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
     },
     {
       "id": "F03",
@@ -663,12 +670,18 @@
       "sources": [
         "src/app/account/page.tsx",
         "src/components/store/account-drawer.tsx",
-        "docs/M11.11-E-CUSTOMER-EXPERIENCE.md"
+        "docs/M11.11-E-CUSTOMER-EXPERIENCE.md",
+        "scripts/browser-acceptance.mjs"
       ],
       "baselineEvidence": [
         "Baseline browser customer account, purchase history, repeat basket and isolation"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Labelled last successful snapshot on transient failures; authorization failures suppress it; deterministic order selection.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
     },
     {
       "id": "F04",
@@ -740,12 +753,20 @@
       "sources": [
         "src/lib/analytics-client.ts",
         "src/lib/commerce-visit-client.ts",
-        "src/components/admin/marketing-intelligence.tsx"
+        "src/components/admin/marketing-intelligence.tsx",
+        "src/lib/marketing-intelligence.ts",
+        "src/app/api/admin/marketing-intelligence/route.ts",
+        "tests/marketing-intelligence.test.ts"
       ],
       "baselineEvidence": [
         "Baseline RD13 consent and actual order attribution; no live analytics data claimed"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Consent-gated discovery and COD events, coarse viewport segmentation, analytics failure isolation, mature checkout cohort, actual product-pack order attribution and workbook; product-view denominators and live GA4/refund validation remain open.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
     },
     {
       "id": "F08",
@@ -761,12 +782,20 @@
         "src/lib/seo.ts",
         "src/app/sitemap.ts",
         "src/app/robots.ts",
-        "src/lib/merchant-feed.ts"
+        "src/lib/merchant-feed.ts",
+        "src/components/seo/structured-data.tsx",
+        "src/app/products/[slug]/page.tsx",
+        "tests/seo.test.ts"
       ],
       "baselineEvidence": [
         "Baseline browser SEO, crawler links and merchant settings"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Preview indexing guard, product copy and image URL validation, merchant SEO audit; final-domain crawl, external approval and content validation outstanding.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
     },
     {
       "id": "F09",
@@ -781,12 +810,21 @@
       "sources": [
         "src/lib/server/auth.ts",
         "src/lib/server/roles.ts",
-        "src/lib/server/attachments.ts"
+        "src/lib/server/attachments.ts",
+        "next.config.ts",
+        "src/lib/request-security.ts",
+        "src/app/api/store/commerce-visit/route.ts",
+        "tests/request-security.test.ts"
       ],
       "baselineEvidence": [
         "Baseline tests for concurrent OTP/TOTP, staff roles, session revocation and customer isolation"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Private cache and indexing headers, authorization-aware customer recovery, streaming telemetry body limit and tests; independent assessment and full permission audit outstanding.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
     },
     {
       "id": "F10",
@@ -838,12 +876,20 @@
       ],
       "sources": [
         "next.config.ts",
-        "docs/PREMIUM-304-ACCEPTANCE.json"
+        "docs/PREMIUM-304-ACCEPTANCE.json",
+        "src/app/admin/page.tsx",
+        "src/lib/server/catalogue.ts",
+        "scripts/browser-acceptance.mjs"
       ],
       "baselineEvidence": [
         "Hosted performance measurements outstanding"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Deferred 36 admin components, request-scoped catalogue reads, isolated four-route navigation and JavaScript resource measurement candidates; field Core Web Vitals and hosted performance unverified.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
     },
     {
       "id": "F13",
@@ -958,6 +1004,30 @@
         "No freeze declared; gate open"
       ],
       "acceptance": null
+    }
+  ],
+  "interimEvidence": [
+    {
+      "commit": "733864e82a4cec247ffddabdde283b85afb38ed5",
+      "ci": "All three workflows passed",
+      "runIds": [
+        47542622820,
+        47542622826,
+        47542622850
+      ]
+    },
+    {
+      "commit": "17f87b82a5b7502711d2a1a553c9eb4c8ee8f4fe",
+      "ci": "Application CI and resilience passed; browser completion unverified before next revision",
+      "unitAndIntegration": {
+        "passed": 138,
+        "failed": 0
+      },
+      "runIds": [
+        47543800252,
+        47543800299,
+        47543800250
+      ]
     }
   ]
 }
