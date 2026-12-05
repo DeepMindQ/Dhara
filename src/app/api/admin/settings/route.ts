@@ -7,6 +7,7 @@ import { getSettings, saveSettings, type StoreSettings } from "@/lib/server/sett
 import {measurementPattern} from "@/lib/analytics-policy";
 import {verificationPattern} from "@/lib/search-settings";
 import { z } from "zod";
+import {validDeliveryPolicy} from "@/lib/server/serviceability";
 
 export async function GET() {
   return guarded(async () => {
@@ -36,7 +37,7 @@ const schema = z.object({
   freeShippingThreshold: z.number().int().min(0).max(100000).optional(),
   shippingFee: z.number().int().min(0).max(1000).optional(),
   codEnabled: z.boolean().optional(),
-  deliveryPinPrefixes: z.string().max(4000).refine(v=>v.trim()==="" || v.split(",").every(p=>/^[1-9]\d{2,5}$/.test(p.trim())),"Enter comma-separated PIN prefixes (3–6 digits)").optional(),
+  deliveryPinPrefixes: z.string().trim().max(4000).refine(validDeliveryPolicy,"Choose a delivery coverage mode or enter comma-separated PIN prefixes (3–6 digits)").optional(),
   deliverySlaDays: z.number().int().min(1).max(30).optional(),
   returnWindowDays: z.number().int().min(1).max(30).optional(),
   minShelfLifeDays: z.number().int().min(0).max(365).optional(),

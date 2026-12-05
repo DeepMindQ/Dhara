@@ -75,7 +75,7 @@ export function SearchBox() {
             if (e.key === "Enter" && open && results[0]) {e.preventDefault();pick(results[0].slug);}
             if(e.key==="ArrowDown"&&results.length){e.preventDefault();setOpen(true);requestAnimationFrame(()=>resultRef.current?.querySelector("button")?.focus());}
           }}
-          className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-gold/60 focus:outline-none focus:ring-2 focus:ring-ring/20"
+          className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden focus:border-gold/60 focus:outline-none focus:ring-2 focus:ring-ring/20"
         />
         {q && (
           <button

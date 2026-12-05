@@ -274,7 +274,15 @@ export function SettingsTab() {
         {field("Free shipping above (₹)", "freeShippingThreshold", { type: "number" })}
         {field("Shipping fee below threshold (₹)", "shippingFee", { type: "number" })}
         {field("Delivery SLA (days)", "deliverySlaDays", { type: "number" })}
-        {field("Serviceable PIN prefixes", "deliveryPinPrefixes", { hint:"Comma-separated 3–6 digit prefixes. Empty blocks production checkout until delivery areas are approved." })}
+        <div>
+          <Label htmlFor="delivery-coverage" className="text-xs text-muted-foreground">Delivery coverage</Label>
+          <select id="delivery-coverage" className="mt-1 h-10 w-full rounded-md border bg-card px-3 text-sm" value={form.deliveryPinPrefixes==="ALL_INDIA"?"ALL_INDIA":form.deliveryPinPrefixes==="DISABLED"?"DISABLED":"RESTRICTED"} onChange={e=>setForm({...form,deliveryPinPrefixes:e.target.value==="RESTRICTED"?"":e.target.value})}>
+            <option value="RESTRICTED">Selected PIN prefixes only</option>
+            <option value="ALL_INDIA">Pan-India delivery</option>
+            <option value="DISABLED">Temporarily suspend deliveries</option>
+          </select>
+          {form.deliveryPinPrefixes==="ALL_INDIA"?<p className="mt-1 text-xs text-muted-foreground">Accepts correctly formatted Indian PIN codes. Enable only after merchant approval; actual courier coverage must be confirmed before dispatch.</p>:form.deliveryPinPrefixes==="DISABLED"?<p className="mt-1 text-xs text-muted-foreground">New orders cannot be placed while deliveries are suspended.</p>:<div className="mt-2"><Label htmlFor="serviceable-prefixes" className="text-xs text-muted-foreground">Serviceable PIN prefixes</Label><Input id="serviceable-prefixes" className="mt-1 bg-card" value={form.deliveryPinPrefixes} onChange={e=>setForm({...form,deliveryPinPrefixes:e.target.value})}/><p className="mt-1 text-xs text-muted-foreground">Comma-separated 3–6 digit prefixes. Empty blocks commercial checkout.</p></div>}
+        </div>
         {field("Return window (days)", "returnWindowDays", { type: "number" })}
       </div>
 
