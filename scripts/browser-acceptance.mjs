@@ -527,6 +527,15 @@ try{
  }
  await p.setViewportSize({width:1440,height:1000});
  },p);
+ await step("16zd-RD15 executive channel rank and customer quick navigation",async()=>{
+ await go(p,"Executive reporting");await p.getByRole("heading",{name:"Sales source breakdown",exact:true}).waitFor();
+ await p.getByLabel("Rank sales sources by").selectOption("orders");const first=p.getByRole("button",{name:/^Filter source /}).first();
+ if(await first.count()){await first.click();assert.equal(await first.getAttribute("aria-pressed"),"true");await p.getByRole("button",{name:"Clear source filter"}).click();assert.equal(await first.getAttribute("aria-pressed"),"false");}
+ await fit(p);await shot(p,"rd15-source-ranking");
+ await cp.goto(base+"/account");await cp.getByRole("heading",{name:"Welcome to My Dhara"}).waitFor();
+ await cp.getByRole("button",{name:/^Total Orders:.*open orders/}).click();assert.equal(await cp.getByRole("tab",{name:/^Orders/}).getAttribute("aria-selected"),"true");await fit(cp);
+ await cp.getByRole("tab",{name:"Overview",exact:true}).click();await cp.getByRole("button",{name:/^Pending Refund:.*open returns and refunds/}).click();assert.equal(await cp.getByRole("tab",{name:"Returns & Refunds",exact:true}).getAttribute("aria-selected"),"true");await fit(cp);await shot(cp,"rd15-customer-quick-access");
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
