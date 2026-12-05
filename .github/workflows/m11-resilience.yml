@@ -61,7 +61,20 @@ jobs:
           test "$before" = "$after"
           echo "Restored counts and stock totals match: $after" | tee qa/resilience/restore-evidence.txt
           bunx prisma migrate diff --from-url 'postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_restored' --to-schema-datamodel prisma/schema.prisma --exit-code
-          rm -f /tmp/dhara-resilience.dump
+          # Isolated fixtures only: compare every public table's row count and
+          # deterministic content digest, not only aggregate stock totals.
+          cat > /tmp/dhara-restore-check.sql <<'SQL'
+          SELECT format('SELECT %L, count(*), md5(coalesce(string_agg(to_jsonb(t)::text, chr(10) ORDER BY to_jsonb(t)::text COLLATE "C"), '''')) FROM %I.%I t;', tablename, schemaname, tablename)
+          FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename;
+          \gexec
+          SQL
+          for database in dhara_resilience dhara_restored; do
+            docker exec -i "$QA_DB_CONTAINER" psql -X -q -v ON_ERROR_STOP=1 -U dhara_ci -d "$database" -At < /tmp/dhara-restore-check.sql > "qa/resilience/$database-table-digests.txt"
+          done
+          test -s qa/resilience/dhara_resilience-table-digests.txt
+          diff -u qa/resilience/dhara_resilience-table-digests.txt qa/resilience/dhara_restored-table-digests.txt
+          echo "All public table content digests match" | tee -a qa/resilience/restore-evidence.txt
+          rm -f /tmp/dhara-resilience.dump /tmp/dhara-restore-check.sql
       - uses: actions/upload-artifact@v4
         if: always()
         with:
