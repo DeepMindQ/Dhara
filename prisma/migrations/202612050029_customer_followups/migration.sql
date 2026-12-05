@@ -1,0 +1,3 @@
+CREATE TABLE "CustomerFollowUp" ("id" TEXT NOT NULL PRIMARY KEY,"customerId" TEXT NOT NULL,"assigneeId" TEXT NOT NULL,"kind" TEXT NOT NULL,"status" TEXT NOT NULL DEFAULT 'open',"dueAt" TIMESTAMP(3) NOT NULL,"note" TEXT NOT NULL,"outcome" TEXT,"revision" INTEGER NOT NULL DEFAULT 1,"createdBy" TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"completedAt" TIMESTAMP(3),"updatedAt" TIMESTAMP(3) NOT NULL, CHECK ("kind" IN ('service','retention')), CHECK ("status" IN ('open','completed','cancelled')));
+CREATE INDEX "CustomerFollowUp_customerId_status_idx" ON "CustomerFollowUp"("customerId","status");
+CREATE INDEX "CustomerFollowUp_assigneeId_status_dueAt_idx" ON "CustomerFollowUp"("assigneeId","status","dueAt");

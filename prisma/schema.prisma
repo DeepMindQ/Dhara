@@ -737,3 +737,21 @@ model CashJournalEntry {
  @@index([kind,sourceId])
  @@index([bookedAt])
 }
+
+model CustomerFollowUp {
+ id String @id @default(cuid())
+ customerId String
+ assigneeId String
+ kind String
+ status String @default("open")
+ dueAt DateTime
+ note String
+ outcome String?
+ revision Int @default(1)
+ createdBy String
+ createdAt DateTime @default(now())
+ completedAt DateTime?
+ updatedAt DateTime @updatedAt
+ @@index([customerId,status])
+ @@index([assigneeId,status,dueAt])
+}

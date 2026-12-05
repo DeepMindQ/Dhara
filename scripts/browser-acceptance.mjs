@@ -17,7 +17,7 @@ const key=Buffer.from("01234567890123456789");
 function otp(){const b=Buffer.alloc(8);b.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));const h=createHmac("sha1",key).update(b).digest(),i=h[h.length-1]&15;return String((h.readUInt32BE(i)&0x7fffffff)%1000000).padStart(6,"0");}
 function encrypted(){const b32="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";let bits=0,v=0,s="";for(const b of key){v=(v<<8)|b;bits+=8;while(bits>=5){s+=b32[(v>>>(bits-5))&31];bits-=5;}}if(bits)s+=b32[(v<<(5-bits))&31];const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",createHash("sha256").update("totp:"+process.env.SESSION_SECRET).digest(),iv);const enc=Buffer.concat([cipher.update(s),cipher.final()]);return [iv,cipher.getAuthTag(),enc].map(b=>b.toString("base64")).join(":");}
 function hash(){const salt=randomBytes(16).toString("hex");return salt+":"+scryptSync(password,salt,64).toString("hex");}
-async function actor(role){return db.user.create({data:{name:"Browser QA "+role,email:role.toLowerCase()+"@example.invalid",phone:"9999999999",role,isVerified:true,passwordHash:hash(),...(role!=="CUSTOMER"?{totpEnabled:true,totpSecret:encrypted()}:{})}});}
+async function actor(role,suffix=""){return db.user.create({data:{name:"Browser QA "+role,email:role.toLowerCase()+suffix+"@example.invalid",phone:"9999999999",role,isVerified:true,passwordHash:hash(),...(role!=="CUSTOMER"?{totpEnabled:true,totpSecret:encrypted()}:{})}});}
 async function ready(){for(let i=0;i<80;i++){try{if((await fetch(base+"/api/health")).ok)return;}catch{}if(child.exitCode!==null)throw Error("Node server exited");await delay(500);}throw Error("Node server not ready");}
 async function context(mobile=false){const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile,acceptDownloads:true});await ctx.route("**/*",route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort();});const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push({url:page.url(),error:e.message}));page.on("response",r=>{if(r.url().startsWith(base+"/api/")&&r.status()>=500)errors.push({url:r.url(),status:r.status()});});return {ctx,page};}
 const nav=page=>page.getByRole("complementary",{name:"Business navigation"});
@@ -299,7 +299,7 @@ try{
  const command=(data)=>api.post(url,{data:{id:po.id,revision:po.revision,...data}});
  const receipt=(acceptedQty,rejectedQty,batchCode)=>({action:"receive",lineId:line.id,requestKey:randomUUID(),reference:"QA delivery note "+batchCode,acceptedQty,rejectedQty,batchCode,mfgDay:day(-1),expiryDay:day(90),reason:rejectedQty?"QA damaged packaging":undefined});
  assert.equal((await command(receipt(4,2,"QA-PO-FIRST"))).status(),409);
- const opsContext=await context();try{await loginStaff(opsContext.page,ops);assert.equal((await opsContext.page.request.post(url,{data:{action:"approve",id:po.id,revision:po.revision}})).status(),403);}finally{await opsContext.ctx.close();}
+ const opsContext=await context();try{await loginStaff(opsContext.page,await actor("OPERATIONS","-procurement"));assert.equal((await opsContext.page.request.post(url,{data:{action:"approve",id:po.id,revision:po.revision}})).status(),403);}finally{await opsContext.ctx.close();}
  const approval=await command({action:"approve"});assert.equal(approval.status(),200);po=(await approval.json()).order;assert.equal(po.status,"approved");
  const planBefore=(await api.get(reportUrl+"?lead=7&cover=30&safety=2").then(r=>r.json())).plan.find(x=>x.productId===product.id&&x.packId==="p1");assert.equal(planBefore.open,10);
  assert.equal((await command(receipt(11,0,"QA-PO-OVER"))).status(),409);
@@ -323,7 +323,7 @@ try{
  await step("16v-RD09 cash journal, expense payments, procurement exposure and financial reconciliation",async()=>{
  const url=base+"/api/admin/cash-journal",reportUrl=base+"/api/admin/financial-management",expenseUrl=base+"/api/admin/profitability",api=p.request,day=new Date(Date.now()+19800000).toISOString().slice(0,10),scope="?from="+day+"&to="+day+"&account=qa-bank";
  assert.equal((await cp.request.get(url)).status(),401);assert.equal((await cp.request.get(reportUrl+scope)).status(),401);
- const opsContext=await context();try{await loginStaff(opsContext.page,ops);assert.equal((await opsContext.page.request.get(url)).status(),403);}finally{await opsContext.ctx.close();}
+ const opsContext=await context();try{await loginStaff(opsContext.page,await actor("OPERATIONS","-cashbook"));assert.equal((await opsContext.page.request.get(url)).status(),403);}finally{await opsContext.ctx.close();}
  const expenseResult=await api.post(expenseUrl,{data:{action:"record",category:"marketing",amount:"100.00",date:day,reference:"QA-RD09-EXP",note:"QA expense evidence"}});assert.equal(expenseResult.status(),201);const expense=(await expenseResult.json()).expense;
  const entry=(kind,sourceId,amount,reference)=>api.post(url,{data:{action:"record",account:"QA-BANK",date:day,kind,sourceId,amount,reference,note:"QA statement evidence"}});
  const reverse=id=>api.post(url,{data:{action:"reverse",id,reason:"QA correction of statement evidence"}});
@@ -357,6 +357,37 @@ try{
  await p.getByRole("button",{name:"Management contribution",exact:true}).click();await p.getByRole("heading",{name:"Delivered-order management contribution",exact:true}).waitFor();await fit(p);await shot(p,"rd09-contribution");
  assert.equal((await reverse(expPay.id)).status(),200);assert.equal((await reverse(expPay.id)).status(),409);report=await fetchReport();assert.equal(report.cash.debit,25500);assert.equal(report.cash.net,34500);assert.equal(report.expenses.find(e=>e.reference==="QA-RD09-EXP").outstanding,7000);
  assert.equal((await entry("other_debit",undefined,"1",expPay.reference)).status(),409);
+ },p);
+ await step("16w-RD10 CRM lifetime evidence, segmentation, consent and follow-up concurrency",async()=>{
+ const url=base+"/api/admin/crm",api=p.request,now=new Date(),day=new Date(+now+86400000+19800000).toISOString().slice(0,10);
+ assert.equal((await cp.request.get(url)).status(),401);assert.equal((await cp.request.post(url,{data:{action:"create"}})).status(),401);
+ const testCustomer=await db.user.create({data:{name:"QA Retention Customer",email:"rd10-retention@example.invalid",role:"CUSTOMER",passwordHash:hash(),isVerified:true,marketingOptIn:true,marketingConsentAt:new Date(+now-100*86400000)}});
+ const noConsent=await db.user.create({data:{name:"QA No Consent",email:"rd10-no-consent@example.invalid",role:"CUSTOMER",passwordHash:hash(),isVerified:true}});
+ const o=await makeOrder(testCustomer.id,"QA-RD10-LIFETIME","delivered");await db.order.update({where:{id:o.id},data:{createdAt:new Date(+now-100*86400000),deliveredAt:new Date(+now-95*86400000),couponCode:"QA-RD10"}});
+ const payment=await db.payment.findFirstOrThrow({where:{orderId:o.id}});await db.payment.update({where:{id:payment.id},data:{status:"partially_refunded",collectedAt:new Date(+now-95*86400000)}});
+ await db.refund.create({data:{refundNo:"QA-RD10-REFUND",orderId:o.id,paymentId:payment.id,amount:10.17,status:"completed",processedAt:new Date(+now-90*86400000),reference:"QA-RD10-REF"}});
+ await makeOrder(testCustomer.id,"QA-RD10-FAILED","payment_failed");
+ const detail=async id=>{const r=await api.get(url+"?id="+id);assert.equal(r.status(),200,await r.text());return (await r.json()).detail;};
+ let d=await detail(testCustomer.id);assert.equal(d.metrics.confirmed,1);assert.equal(d.metrics.delivered,1);assert.equal(d.metrics.segment,"Lapsed");assert.equal(d.metrics.orderValuePaise,10017);assert.equal(d.metrics.netCollectedPaise,9000);assert.equal(d.metrics.refundPaise,1017);assert.equal(d.metrics.couponOrders,1);assert.equal(d.metrics.retentionOpportunity,true);assert.equal(d.orderCount,2);assert.equal(d.metrics.products[0].units,1);
+ const data={action:"create",customerId:testCustomer.id,assigneeId:owner.id,kind:"retention",dueDay:day,note:"QA retention follow-up without sending a message"};
+ assert.equal((await api.post(url,{data:{...data,customerId:noConsent.id}})).status(),409);
+ assert.equal((await api.post(url,{data:{...data,customerId:owner.id}})).status(),409);
+ assert.equal((await api.post(url,{data:{...data,assigneeId:noConsent.id}})).status(),400);
+ const competing=await Promise.all([api.post(url,{data}),api.post(url,{data})]);assert.equal(competing.filter(r=>r.status()===201).length,1);assert.equal(competing.filter(r=>r.status()===409).length,1);const task=(await competing.find(r=>r.status()===201).json()).task;
+ const finish=(id,revision,status)=>api.post(url,{data:{action:"finish",id,revision,status,outcome:"QA recorded follow-up outcome"}});
+ await db.user.update({where:{id:testCustomer.id},data:{marketingOptIn:false}});
+ assert.equal((await finish(task.id,task.revision,"completed")).status(),409);d=await detail(testCustomer.id);assert.equal(d.metrics.marketingEligible,false);assert.equal(d.tasks[0].eligible,false);assert.equal((await finish(task.id,task.revision,"cancelled")).status(),200);assert.equal((await finish(task.id,task.revision,"cancelled")).status(),409);
+ await db.user.update({where:{id:testCustomer.id},data:{marketingOptIn:true,marketingConsentAt:new Date()}});
+ const service=await db.supportTicket.create({data:{ticketNo:"QA-RD10-SERVICE",userId:testCustomer.id,name:testCustomer.name,email:testCustomer.email,subject:"QA service complaint",category:"delivery",priority:"high",status:"open"}});
+ assert.equal((await api.post(url,{data})).status(),409);d=await detail(testCustomer.id);assert.equal(d.metrics.openCases,1);assert.equal(d.metrics.highPriorityCases,1);assert.equal(d.metrics.retentionOpportunity,false);
+ const recovery=await api.post(url,{data:{...data,kind:"service",note:"QA service recovery follow-up"}});assert.equal(recovery.status(),201);const serviceTask=(await recovery.json()).task;
+ assert.equal((await finish(serviceTask.id,serviceTask.revision,"completed")).status(),200);
+ await db.supportTicket.update({where:{id:service.id},data:{status:"resolved"}});
+ d=await detail(testCustomer.id);assert.equal(d.metrics.retentionOpportunity,true);assert.equal(d.taskCount,2);
+ const res=await api.get(url+"?q="+encodeURIComponent(testCustomer.email)+"&segment=Lapsed&mode=retention");assert.equal(res.status(),200);const portfolio=await res.json();assert.equal(portfolio.total,1);assert.equal(portfolio.customers[0].id,testCustomer.id);assert.equal(portfolio.segments.reduce((n,r)=>n+r.customers,0),portfolio.summary.accounts);
+ const x=await api.get(url+"?format=xlsx&q="+encodeURIComponent(testCustomer.email));assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");
+ await go(p,"Customer intelligence & retention");await p.getByRole("heading",{name:"Customer lifecycle segments",exact:true}).waitFor();await p.getByLabel("Search customer",{exact:true}).fill(testCustomer.email);await p.getByRole("button",{name:testCustomer.name,exact:true}).click();await p.getByRole("heading",{name:testCustomer.name,exact:true}).waitFor();await p.getByRole("heading",{name:"Purchase preferences",exact:true}).waitFor();await fit(p);await shot(p,"rd10-customer-360");
+ await p.getByRole("button",{name:"Follow-up workbench",exact:true}).click();await p.getByRole("heading",{name:"Assigned follow-up workbench",exact:true}).waitFor();await fit(p);await shot(p,"rd10-followups");
  },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
