@@ -924,7 +924,16 @@
       "group": "Intelligent Product Search",
       "requirement": "Direct Add to Basket from eligible search results",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E066",
@@ -947,7 +956,16 @@
       "group": "Intelligent Product Search",
       "requirement": "Full-screen mobile search experience",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E068",
@@ -1100,7 +1118,16 @@
       "group": "Product Discovery & Catalogue",
       "requirement": "Compact mobile filter drawer",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E081",
@@ -1217,7 +1244,20 @@
       "group": "Product Discovery & Catalogue",
       "requirement": "Shareable catalogue-filter selections",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "tests/catalogue-discovery.test.ts"
+        }
+      ]
     },
     {
       "id": "E090",
@@ -1726,7 +1766,20 @@
       "group": "Quick View & Faster Purchasing",
       "requirement": "Delivery PIN-code checking",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/pack-assistance.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E126",
@@ -1764,7 +1817,16 @@
       "group": "Quick View & Faster Purchasing",
       "requirement": "Quick access to product-specific enquiries",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/pack-assistance.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
     },
     {
       "id": "E129",
@@ -1897,7 +1959,16 @@
       "group": "Mobile Shopping Experience",
       "requirement": "Mobile-friendly bottom-sheet filters",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E140",
@@ -2725,7 +2796,16 @@
       "group": "Customer Trust & Assistance",
       "requirement": "Product-specific WhatsApp messages",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/pack-assistance.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
     },
     {
       "id": "E214",
