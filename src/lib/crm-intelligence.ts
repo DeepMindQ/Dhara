@@ -8,7 +8,7 @@ export function marketingEligible(c:CrmCustomer){return c.isActive&&c.isVerified
 export function crmMetrics(c:CrmCustomer,orders:CrmOrder[],cases:CrmCase[],now:Date){
  const confirmed=orders.filter(o=>!excludedOrderStatuses.includes(o.status)&&o.createdAt<=now).sort((a,b)=>+a.createdAt-+b.createdAt),delivered=confirmed.filter(o=>o.deliveredAt&&o.deliveredAt<=now&&["delivered","returned"].includes(o.status));
  const first=confirmed[0]?.createdAt??null,last=confirmed.at(-1)?.createdAt??null,days=last?Math.max(0,Math.floor((+now-+last)/DAY)):null;
- const value=confirmed.reduce((n,o)=>n+paise(o.total),0),collected=orders.reduce((n,o)=>n+o.payments.filter(p=>["success","partially_refunded","refunded"].includes(p.status)).reduce((a,p)=>a+paise(p.amount),0),0),refunds=orders.reduce((n,o)=>n+o.refunds.filter(r=>r.status==="completed").reduce((a,r)=>a+paise(r.amount),0),net=collected-refunds;
+ const value=confirmed.reduce((n,o)=>n+paise(o.total),0),collected=orders.reduce((n,o)=>n+o.payments.filter(p=>["success","partially_refunded","refunded"].includes(p.status)).reduce((a,p)=>a+paise(p.amount),0),0),refunds=orders.reduce((n,o)=>n+o.refunds.filter(r=>r.status==="completed").reduce((a,r)=>a+paise(r.amount),0),0),net=collected-refunds;
  const segment=days===null?"No purchase":days>=90?"Lapsed":days>=60?"At risk":delivered.length>=3?"Loyal buyer":confirmed.length>=2?"Repeat buyer":"New buyer";
  const open=cases.filter(t=>["open","in_progress"].includes(t.status)),eligible=marketingEligible(c);
  const gaps=confirmed.slice(1).map((o,i)=>(+o.createdAt-+confirmed[i].createdAt)/DAY).filter(n=>n>0),avgGap=gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length):null;

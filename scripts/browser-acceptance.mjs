@@ -17,7 +17,7 @@ const key=Buffer.from("01234567890123456789");
 function otp(){const b=Buffer.alloc(8);b.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));const h=createHmac("sha1",key).update(b).digest(),i=h[h.length-1]&15;return String((h.readUInt32BE(i)&0x7fffffff)%1000000).padStart(6,"0");}
 function encrypted(){const b32="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";let bits=0,v=0,s="";for(const b of key){v=(v<<8)|b;bits+=8;while(bits>=5){s+=b32[(v>>>(bits-5))&31];bits-=5;}}if(bits)s+=b32[(v<<(5-bits))&31];const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",createHash("sha256").update("totp:"+process.env.SESSION_SECRET).digest(),iv);const enc=Buffer.concat([cipher.update(s),cipher.final()]);return [iv,cipher.getAuthTag(),enc].map(b=>b.toString("base64")).join(":");}
 function hash(){const salt=randomBytes(16).toString("hex");return salt+":"+scryptSync(password,salt,64).toString("hex");}
-async function actor(role){return db.user.create({data:{name:"Browser QA "+role,email:role.toLowerCase()+"@example.invalid",phone:"9999999999",role,isVerified:true,passwordHash:hash(),...(role!=="CUSTOMER"?{totpEnabled:true,totpSecret:encrypted()}:{})}});}
+async function actor(role,suffix=""){return db.user.create({data:{name:"Browser QA "+role,email:role.toLowerCase()+suffix+"@example.invalid",phone:"9999999999",role,isVerified:true,passwordHash:hash(),...(role!=="CUSTOMER"?{totpEnabled:true,totpSecret:encrypted()}:{})}});}
 async function ready(){for(let i=0;i<80;i++){try{if((await fetch(base+"/api/health")).ok)return;}catch{}if(child.exitCode!==null)throw Error("Node server exited");await delay(500);}throw Error("Node server not ready");}
 async function context(mobile=false){const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile,acceptDownloads:true});await ctx.route("**/*",route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort();});const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push({url:page.url(),error:e.message}));page.on("response",r=>{if(r.url().startsWith(base+"/api/")&&r.status()>=500)errors.push({url:r.url(),status:r.status()});});return {ctx,page};}
 const nav=page=>page.getByRole("complementary",{name:"Business navigation"});
@@ -299,7 +299,7 @@ try{
  const command=(data)=>api.post(url,{data:{id:po.id,revision:po.revision,...data}});
  const receipt=(acceptedQty,rejectedQty,batchCode)=>({action:"receive",lineId:line.id,requestKey:randomUUID(),reference:"QA delivery note "+batchCode,acceptedQty,rejectedQty,batchCode,mfgDay:day(-1),expiryDay:day(90),reason:rejectedQty?"QA damaged packaging":undefined});
  assert.equal((await command(receipt(4,2,"QA-PO-FIRST"))).status(),409);
- const opsContext=await context();try{await loginStaff(opsContext.page,ops);assert.equal((await opsContext.page.request.post(url,{data:{action:"approve",id:po.id,revision:po.revision}})).status(),403);}finally{await opsContext.ctx.close();}
+ const opsContext=await context();try{await loginStaff(opsContext.page,await actor("OPERATIONS","-procurement"));assert.equal((await opsContext.page.request.post(url,{data:{action:"approve",id:po.id,revision:po.revision}})).status(),403);}finally{await opsContext.ctx.close();}
  const approval=await command({action:"approve"});assert.equal(approval.status(),200);po=(await approval.json()).order;assert.equal(po.status,"approved");
  const planBefore=(await api.get(reportUrl+"?lead=7&cover=30&safety=2").then(r=>r.json())).plan.find(x=>x.productId===product.id&&x.packId==="p1");assert.equal(planBefore.open,10);
  assert.equal((await command(receipt(11,0,"QA-PO-OVER"))).status(),409);
@@ -323,7 +323,7 @@ try{
  await step("16v-RD09 cash journal, expense payments, procurement exposure and financial reconciliation",async()=>{
  const url=base+"/api/admin/cash-journal",reportUrl=base+"/api/admin/financial-management",expenseUrl=base+"/api/admin/profitability",api=p.request,day=new Date(Date.now()+19800000).toISOString().slice(0,10),scope="?from="+day+"&to="+day+"&account=qa-bank";
  assert.equal((await cp.request.get(url)).status(),401);assert.equal((await cp.request.get(reportUrl+scope)).status(),401);
- const opsContext=await context();try{await loginStaff(opsContext.page,ops);assert.equal((await opsContext.page.request.get(url)).status(),403);}finally{await opsContext.ctx.close();}
+ const opsContext=await context();try{await loginStaff(opsContext.page,await actor("OPERATIONS","-cashbook"));assert.equal((await opsContext.page.request.get(url)).status(),403);}finally{await opsContext.ctx.close();}
  const expenseResult=await api.post(expenseUrl,{data:{action:"record",category:"marketing",amount:"100.00",date:day,reference:"QA-RD09-EXP",note:"QA expense evidence"}});assert.equal(expenseResult.status(),201);const expense=(await expenseResult.json()).expense;
  const entry=(kind,sourceId,amount,reference)=>api.post(url,{data:{action:"record",account:"QA-BANK",date:day,kind,sourceId,amount,reference,note:"QA statement evidence"}});
  const reverse=id=>api.post(url,{data:{action:"reverse",id,reason:"QA correction of statement evidence"}});
