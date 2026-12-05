@@ -14,7 +14,7 @@ const signed=(v:number|null)=>v===null?"No baseline":(v>=0?"+":"")+v.toFixed(1)+
 export function AdvancedSalesTab(){
  const [filters,setFilters]=useState(defaults),[report,setReport]=useState<Report|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState(""),[rev,setRev]=useState(0),[category,setCategory]=useState(""),[product,setProduct]=useState(""),[tab,setTab]=useState("sales");
  const query=useMemo(()=>new URLSearchParams(filters).toString(),[filters]);
- useEffect(()=>{const c=new AbortController();setBusy(true);setError("");setCategory("");setProduct("");fetch(endpoint+"?"+query,{signal:c.signal,cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error??"Report unavailable");if(!c.signal.aborted)setReport(d);}).catch(e=>{if(!c.signal.aborted){setError(e.message);setReport(null);}}).finally(()=>{if(!c.signal.aborted)setBusy(false);});return()=>c.abort();},[query,rev]);
+ useEffect(()=>{const c=new AbortController();const timer=window.setTimeout(()=>{setBusy(true);setError("");setCategory("");setProduct("");fetch(endpoint+"?"+query,{signal:c.signal,cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error??"Report unavailable");if(!c.signal.aborted)setReport(d);}).catch(e=>{if(!c.signal.aborted){setError(e.message);setReport(null);}}).finally(()=>{if(!c.signal.aborted)setBusy(false);});},0);return()=>{window.clearTimeout(timer);c.abort();};},[query,rev]);
  const set=(key:keyof typeof filters,v:string)=>setFilters(f=>({...f,[key]:v}));
  const current=report?.current,previous=report?.previous;
  const rows=report?.rows.filter(r=>product?r.level==="pack"&&r.category===category&&r.productId===product:category?r.level==="product"&&r.category===category:r.level==="category")??[];
