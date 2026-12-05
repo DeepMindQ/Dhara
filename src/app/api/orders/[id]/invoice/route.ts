@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const { id } = await params;
     const user = await getSessionUser();
     if (!user) return json({error:"Sign in required"},401);
-    const isStaff = can(user.role,"orders","view");
+    const isStaff = can(user.role,"orders","view",user.staffAccess);
     const order = await db.order.findFirst({
       where: { OR: [{ id }, { orderNo: id }, { invoiceNo: id }] },
       include: { items: true, payments: true, refunds: true },

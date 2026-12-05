@@ -1,6 +1,7 @@
 // Role-based access control. Roles map to the four admin personas from the
 // requirements (Section 5): Super Admin, Operations, Finance, Support.
 // Enforcement happens in every admin API route via requireRole().
+import {restricted} from "@/lib/staff-governance";
 import { db } from "@/lib/db";
 import { getSessionUser, json, type SessionUser } from "./auth";
 
@@ -46,16 +47,16 @@ const MATRIX: Record<Module, Record<Level, AdminRole[]>> = {
   settings: { manage: ["SUPER_ADMIN"], view: ["OPERATIONS", "FINANCE", "SUPPORT"] },
 };
 
-export function can(role: string, module: Module, level: Level = "view"): boolean {
+export function can(role: string, module: Module, level: Level = "view",staffAccess?:string): boolean {
   if (role === "SUPER_ADMIN") return true;
   const m = MATRIX[module];
   const all: readonly string[] = [...m.view, ...m.manage];
   // "manage" implies "view": the view check unions both lists.
-  return level === "view" ? all.includes(role) : (m.manage as readonly string[]).includes(role);
+  return restricted(level === "view" ? all.includes(role) : (m.manage as readonly string[]).includes(role),role,module,level,staffAccess);
 }
 
-export function allowedModules(role: string): Module[] {
-  return MODULES.filter((m) => can(role, m));
+export function allowedModules(role: string,staffAccess?:string): Module[] {
+  return MODULES.filter((m) => can(role, m,"view",staffAccess));
 }
 
 /** Route-handler guard: any admin role, returns the staff user. */
@@ -84,7 +85,7 @@ export async function requireRole(
   level: Level = "view"
 ): Promise<SessionUser> {
   const user = await requireStaff();
-  if (!can(user.role, module, level)) {
+  if (!can(user.role, module, level,user.staffAccess)) {
     throw new Response(
       JSON.stringify({
         error: `Your role (${user.role}) does not have ${level} access to ${module}`,

@@ -38,6 +38,7 @@ import {CouponIntelligenceTab} from "@/components/admin/coupon-intelligence";
 import { CouponsTab } from "@/components/admin/coupons";
 import { TicketsTab } from "@/components/admin/tickets";
 import { ReportsTab } from "@/components/admin/reports";
+import {StaffGovernanceTab} from "@/components/admin/staff-governance";
 import { StaffTab } from "@/components/admin/staff";
 import { AuditTab } from "@/components/admin/audit";
 import { SettingsTab } from "@/components/admin/settings";
@@ -52,6 +53,7 @@ type Me = {
   email: string;
   role: string;
   modules?: string[];
+  manageableModules?:string[];
   requiresMfaEnrollment?: boolean;
 } | null;
 
@@ -121,9 +123,9 @@ function AdminShell() {
   const [checked, setChecked] = React.useState(false);
 
   const loadMe = React.useCallback(() => {
-    api<{ user: Me; modules?: string[]; requiresMfaEnrollment?: boolean }>("/api/auth/me")
+    api<{ user: Me; modules?: string[]; manageableModules?:string[]; requiresMfaEnrollment?: boolean }>("/api/auth/me")
       .then(({ data }) => {
-        setMe(data.user ? { ...data.user, modules: data.modules ?? [], requiresMfaEnrollment: data.requiresMfaEnrollment } : null);
+        setMe(data.user ? { ...data.user, modules: data.modules ?? [],manageableModules:data.manageableModules??[], requiresMfaEnrollment: data.requiresMfaEnrollment } : null);
         setChecked(true);
       })
       .catch(() => setChecked(true));
@@ -151,20 +153,20 @@ function AdminShell() {
 function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promise<void>}) {
   const [target,setTarget]=React.useState({id:"overview",status:"all",query:"",version:0});
   const navigate=(id:string,status="all",query="")=>setTarget(prev=>({id,status,query,version:prev.version+1}));
-  const modules=me.modules??[];
+  const modules=me.modules??[],manage=me.manageableModules??[];
   const entries=[
     {id:"overview",label:"Overview",module:"dashboard",group:"Workspace",node:<Overview onNavigate={navigate}/>},
-    {id:"orders",label:"Orders",module:"orders",group:"Commerce",node:<OrdersTab canManage={me.role!=="FINANCE"} initialStatus={target.status} initialQuery={target.query}/>},
+    {id:"orders",label:"Orders",module:"orders",group:"Commerce",node:<OrdersTab canManage={manage.includes("orders")} initialStatus={target.status} initialQuery={target.query}/>},
     {id:"logistics-insights",label:"Order & Logistics Command Centre",module:"orders",group:"Commerce",node:<LogisticsInsightsTab onNavigate={navigate}/>},
-    {id:"fulfilment",label:"Fulfilment & dispatch",module:"orders",group:"Commerce",node:<OrdersTab fulfilment canManage={me.role!=="FINANCE"} initialStatus={target.status} initialQuery={target.query}/>},
+    {id:"fulfilment",label:"Fulfilment & dispatch",module:"orders",group:"Commerce",node:<OrdersTab fulfilment canManage={manage.includes("orders")} initialStatus={target.status} initialQuery={target.query}/>},
     {id:"products",label:"Product catalogue",module:"products",group:"Commerce",node:<ProductsTab/>},
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"catalogue-management",label:"Categories & catalogue import",module:"products",group:"Commerce",node:<CatalogueAdministration/>}]:[]),
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bulk-prices",label:"Bulk price revisions",module:"products",group:"Commerce",node:<BulkPrices/>}]:[]),
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bundle-plans",label:"Bundle management",module:"products",group:"Growth",node:<BundlePlans/>}]:[]),
     {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab/>},
-    {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)}/>},
+    {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={manage.includes("inventory")}/>},
     ...(["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)?[{id:"supply-chain",label:"Supply chain & procurement",module:"inventory",group:"Commerce",node:<SupplyChainTab/>}]:[]),
-    {id:"customers",label:"Customer 360 & CRM",module:"customers",group:"Customer experience",node:<CustomersTab canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)} onOrder={no=>navigate("orders","all",no)}/>},
+    {id:"customers",label:"Customer 360 & CRM",module:"customers",group:"Customer experience",node:<CustomersTab canManage={manage.includes("customers")} onOrder={no=>navigate("orders","all",no)}/>},
     {id:"crm-intelligence",label:"Customer intelligence & retention",module:"customers",group:"Customer experience",node:<CrmIntelligenceTab onOrder={no=>navigate("orders","all",no)} onService={()=>navigate("tickets")}/>},
     {id:"returns",label:"Returns & replacements",module:"returns",group:"Customer experience",node:<ReturnsTab/>},
     {id:"tickets",label:"Support tickets",module:"support",group:"Customer experience",node:<TicketsTab/>},
@@ -172,10 +174,10 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"coupons",label:"Coupons & offers",module:"coupons",group:"Growth",node:<CouponsTab/>},
     ...(["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)?[{id:"coupon-intelligence",label:"Coupon redemption intelligence",module:"coupons",group:"Growth",node:<CouponIntelligenceTab/>}]:[]),
     ...(["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)?[{id:"promotion-rules",label:"Promotion engine",module:"coupons",group:"Growth",node:<PromotionRulesTab/>}]:[]),
-    {id:"campaigns",label:"Campaigns & marketing",module:"coupons",group:"Growth",node:<CampaignsTab canManage={["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)}/>},
+    {id:"campaigns",label:"Campaigns & marketing",module:"coupons",group:"Growth",node:<CampaignsTab canManage={manage.includes("coupons")}/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"sales-intelligence",label:"Sales & customer intelligence",module:"reports",group:"Growth",node:<SalesIntelligenceTab onOrder={no=>navigate("orders","all",no)}/>}]:[]),
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"sales-advanced",label:"Advanced sales & retention",module:"reports",group:"Growth",node:<AdvancedSalesTab/>}]:[]),
-    {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab restricted={!["SUPER_ADMIN","FINANCE"].includes(me.role)}/>},
+    {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab restricted={!manage.includes("reports")}/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"finance-insights",label:"Finance Command Centre",module:"payments",group:"Finance",node:<FinanceInsightsTab onNavigate={navigate}/>}]:[]),
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"financial-management",label:"Management finance & cashbook",module:"payments",group:"Finance",node:<FinancialManagementTab/>}]:[]),
     {id:"payments",label:"Payments & collections",module:"payments",group:"Finance",node:<PaymentsTab/>},
@@ -183,11 +185,12 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"refunds",label:"Refunds",module:"refunds",group:"Finance",node:<RefundsTab/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"tax-docs",label:"GST documents",module:"payments",group:"Finance",node:<TaxDocumentsTab/>}]:[]),
     {id:"users",label:"Employees & access",module:"users",group:"Administration",node:<StaffTab meId={me.id}/>},
+    {id:"staff-governance",label:"Employee governance & accountability",module:"users",group:"Administration",node:<StaffGovernanceTab/>},
     {id:"audit",label:"Audit history",module:"audit",group:"Administration",node:<AuditTab/>},
     ...(me.role==="SUPER_ADMIN"?[{id:"website-content",label:"Website content & banners",module:"settings",group:"Growth",node:<WebsitePublishingStudio/>}]:[]),
     {id:"settings",label:"Store settings",module:"settings",group:"Administration",node:<SettingsTab/>},
     ...(me.role==="SUPER_ADMIN"?[{id:"email-outbox",label:"Email delivery",module:"settings",group:"Administration",node:<EmailOutboxTab/>}]:[]),
-  ].filter(e=>modules.includes(e.module));
+  ].filter(e=>modules.includes(e.module)&&(!["catalogue-management","bulk-prices","bundle-plans","coupon-intelligence","promotion-rules","sales-intelligence","sales-advanced","finance-insights","financial-management","profitability","tax-docs","website-content","email-outbox","staff-governance","users"].includes(e.id)||manage.includes(e.module)));
   return <ConsoleWorkspace entries={entries} active={target.id} version={target.version} name={me.name} role={me.role} onNavigate={navigate} onLogout={onLogout}/>;
 }
 

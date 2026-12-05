@@ -1,6 +1,7 @@
 import {db} from "@/lib/db";
 import {json,type SessionUser} from "./auth";
 import {packsOf} from "./orders";
+import {can} from "./roles";
 import {catalogueLock} from "./catalogue-management";
 import {outstanding,type PurchaseCommand} from "@/lib/procurement";
 import type {Prisma} from "@prisma/client";
@@ -21,8 +22,8 @@ export async function purchaseAction(actor:SessionUser,input:PurchaseCommand){
   // All catalogue mutations and procurement commands use the same catalogue lock;
   // product rows precede any batch creation, matching checkout lock ordering.
   await catalogueLock(tx);const now=new Date();
-  const current=await tx.user.findUnique({where:{id:actor.id},select:{role:true,isActive:true}});
-  if(!current?.isActive||!["SUPER_ADMIN","OPERATIONS"].includes(current.role))throw json({error:"Inventory management access required"},403);
+  const current=await tx.user.findUnique({where:{id:actor.id},select:{role:true,isActive:true,staffAccess:true}});
+  if(!current?.isActive||!can(current.role,"inventory","manage",current.staffAccess))throw json({error:"Inventory management access required"},403);
   if(input.action==="create"){
    if(dayEnd(input.expectedDay)<now)throw json({error:"Expected delivery cannot be in the past"},400);
    if(!await tx.supplier.findFirst({where:{id:input.supplierId,active:true}}))throw json({error:"Select an active supplier"},400);

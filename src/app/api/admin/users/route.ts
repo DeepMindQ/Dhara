@@ -31,10 +31,11 @@ export async function GET() {
   });
 }
 
+const recoveryPassword=z.string().min(12).max(72).refine(p=>/[A-Z]/.test(p)&&/[a-z]/.test(p)&&/[0-9]/.test(p)&&/[^A-Za-z0-9]/.test(p),"Use uppercase, lowercase, number and symbol");
 const createSchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: z.string().trim().email(),
-  password: z.string().min(8).max(72),
+  password: recoveryPassword,
   role: z.enum(["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"]),
 });
 
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
     const actor = await requireRole("users", "manage");
     const parsed = createSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success)
-      return json({ error: "Name, email, 8+ char password and role are required" }, 400);
+      return json({ error: "Name, email, strong 12+ character password and role are required" }, 400);
     const input = parsed.data;
     const email = input.email.toLowerCase();
     const exists = await db.user.findUnique({ where: { email } });
@@ -63,7 +64,6 @@ export async function POST(req: Request) {
   });
 }
 
-const recoveryPassword=z.string().min(12).max(72).refine(p=>/[A-Z]/.test(p)&&/[a-z]/.test(p)&&/[0-9]/.test(p)&&/[^A-Za-z0-9]/.test(p),"Use uppercase, lowercase, number and symbol");
 const patchSchema = z.object({
   id: z.string().min(1),
   role: z.enum(["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"]).optional(),
@@ -95,10 +95,11 @@ export async function PATCH(req: Request) {
       if(user.role==="SUPER_ADMIN"&&user.isActive&&(input.isActive===false||input.role&&input.role!=="SUPER_ADMIN")&&await tx.user.count({where:{role:"SUPER_ADMIN",isActive:true}})<=1)throw json({error:"At least one active owner must remain"},409);
       const security=Boolean(input.role||input.isActive!==undefined||input.resetPassword||input.resetMfa||input.revokeSessions||input.unlock);
       const updated=await tx.user.update({where:{id:user.id},data:{
-        ...(input.name?{name:input.name}:{}),...(input.role?{role:input.role}:{}),...(input.isActive!==undefined?{isActive:input.isActive}:{}),
+        ...(input.name?{name:input.name}:{}),...(input.role?{role:input.role,staffAccess:input.role==="SUPER_ADMIN"?"{}":user.staffAccess}:{}),...(input.isActive!==undefined?{isActive:input.isActive}:{}),
         ...(input.resetPassword?{passwordHash:hashPassword(input.resetPassword)}:{}),
         ...(input.resetMfa?{totpEnabled:false,totpSecret:null,totpLastStep:-1}:{}),
         ...(input.unlock||input.resetPassword?{loginAttempts:0,lockedUntil:null}:{}),
+        staffRevision:{increment:1},
         ...(security?{sessionEpoch:{increment:1}}:{})
       }});
       const action=input.resetPassword?"staff.password_reset":input.resetMfa?"staff.mfa_reset":input.revokeSessions?"staff.sessions_revoked":input.unlock?"staff.unlock":"staff.update";

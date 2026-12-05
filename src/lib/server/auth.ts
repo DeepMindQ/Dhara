@@ -117,6 +117,7 @@ export type SessionUser = {
   phone: string | null;
   role: string;
   createdAt: Date;
+  staffAccess?:string;
 };
 
 export async function getSessionUser(allowEnrollment = false): Promise<SessionUser | null> {
@@ -140,6 +141,7 @@ export async function getSessionUser(allowEnrollment = false): Promise<SessionUs
     phone: user.phone,
     role: user.role,
     createdAt: user.createdAt,
+    staffAccess:user.staffAccess,
   };
 }
 
