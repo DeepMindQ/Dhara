@@ -777,3 +777,27 @@ model CommerceVisitOrder {
  createdAt DateTime @default(now())
  @@index([visitId])
 }
+
+model ExecutiveReportSchedule {
+ id String @id @default(cuid())
+ ownerId String
+ name String
+ cadence String
+ active Boolean @default(true)
+ revision Int @default(1)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ runs ExecutiveReportRun[]
+ @@index([active])
+}
+model ExecutiveReportRun {
+ id String @id @default(cuid())
+ scheduleId String
+ schedule ExecutiveReportSchedule @relation(fields:[scheduleId],references:[id],onDelete:Restrict)
+ fromDay String
+ toDay String
+ snapshot String
+ createdAt DateTime @default(now())
+ @@unique([scheduleId,fromDay,toDay])
+ @@index([createdAt])
+}
