@@ -9,6 +9,7 @@ import type {PublicCampaign} from "@/lib/store-content";
 import {mediaUrl,type WebsiteDocument,type Banner} from "@/lib/website-cms";
 import { Header } from "./header";
 import {MobileShoppingNav} from "./mobile-shopping-nav";
+import {ProductActionsProvider} from "./product-actions";
 import { Hero } from "./hero";
 import { TrustStrip } from "./trust-strip";
 import { Shop } from "./shop";
@@ -56,7 +57,7 @@ export function Storefront({ products,analyticsId="",firstParty=false,info=PREVI
   const banners=website?.banners.filter(b=>b.href!=="#bundles"||hasShelf||!b.buttonLabel)??[];
   const sectionNodes:Record<string,React.ReactNode>={bundles:PREVIEW?<Bundles/>:<CommercialBundles bundles={bundles} products={products}/>,trust:<TrustStrip deliveryNote={info.deliveryNote}/>,shop:<>{!products.length&&<p className="mx-auto max-w-4xl px-6 py-8 text-center">Our catalogue is currently unavailable. Please check again later.</p>}<Shop products={products}/><RecentlyViewed products={products}/></>,method:<Method/>,compare:<Compare/>,story:<Story products={products}/>,purity:<Purity info={info}/>,sources:<Sources products={products}/>,faq:<Faq info={info}/>,ticker:<Ticker/>,editorial:null};
   return (
-    <div className="dhara-mobile-storefront flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+    <ProductActionsProvider products={products}><div className="dhara-mobile-storefront flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
       <Header announcement={content?.announcement} hasBundles={hasShelf&&sectionEnabled("bundles")} campaignTitle={content?.campaign?.title} navigation={navigation} deliveryNote={info.deliveryNote}/>
       <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-44">
         <Hero products={products} info={info} title={content?.heroTitle} description={content?.heroDescription} image={website?.heroImage} showStory={sectionEnabled("story")}/>
@@ -85,7 +86,7 @@ export function Storefront({ products,analyticsId="",firstParty=false,info=PREVI
         <AuthDialog />
         <AccountDrawer />
       </>}
-    </div>
+    </div></ProductActionsProvider>
   );
 }
 
