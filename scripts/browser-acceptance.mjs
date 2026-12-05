@@ -86,6 +86,35 @@ if(width===1440&&mode==="light"){
 }
 for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.map(i=>i.getAttribute("src")))])){assert.ok(src&&((await b.request.get(base+src)).ok()),"Missing collection image "+src);}await region.evaluate(e=>e.scrollTo({left:0,behavior:"instant"}));await fit(b);await topForEvidence(b);const header=b.locator("header");assert.ok(await header.getByRole("searchbox",{name:"Search products"}).isVisible());const box=await header.boundingBox();assert.ok(box&&box.y>=0&&box.y<height&&box.height>0,"Header must be on first screen");const label=width+"-"+mode;await b.screenshot({path:dir+"/client-demo-first-screen-"+label+".png",animations:"disabled"});await shelf.scrollIntoViewIfNeeded();await shelf.screenshot({path:dir+"/client-demo-bundle-shelf-"+label+".png",animations:"disabled"});await shot(b,"client-demo-landing-"+label);}}finally{await desktop.ctx.close();if(created.length)await db.product.deleteMany({where:{id:{in:created}}});await db.product.updateMany({where:{id:{in:prior}},data:{isActive:true}});}},cp);
  await step("M11.11 original collection shelf without published bundle plans",async()=>{const desktop=await context(false),created=[];try{for(const [slug,name,packId,price] of [["groundnut-oil","Collection QA Groundnut","1l",100.17],["sunflower-oil","Collection QA Sunflower","1l",120.04],["jaggery-powder","Collection QA Jaggery","500g",50.1],["cow-ghee","Collection QA Ghee","250g",200],["honey","Collection QA Honey","250g",100],["sesame-oil","Collection QA Sesame","1l",130]]){const p=await db.product.create({data:{slug,name,category:"oils",image:"/logo.png",packs:JSON.stringify([{id:packId,label:packId,price}])}});created.push(p.id);}const b=desktop.page;await b.setViewportSize({width:320,height:844});await b.emulateMedia({reducedMotion:"reduce"});await b.goto(base);const shelf=b.locator('[data-bundle-shelf="horizontal"]');await shelf.getByRole("heading",{name:"Everyday Kitchen Trio",exact:true}).waitFor();await shelf.getByRole("heading",{name:"Grandmother's Ritual Pack",exact:true}).waitFor();const cards=shelf.locator('[data-bundle-kind="collection"]');assert.equal(await cards.count(),2);assert.equal(await shelf.getByRole("button",{name:"Add bundle to basket",exact:true}).count(),0);assert.equal(await cards.first().locator("img").getAttribute("src"),"/bundles/everyday-trio.png");assert.ok(await cards.first().getByText(/270.31/).count());await shelf.getByRole("button",{name:"Next bundles"}).click();const region=shelf.getByRole("region",{name:"Curated bundle packs",exact:true});await b.waitForFunction(()=>document.querySelector('[aria-label="Curated bundle packs"]')?.scrollLeft>10);assert.ok(await region.evaluate(el=>el.scrollWidth>el.clientWidth));await b.waitForFunction(()=>Number(document.querySelector('[aria-label="Bundle browsing position"]')?.getAttribute("aria-valuenow"))>0);await fit(b);await shot(b,"storefront-restored-horizontal-shelf");}finally{await desktop.ctx.close();if(created.length)await db.product.deleteMany({where:{id:{in:created}}});}},cp);
+ await step("M11.11 refined original hero and consistent catalogue discovery",async()=>{
+  const client=await context(false);
+  try{
+   const b=client.page;await b.emulateMedia({reducedMotion:"reduce"});await b.goto(base);
+   const hero=b.locator('[data-storefront-hero="editorial"]');
+   const artwork=hero.locator('[data-hero-artwork="original-demo"] img');
+   await artwork.waitFor();
+   assert.equal(await artwork.getAttribute("src"),"/brand/emblem-hex.webp");
+   assert.equal(await artwork.getAttribute("fetchpriority"),"high");
+   assert.equal(await hero.locator(".dhara-hero-float").evaluate(el=>getComputedStyle(el).animationName),"none");
+   assert.ok(await hero.locator("[data-hero-pack]").filter({hasText:"In stock"}).count());
+   const featured=hero.getByRole("link",{name:/Browser QA Groundnut Oil/});
+   assert.ok((await featured.textContent()).includes("100.17"));
+   for(const width of [320,390,768,1024,1440]){
+    await b.setViewportSize({width,height:844});await topForEvidence(b);await fit(b);
+    const cta=await hero.getByRole("link",{name:"Shop the harvest"}).boundingBox();
+    if(width===390)assert.ok(cta&&cta.y+cta.height<=844,"Primary shopping action must be on first mobile screen");
+   }
+   const q=b.getByRole("searchbox",{name:"Search the catalogue",exact:true});
+   await q.fill("groundnt");
+   await b.locator("#shop").getByRole("heading",{name:product.name,exact:true}).waitFor();
+   await b.getByRole("checkbox",{name:"In stock only"}).check();
+   await b.locator("#shop").getByRole("heading",{name:product.name,exact:true}).waitFor();
+   await q.fill("zzzzz");await b.getByText("No products match these filters",{exact:true}).waitFor();
+   await b.getByRole("button",{name:"Clear filters",exact:true}).click();
+   await b.locator("#shop").getByRole("heading",{name:product.name,exact:true}).waitFor();
+   await topForEvidence(b);await shot(b,"m11-refined-hero");
+  }finally{await client.ctx.close();}
+ },cp);
  await step("M11.11 compact sticky header and photographic mobile navigation",async()=>{
   const client=await context(true);
   try{
