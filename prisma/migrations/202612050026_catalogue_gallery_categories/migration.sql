@@ -3,3 +3,4 @@ CREATE TABLE "ProductCategory" ("key" TEXT NOT NULL PRIMARY KEY,"label" TEXT NOT
 INSERT INTO "ProductCategory" ("key","label","sortOrder") VALUES ('oils','Cold-Pressed Oils',10),('ghee','Bilona Ghee',20),('sweeteners','Honey & Sweeteners',30),('pantry','Pantry',40);
 INSERT INTO "ProductCategory" ("key","label") SELECT DISTINCT "category","category" FROM "Product" ON CONFLICT ("key") DO NOTHING;
 CREATE INDEX "Product_category_isActive_idx" ON "Product"("category","isActive");
+ALTER TABLE "ProductCategory" ALTER COLUMN "updatedAt" DROP DEFAULT;

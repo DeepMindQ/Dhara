@@ -94,7 +94,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       },
     });
 
-    await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"product.update",entity:"product",entityId:product.id,before:JSON.stringify(snap(product as unknown as Record<string,unknown>)),after:JSON.stringify(snap(updated as unknown as Record<string,unknown>)))}});
+    await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"product.update",entity:"product",entityId:product.id,before:JSON.stringify(snap(product as unknown as Record<string,unknown>)),after:JSON.stringify(snap(updated as unknown as Record<string,unknown>))}});
     return json({ product: { ...updated, packs: JSON.parse(updated.packs) } });
     });
   });
