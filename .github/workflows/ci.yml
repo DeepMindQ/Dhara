@@ -49,6 +49,8 @@ jobs:
         run: bun run db:deploy
       - name: Verify migration matches Prisma schema
         run: bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+      - name: Validate application acceptance register structure
+        run: node scripts/check-release-freeze.mjs
       - run: bun run typecheck
       - run: bun run test
         env:
