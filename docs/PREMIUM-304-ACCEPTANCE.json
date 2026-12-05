@@ -310,6 +310,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -318,7 +322,20 @@
       "group": "Premium Hero Banner",
       "requirement": "Subtle floating animation with reduced-motion support",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
     },
     {
       "id": "E024",
@@ -329,6 +346,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -341,6 +362,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -353,6 +378,18 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "tests/catalogue-discovery.test.ts"
         }
       ]
     },
@@ -377,6 +414,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -385,7 +426,16 @@
       "group": "Premium Hero Banner",
       "requirement": "Premium decorative botanical accents",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E030",
@@ -396,6 +446,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -427,6 +481,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -435,7 +493,16 @@
       "group": "Premium Hero Banner",
       "requirement": "Ensure the primary shopping action appears within the first mobile screen wherever practical",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E035",
@@ -446,6 +513,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/hero.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -715,6 +786,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/search.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
         }
       ]
     },
@@ -746,6 +821,18 @@
           "runId": 47534359054,
           "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
           "scope": "groundnt matches Groundnut Oil fixture."
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "tests/catalogue-discovery.test.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -758,6 +845,18 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/search.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "tests/catalogue-discovery.test.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -770,6 +869,18 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/search.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "tests/catalogue-discovery.test.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -824,6 +935,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/search.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
         }
       ]
     },
@@ -855,6 +970,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/search.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
         }
       ]
     },
@@ -1066,6 +1185,18 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/shop.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "tests/catalogue-discovery.test.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
