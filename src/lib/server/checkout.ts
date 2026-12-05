@@ -98,7 +98,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
     const bundleItems=input.items.filter(i=>i.productId.startsWith("bundle:"));
     const bundleRows:{key:string;value:string}[]=[];
     const bundles:{plan:BundlePlan;quantity:number;netPaise:number}[]=[];
-    type Group={items:{productId:string;packId:string;qty:number}[];netPaise?:number};
+    type Group={items:{productId:string;packId:string;qty:number;expectedUnitPrice?:number}[];netPaise?:number};
     const groups:Group[]=[];
     const direct=input.items.filter(i=>!i.productId.startsWith("bundle:"));
     if(direct.length)groups.push({items:direct});
@@ -125,6 +125,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       const pack = packs.find((p) => p.id === it.packId);
       if (!pack) return json({ error: `Unknown pack for ${product.name}` }, 400);
       if (!validMoney(pack.price) || pack.price < 0.01 || pack.price > 1000000) return json({error:"Product price unavailable"},409);
+      if(it.expectedUnitPrice!==undefined&&(!validMoney(it.expectedUnitPrice)||paise(it.expectedUnitPrice)!==paise(pack.price)))return json({error:"Product price changed; review your basket"},409);
       const prior = groupLines.find(l=>l.productId===product.id && l.packId===it.packId);
       if (prior) return json({error:"Duplicate product pack; combine quantities before checkout"},400);
       const lineTotal = paise(pack.price)*it.qty/100;

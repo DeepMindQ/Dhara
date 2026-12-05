@@ -18,6 +18,7 @@ import { asset } from "@/lib/asset";
 import { useCart, cartSubtotal } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
 import {configuredShipping,useCheckoutConfig} from "@/lib/checkout-config";
+import {useBasketEvidence} from "@/lib/basket-evidence-client";
 
 export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
   const items = useCart((s) => s.items);
@@ -26,6 +27,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.remove);
   const clear = useCart((s) => s.clear);
+  const acceptPrice=useCart(s=>s.acceptPrice),evidence=useBasketEvidence(open,items);
 
   const subtotal = cartSubtotal(items);
   const {config}=useCheckoutConfig(open);
@@ -35,7 +37,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent className="flex w-full flex-col gap-0 sm:max-w-md">
+      <SheetContent className="flex w-full flex-col gap-0 sm:max-w-lg">
         <SheetHeader className="pb-3">
           <SheetTitle className="flex items-center gap-2 font-display text-lg text-forest">
             <ShoppingBasket className="h-5 w-5 text-leaf-dark" aria-hidden="true" />
@@ -43,7 +45,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
           </SheetTitle>
           <SheetDescription className="text-xs">
             {items.length === 0
-              ? "Nothing here yet — the shelf is full though."
+              ? "Explore our collections to find your preferred packs."
               : `${items.reduce((s, i) => s + i.qty, 0)} item(s) from the harvest`}
           </SheetDescription>
         </SheetHeader>
@@ -69,6 +71,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
           </div>
         )}
 
+        {items.length>0&&<div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs" role="status"><span>{evidence.error?"Basket verification unavailable":!evidence.ready?"Checking current prices and stock…":evidence.blocked?"Review basket changes before checkout":"Prices and stock checked · final validation at checkout"}</span><Button type="button" size="sm" variant="outline" onClick={evidence.refresh}>Refresh basket</Button></div>}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 py-12 text-center">
@@ -79,7 +82,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                 Your basket is empty
               </p>
               <p className="max-w-[26ch] text-xs leading-relaxed text-muted-foreground">
-                Golden oils, bilona ghee, raw honey — all waiting one tap away.
+                Browse the catalogue and choose a product to get started.
               </p>
               <Button
                 onClick={() => setOpen(false)}
@@ -91,7 +94,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
             </div>
           ) : (
             <ul className="flex flex-col gap-4">
-              {items.map((item) => (
+              {items.map((item) => {const live=evidence.lines.find(l=>l.key===item.key);return (
                 <li
                   key={item.key}
                   className="flex gap-3 rounded-xl border border-border/60 bg-card p-2.5"
@@ -100,13 +103,13 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                   <img
                     src={asset(item.image)}
                     alt={item.name}
-                    className="h-20 w-20 shrink-0 rounded-lg object-cover"
+                    className="h-20 w-20 shrink-0 rounded-lg bg-sand object-contain"
                     loading="lazy"
                   />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-forest">
+                        <p className="break-words text-sm font-semibold text-forest">
                           {item.name}
                         </p>
                         <p className="text-[0.7rem] font-medium text-muted-foreground">
@@ -125,13 +128,16 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
-                    <div className="mt-auto flex items-center justify-between pt-2">
+                    {live?.reason&&<p className="mt-2 text-xs font-medium text-destructive" role="alert">{live.reason}</p>}
+                    {live?.price!==null&&live?.price!==undefined&&live.price!==item.unitPrice&&<div className="mt-2 rounded-lg border bg-background p-2 text-xs"><p>Updated price: {formatINR(live.price)}</p><Button size="sm" variant="outline" onClick={()=>acceptPrice(item.key,live.price!,live.maxQty)}>Accept current price</Button></div>}
+                    {live&&live.maxQty>0&&live.maxQty<item.qty&&<Button size="sm" variant="outline" className="mt-2" onClick={()=>setQty(item.key,live.maxQty)}>Reduce to {live.maxQty}</Button>}
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
                       <div className="flex items-center rounded-full border border-border bg-background">
                         <button
                           type="button"
                           onClick={() => setQty(item.key, item.qty - 1)}
                           aria-label={`Decrease quantity of ${item.name}`}
-                          className="flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors hover:text-leaf-dark"
+                          className="flex h-10 w-10 items-center justify-center text-muted-foreground transition-colors hover:text-leaf-dark"
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -140,10 +146,10 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                         </span>
                         <button
                           type="button"
-                          disabled={item.qty>=(item.maxQty??20)}
-                          onClick={() => setQty(item.key, item.qty + 1)}
+                          disabled={!evidence.ready||item.qty>=(live?.maxQty??item.maxQty??20)}
+                          onClick={() => {if(live?.price===item.unitPrice)acceptPrice(item.key,item.unitPrice,live.maxQty);setQty(item.key,item.qty+1);}}
                           aria-label={`Increase quantity of ${item.name}`}
-                          className="flex h-7 w-7 items-center justify-center text-muted-foreground transition-colors hover:text-leaf-dark"
+                          className="flex h-10 w-10 items-center justify-center text-muted-foreground transition-colors hover:text-leaf-dark"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -154,7 +160,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                     </div>
                   </div>
                 </li>
-              ))}
+              );})}
             </ul>
           )}
         </div>
@@ -163,7 +169,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
           <SheetFooter className="gap-3 border-t border-border/70 bg-background px-4 py-4 sm:flex-col sm:space-x-0">
             <div className="w-full space-y-1.5 text-sm">
               <div className="flex justify-between text-muted-foreground">
-                <span>Subtotal</span>
+                <span>Merchandise subtotal</span>
                 <span className="font-medium text-foreground tabular-nums">
                   {formatINR(subtotal)}
                 </span>
@@ -176,22 +182,23 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
               </div>
               <Separator className="my-2" />
               <div className="flex justify-between text-base font-bold text-forest">
-                <span>Total</span>
+                <span>Estimated total</span>
                 <span className="tabular-nums">{config?formatINR(subtotal + shipping):"Pending delivery fee"}</span>
               </div>
             </div>
+            <p className="text-xs text-muted-foreground">Offers and coupons are checked at checkout. Bundle prices already include bundle savings.</p>
             <div className="flex w-full gap-2">
               <Button
                 variant="outline"
                 onClick={() => {
-                  clear();
-                  toast.info("Basket cleared");
+                  if(window.confirm("Remove all products from your basket?")){clear();toast.info("Basket cleared");}
                 }}
                 className="rounded-full border-border text-muted-foreground hover:text-destructive hover:border-destructive/40"
               >
                 Clear
               </Button>
               <Button
+                disabled={evidence.blocked||!config}
                 onClick={() => {
                   setOpen(false);
                   onCheckout();

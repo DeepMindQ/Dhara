@@ -9,7 +9,8 @@ type CartState = {
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
   add: (product: Product, pack: Pack, qty?: number) => boolean;
-  addBundle:(bundle:{id:string;name:string;image:string;price:number;available?:number})=>void;
+  addBundle:(bundle:{id:string;name:string;image:string;price:number;available?:number})=>boolean;
+  acceptPrice:(key:string,unitPrice:number,maxQty:number)=>void;
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
   clear: () => void;
@@ -30,7 +31,7 @@ export const useCart = create<CartState>()(
           const key = `${product.id}:${pack.id}`;
           const existing = state.items.find((i) => i.key === key);
           if (existing) {
-            if(existing.qty>=maxQty)return state;
+            if(existing.qty+qty>maxQty)return state;
             added=true;
             return {
               items: state.items.map((i) =>
@@ -38,6 +39,7 @@ export const useCart = create<CartState>()(
               ),
             };
           }
+          if(qty>maxQty||state.items.length>=30)return state;
           added=true;
           return {
             items: [
@@ -60,16 +62,18 @@ export const useCart = create<CartState>()(
         });
         return added;
       },
-      addBundle:b=>set(state=>{const key="bundle:"+b.id,existing=state.items.find(i=>i.key===key),maxQty=Math.min(20,Math.max(1,b.available??1));const item:CartItem={key,productId:key,slug:"",name:b.name,image:b.image,packId:"bundle",packLabel:"Bundle pack",packSub:"Component products",unitPrice:b.price,qty:Math.min(maxQty,(existing?.qty??0)+1),maxQty};return {items:existing?state.items.map(i=>i.key===key?item:i):[...state.items,item],cartOpen:true};}),
-      setQty: (key, qty) =>
+      addBundle:b=>{let added=false;const maxQty=Math.min(20,Math.max(0,Math.floor(b.available??0)));if(!Number.isFinite(maxQty)||maxQty<1)return false;set(state=>{const key="bundle:"+b.id,existing=state.items.find(i=>i.key===key);if((existing?.qty??0)>=maxQty||(!existing&&state.items.length>=30))return state;added=true;const item:CartItem={key,productId:key,slug:"",name:b.name,image:b.image,packId:"bundle",packLabel:"Bundle pack",packSub:"Component products",unitPrice:b.price,qty:(existing?.qty??0)+1,maxQty};return {items:existing?state.items.map(i=>i.key===key?item:i):[...state.items,item],cartOpen:true};});return added;},
+      acceptPrice:(key,unitPrice,maxQty)=>{if(!Number.isFinite(unitPrice)||unitPrice<=0||!Number.isSafeInteger(maxQty)||maxQty<0)return;set(state=>({items:state.items.map(i=>i.key===key?{...i,unitPrice,maxQty}:i)}));},
+      setQty: (key, qty) => {
+        if(!Number.isSafeInteger(qty))return;
         set((state) => ({
           items:
             qty <= 0
               ? state.items.filter((i) => i.key !== key)
               : state.items.map((i) =>
-                  i.key === key ? { ...i, qty: Math.min(qty, i.maxQty??20) } : i
+                  i.key === key ? { ...i, qty: Math.max(1,Math.min(qty,i.maxQty??20)) } : i
                 ),
-        })),
+        }));},
       remove: (key) =>
         set((state) => ({ items: state.items.filter((i) => i.key !== key) })),
       clear: () => set({ items: [] }),
