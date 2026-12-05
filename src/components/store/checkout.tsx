@@ -185,6 +185,7 @@ export function CheckoutDialog({
   const [pinResult,setPinResult]=React.useState<{pin:string;state:"available"|"unavailable"|"error"}|null>(null);
   React.useEffect(()=>{setPinResult(null);if(!open||!BACKEND_ON||!(/^[1-9]\d{5}$/.test(pin)))return;const controller=new AbortController();const timer=window.setTimeout(()=>{fetch("/api/store/delivery-check?pin="+encodeURIComponent(pin),{signal:controller.signal,cache:"no-store"}).then(async r=>{if(!r.ok)throw Error();const d=await r.json();if(!controller.signal.aborted)setPinResult({pin,state:d.serviceable?"available":"unavailable"});}).catch(()=>{if(!controller.signal.aborted)setPinResult({pin,state:"error"});});},250);return()=>{window.clearTimeout(timer);controller.abort();};},[open,pin]);
   const pinState=pinResult?.pin===pin?pinResult.state:null;
+  const deliveryValues=form.watch();const deliveryComplete=formSchema.safeParse(deliveryValues).success&&(!BACKEND_ON||pinState==="available");const checkoutStage=evidence.blocked||!config||requiresQuote&&!activeQuote?1:deliveryComplete?3:2;
   // Prefill from the logged-in account, and keep it fresh if the user
   // logs in while the dialog is closed.
   React.useEffect(() => {
@@ -614,7 +615,7 @@ export function CheckoutDialog({
               </DialogDescription>
             </DialogHeader>
 
-            {!sim&&<ol aria-label="Checkout stages" className="grid grid-cols-3 gap-2 text-xs font-semibold"><li className="rounded-lg border bg-accent p-2 text-forest">1 · Basket review</li><li className="rounded-lg border bg-card p-2 text-forest">2 · Delivery details</li><li className="rounded-lg border bg-card p-2 text-forest">3 · Payment & confirm</li></ol>}
+            {!sim&&<ol aria-label="Checkout stages" className="grid grid-cols-3 gap-2 text-xs font-semibold">{["Basket review","Delivery details","Payment & confirm"].map((label,i)=><li key={label} aria-current={checkoutStage===i+1?"step":undefined} className={"rounded-lg border p-2 text-forest "+(checkoutStage===i+1?"bg-accent border-primary":"bg-card")}>{i+1} · {label}</li>)}</ol>}
             {!sim&&evidence.blocked&&items.length>0&&<div role="status" className="rounded-lg border p-3 text-sm">{evidence.error?"Basket verification unavailable":!evidence.ready?"Checking current basket…":"Basket price or stock has changed. Return to the basket and review the changes."}<Button type="button" variant="outline" size="sm" className="ml-2" onClick={()=>{handleClose(false);useCart.getState().setCartOpen(true);}}>Review basket</Button></div>}
             {sim && (
               <div className="rounded-xl border-2 border-amber-400/70 bg-amber-50 p-4">

@@ -130,7 +130,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                     </div>
                     {live?.reason&&<p className="mt-2 text-xs font-medium text-destructive" role="alert">{live.reason}</p>}
                     {live?.price!==null&&live?.price!==undefined&&live.price!==item.unitPrice&&<div className="mt-2 rounded-lg border bg-background p-2 text-xs"><p>Updated price: {formatINR(live.price)}</p><Button size="sm" variant="outline" onClick={()=>acceptPrice(item.key,live.price!,live.maxQty)}>Accept current price</Button></div>}
-                    {live&&live.maxQty>0&&live.maxQty<item.qty&&<Button size="sm" variant="outline" className="mt-2" onClick={()=>setQty(item.key,live.maxQty)}>Reduce to {live.maxQty}</Button>}
+                    {live&&live.maxQty>0&&live.maxQty<item.qty&&<Button size="sm" variant="outline" className="mt-2" onClick={()=>{if(live.price!==null&&live.price===item.unitPrice)acceptPrice(item.key,item.unitPrice,live.maxQty);setQty(item.key,live.maxQty);}}>Reduce to {live.maxQty}</Button>}
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
                       <div className="flex items-center rounded-full border border-border bg-background">
                         <button
