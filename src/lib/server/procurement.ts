@@ -27,7 +27,7 @@ export async function purchaseAction(actor:SessionUser,input:PurchaseCommand){
    if(dayEnd(input.expectedDay)<now)throw json({error:"Expected delivery cannot be in the past"},400);
    if(!await tx.supplier.findFirst({where:{id:input.supplierId,active:true}}))throw json({error:"Select an active supplier"},400);
    const keys=input.lines.map(l=>JSON.stringify([l.productId,l.packId]));if(new Set(keys).size!==keys.length)throw json({error:"Duplicate product and pack"},400);
-   const lines=[];for(const l of [...input.lines].sort((a,b)=>a.productId.localeCompare(b.productId)||a.packId.localeCompare(b.packId))){const {p,pack}=await productPack(tx,l.productId,l.packId);lines.push({...l,productName:p.name,packLabel:pack.label});}
+   const lines:Prisma.PurchaseOrderLineCreateWithoutPurchaseOrderInput[]=[];for(const l of [...input.lines].sort((a,b)=>a.productId.localeCompare(b.productId)||a.packId.localeCompare(b.packId))){const {p,pack}=await productPack(tx,l.productId,l.packId);lines.push({...l,productName:p.name,packLabel:pack.label});}
    const po=await tx.purchaseOrder.create({data:{number:"PO-"+randomUUID(),supplierId:input.supplierId,expectedAt:dayEnd(input.expectedDay),note:input.note,createdBy:actor.id,lines:{create:lines}},include});await event(tx,actor,"create",po.id,po);return {order:po};
   }
   await tx.$queryRaw`SELECT "id" FROM "PurchaseOrder" WHERE "id" = ${input.id} FOR UPDATE`;
