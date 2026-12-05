@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
-import {existsSync} from "node:fs";
+import {existsSync,readdirSync,readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 import {join} from "node:path";
 
-// Production target: native Next.js server deployment on Vercel —
+// Production target: native Next.js server deployment on GoDaddy —
 // https://dharanatural.com — served from the root path with NO basePath.
 // The GitHub-Pages static export remains an optional development artifact:
 // run `bun run build:pages` (sets PAGES_EXPORT=1) to produce `out/`.
@@ -13,10 +14,27 @@ const themeLogos=["light","dark"].every(variant=>existsSync(join(process.cwd(),"
 
 const headerLogos=["light","dark"].every(variant=>existsSync(join(process.cwd(),"public","brand",`dhara-header-${variant}.webp`)));
 
+// Fingerprint the build inputs, not environment variables, secrets or database data.
+// GoDaddy imports can omit .git; the compiled fingerprint still identifies code.
+const root=process.cwd(),hash=createHash("sha256");
+function fingerprint(path:string){
+ const full=join(root,path);
+ if(!existsSync(full))return;
+ for(const entry of readdirSync(full,{withFileTypes:true}).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)){
+  const name=path+"/"+entry.name;
+  if(entry.isDirectory())fingerprint(name);
+  else if(entry.isFile()){hash.update(name+"\0");hash.update(readFileSync(join(root,name)));hash.update("\0");}
+ }
+}
+for(const path of ["src","prisma","public/brand","public/products"])fingerprint(path);
+for(const path of ["next.config.ts","package.json","bun.lock","bun.lockb","package-lock.json","scripts/build-header-logo.mjs"]){if(existsSync(join(root,path))){hash.update(path+"\0");hash.update(readFileSync(join(root,path)));hash.update("\0");}}
+const releaseId=hash.digest("hex").slice(0,24);
+
 const nextConfig: NextConfig = {
   ...(isPagesExport ? { output: "export" as const, basePath: "/Dhara" } : {}),
   images: { unoptimized: true },
   env: {
+    NEXT_PUBLIC_DHARA_RELEASE_ID:releaseId,
     NEXT_PUBLIC_BASE_PATH: isPagesExport ? "/Dhara" : "",
     NEXT_PUBLIC_DHARA_THEME_LOGOS:themeLogos?"1":"0",
     NEXT_PUBLIC_DHARA_HEADER_LOGOS:headerLogos?"1":"0",
