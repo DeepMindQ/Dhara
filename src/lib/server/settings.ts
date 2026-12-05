@@ -80,8 +80,8 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   },
 };
 
-export async function getSettings(): Promise<StoreSettings> {
-  const row = await db.setting.findUnique({ where: { key: KEY } });
+export async function getSettings(client:Pick<typeof db,"setting">=db): Promise<StoreSettings> {
+  const row = await client.setting.findUnique({ where: { key: KEY } });
   if (!row) return DEFAULT_SETTINGS;
   try {
     return { ...DEFAULT_SETTINGS, ...(JSON.parse(row.value) as Partial<StoreSettings>) };

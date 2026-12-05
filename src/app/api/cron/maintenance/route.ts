@@ -5,6 +5,7 @@
 //     never be allocated (belt-and-braces; the FEFO query already excludes them)
 //   • expires stale OTP codes (housekeeping)
 // Production requires Authorization: Bearer <CRON_SECRET>. Query secrets are development-only.
+import {processExecutiveSchedules} from "@/lib/server/executive-schedules";
 import {visitRetention} from "@/lib/server/commerce-visits";
 import { db } from "@/lib/db";
 import { sweepAbandonedPayments } from "@/lib/server/payments";
@@ -41,9 +42,11 @@ export async function GET(req: Request) {
   const priceRevisions=await processDuePriceRevisions();
   const websitePublication=await processDueWebsitePublication();
   const email=await processEmailOutbox();
+  const executiveReports=await processExecutiveSchedules();
   return json({
     ok: true,
     email,
+    executiveReports,
     priceRevisions,
     expiredCommerceVisits:expiredVisits.count,
     websitePublication,
