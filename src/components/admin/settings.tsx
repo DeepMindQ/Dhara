@@ -29,6 +29,7 @@ type Settings = {
   merchantFeedApproved: boolean;
   companyName: string;
   companyAddress: string;
+  storeHours:string;
   companyPhone: string;
   companyEmail: string;
   dispatchAddress: string;
@@ -257,6 +258,7 @@ export function SettingsTab() {
         {field("Company name", "companyName")}
         {field("Company phone", "companyPhone")}
         {field("Company address", "companyAddress")}
+        {field("Store opening hours","storeHours")}
         {field("Company email", "companyEmail")}
         {field("Dispatch / return address", "dispatchAddress",{hint:"Verified physical sender address including PIN; printed on parcel labels."})}
         {field("Dispatch contact", "dispatchPhone")}
