@@ -274,6 +274,20 @@ try{
  assert.equal((await api.delete(url)).status(),200);
  assert.equal((await api.delete(productUrl+"/"+product.id).then(r=>r.json())).deactivated,true);assert.ok(await db.product.findUnique({where:{id:product.id}}));assert.equal((await api.patch(productUrl+"/"+product.id,{data:{isActive:true}})).status(),200);
  },p);
+ await step("16t-RD07 advanced sales attribution, hierarchy and retention acceptance",async()=>{
+ const url=base+"/api/admin/sales-advanced",date=new Date(Date.now()+19800000).toISOString().slice(0,10),q="?from="+date+"&to="+date;
+ assert.equal((await cp.request.get(url+q)).status(),401);
+ const response=await p.request.get(url+q);assert.equal(response.status(),200);const report=await response.json();
+ const leaf=report.rows.filter(r=>r.level==="pack"),products=report.rows.filter(r=>r.level==="product"),categories=report.rows.filter(r=>r.level==="category");
+ for(const list of [leaf,products,categories])assert.equal(Math.round(list.reduce((n,r)=>n+r.net,0)*100),Math.round(report.current.net*100));
+ assert.equal(Math.round((report.current.gross-report.current.unknownGross-report.current.discount-report.current.attributedRefund)*100),Math.round(report.current.net*100));
+ assert.ok(report.current.exactOrders>0);assert.ok(report.current.attributedRefund>0);
+ const filtered=await p.request.get(url+q+"&product="+product.id);assert.equal(filtered.status(),200);const item=await filtered.json();assert.equal(Math.round(item.current.net*100),Math.round(products.filter(r=>r.productId===product.id).reduce((n,r)=>n+r.net,0)*100));assert.ok(item.rows.filter(r=>r.level==="product").every(r=>r.productId===product.id));
+ assert.equal(report.cohorts.length,12);const last=report.cohorts.at(-1);assert.equal(last.cohort,date.slice(0,7));assert.ok(last.size>0);assert.equal(last.months[0].percent,100);assert.equal(last.months[1],null);assert.equal(last.months[0].partial,true);assert.deepEqual(item.cohorts,report.cohorts);
+ for(const format of ["xlsx","cohort-xlsx"]){const x=await p.request.get(url+q+"&format="+format);assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");}
+ await go(p,"Advanced sales & retention");await p.getByText("Category → Product → Pack",{exact:true}).waitFor();const table=p.getByRole("table");await table.getByRole("button",{name:"oils",exact:true}).click();await p.getByText("Comparative net merchandise by product",{exact:true}).waitFor();await table.getByRole("button",{name:"Browser QA Groundnut Oil",exact:true}).click();await p.getByText("Comparative net merchandise by pack",{exact:true}).waitFor();await fit(p);await shot(p,"rd07-sales-drilldown");
+ await p.getByRole("button",{name:"Retention cohorts",exact:true}).click();await p.getByText("Monthly first-purchase retention",{exact:true}).waitFor();await fit(p);await shot(p,"rd07-retention-cohorts");
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
