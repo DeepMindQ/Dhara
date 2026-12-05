@@ -71,7 +71,7 @@ export function Storefront({ products,analyticsId="",firstParty=false,info=PREVI
       <WhatsAppFab number={info.whatsapp} aboveMobileNav/>
       <MobileShoppingNav/>
       <CartDrawer onCheckout={() => {trackCommerce("begin_checkout",useCart.getState().items.map(i=>({item_id:i.productId+":"+i.packId,price:i.unitPrice,quantity:i.qty})));setCheckoutOpen(true);}} />
-      <ProductDialog />
+      <ProductDialog whatsapp={info.whatsapp}/>
       {PREVIEW ? (
         <Dialog open={checkoutOpen || authOpen || accountOpen} onOpenChange={(open) => {
           if (!open) { setCheckoutOpen(false); setAuthOpen(false); setAccountOpen(false); }
