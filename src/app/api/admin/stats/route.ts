@@ -82,8 +82,8 @@ export async function GET(req:Request) {
     const overdue=orders.filter(o=>["shipped","out_for_delivery","delivery_failed"].includes(o.status)&&o.expectedDelivery&&+o.expectedDelivery<+now).length;
     const stalePacking=orders.filter(o=>["placed","confirmed","processing","ready"].includes(o.status)&&+o.createdAt<+now-2*86400000).length;
     for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      monthly.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, 0);
+      const local=new Date(+now+19800000);const d=new Date(Date.UTC(local.getUTCFullYear(),local.getUTCMonth()-i,1));
+      monthly.set(d.toISOString().slice(0,7),0);
     }
     for (const o of paidOrders) {
       const k = new Date(+o.createdAt+19800000).toISOString().slice(0,7);
@@ -115,7 +115,7 @@ export async function GET(req:Request) {
     for(const o of periodConfirmed){
       const d=dayBuckets.get(new Date(+o.createdAt+19800000).toISOString().slice(0,10));if(d){d.orders++;d.value+=paise(o.total);}
       const name=o.city.trim()||"Unspecified";const city=cityTotals.get(name)??{name,orders:0,value:0};city.orders++;city.value+=paise(o.total);cityTotals.set(name,city);
-      for(const i of o.items){const v=productTotals.get(i.name)??{name:i.name,units:0,value:0};v.units+=i.qty;v.value+=paise(i.lineTotal);productTotals.set(i.name,v);}
+      for(const i of o.items){const qty=i.qty-i.qtyCancelled;if(qty<=0||i.qty<=0)continue;const v=productTotals.get(i.name)??{name:i.name,units:0,value:0};v.units+=qty;v.value+=Math.round(paise(i.lineTotal)*qty/i.qty);productTotals.set(i.name,v);}
     }
     const rank=<T extends {value:number}>(m:Map<string,T>)=>[...m.values()].sort((a,b)=>b.value-a.value).slice(0,10).map(v=>({...v,value:v.value/100}));
     return json({
