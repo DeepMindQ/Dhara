@@ -22,6 +22,7 @@ import {BundlePlans} from "@/components/admin/bundle-plans";
 import {BulkPrices} from "@/components/admin/bulk-prices";
 import {CatalogueAdministration} from "@/components/admin/catalogue-administration";
 import { ProductsTab } from "@/components/admin/products";
+import {SupplyChainTab} from "@/components/admin/supply-chain";
 import {InventoryIntelligence} from "@/components/admin/inventory-intelligence";
 import { InventoryTab } from "@/components/admin/inventory";
 import { CustomersTab } from "@/components/admin/customers";
@@ -160,6 +161,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bundle-plans",label:"Bundle management",module:"products",group:"Growth",node:<BundlePlans/>}]:[]),
     {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab/>},
     {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)}/>},
+    ...(["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)?[{id:"supply-chain",label:"Supply chain & procurement",module:"inventory",group:"Commerce",node:<SupplyChainTab/>}]:[]),
     {id:"customers",label:"Customer 360 & CRM",module:"customers",group:"Customer experience",node:<CustomersTab canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)} onOrder={no=>navigate("orders","all",no)}/>},
     {id:"returns",label:"Returns & replacements",module:"returns",group:"Customer experience",node:<ReturnsTab/>},
     {id:"tickets",label:"Support tickets",module:"support",group:"Customer experience",node:<TicketsTab/>},
