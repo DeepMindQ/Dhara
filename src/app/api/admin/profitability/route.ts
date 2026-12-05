@@ -4,6 +4,7 @@ import {requireRole} from "@/lib/server/roles";
 import {audit} from "@/lib/server/audit";
 import {paise,sumPaise} from "@/lib/money";
 import {parseRupees} from "@/lib/server/payment-money";
+import {cashLock} from "@/lib/server/cash-journal";
 import {contribution} from "@/lib/server/profitability";
 import {validateTaxDocument,type TaxDocumentInput} from "@/lib/server/tax-document";
 import {z} from "zod";
@@ -56,7 +57,7 @@ export async function POST(req:Request){
   const actor=await requireRole("payments","manage"),p=z.discriminatedUnion("action",[entry,reverse]).safeParse(await req.json().catch(()=>null));
   if(!p.success)return json({error:"Complete expense evidence"},400);
   const input=p.data;
-  if(input.action==="reverse"){const changed=await db.businessExpense.updateMany({where:{id:input.id,reversedAt:null},data:{reversedAt:new Date(),reversalReason:input.reason}});if(changed.count!==1)return json({error:"Expense already reversed or missing"},409);await audit(actor,"expense.reverse","businessExpense",input.id,{after:{reason:input.reason}});return json({ok:true});}
+  if(input.action==="reverse"){return db.$transaction(async tx=>{await cashLock(tx);if(await tx.cashJournalEntry.count({where:{kind:"expense",sourceId:input.id,reversedAt:null}}))throw json({error:"Reverse linked cash evidence first"},409);const changed=await tx.businessExpense.updateMany({where:{id:input.id,reversedAt:null},data:{reversedAt:new Date(),reversalReason:input.reason}});if(changed.count!==1)return json({error:"Expense already reversed or missing"},409);await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"expense.reverse",entity:"businessExpense",entityId:input.id,after:JSON.stringify({reason:input.reason})}});return json({ok:true});});}
   let amountPaise:number;try{amountPaise=parseRupees(input.amount);}catch{return json({error:"Invalid amount; use up to two decimals"},400);}
   const date=new Date(input.date+"T00:00:00+05:30");if(!Number.isFinite(+date)||new Date(+date+19800000).toISOString().slice(0,10)!==input.date||+date>Date.now())return json({error:"Invalid incurred date"},400);
   const orderCategory=["courier","packaging","order_other"].includes(input.category);

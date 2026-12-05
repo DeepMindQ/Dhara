@@ -1,0 +1,4 @@
+CREATE TABLE "CashJournalEntry" ("id" TEXT NOT NULL PRIMARY KEY,"account" TEXT NOT NULL,"reference" TEXT NOT NULL,"bookedAt" TIMESTAMP(3) NOT NULL,"kind" TEXT NOT NULL,"sourceId" TEXT,"amountPaise" INTEGER NOT NULL CHECK ("amountPaise">0),"note" TEXT NOT NULL,"createdBy" TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"reversedAt" TIMESTAMP(3),"reversalReason" TEXT, CHECK ("kind" IN ('settlement','expense','supplier','refund','other_credit','other_debit')), CHECK (("kind" IN ('other_credit','other_debit') AND "sourceId" IS NULL) OR ("kind" NOT IN ('other_credit','other_debit') AND "sourceId" IS NOT NULL)));
+CREATE UNIQUE INDEX "CashJournalEntry_account_reference_key" ON "CashJournalEntry"("account","reference");
+CREATE INDEX "CashJournalEntry_kind_sourceId_idx" ON "CashJournalEntry"("kind","sourceId");
+CREATE INDEX "CashJournalEntry_bookedAt_idx" ON "CashJournalEntry"("bookedAt");
