@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { Minus, Plus, Trash2, Leaf, ShoppingBasket, ArrowRight } from "lucide-react";
+import { Minus, Plus, Trash2, Leaf, ShoppingBasket, ArrowRight, Undo2 } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -19,6 +19,10 @@ import { useCart, cartSubtotal } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
 import {configuredShipping,useCheckoutConfig} from "@/lib/checkout-config";
 import {useBasketEvidence} from "@/lib/basket-evidence-client";
+import {useProductStore} from "@/lib/product-store";
+import {basketPairings} from "@/lib/basket-pairings";
+import {trackCommerce} from "@/lib/analytics-client";
+import type {CartItem} from "@/lib/types";
 
 export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
   const items = useCart((s) => s.items);
@@ -27,6 +31,10 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.remove);
   const clear = useCart((s) => s.clear);
+  const restore=useCart(s=>s.restoreRemoved),add=useCart(s=>s.add),products=useProductStore(s=>s.items);
+  const [removed,setRemoved]=React.useState<CartItem|null>(null);
+  const pairings=React.useMemo(()=>basketPairings(products,items,process.env.NEXT_PUBLIC_BACKEND==="1"),[products,items]);
+  const close=(value:boolean)=>{if(!value)setRemoved(null);setOpen(value);};
   const acceptPrice=useCart(s=>s.acceptPrice),evidence=useBasketEvidence(open,items);
 
   const subtotal = cartSubtotal(items);
@@ -36,7 +44,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
   const progress=config?config.freeShippingThreshold===0?100:Math.min(100,subtotal/config.freeShippingThreshold*100):0;
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={close}>
       <SheetContent className="flex w-full flex-col gap-0 sm:max-w-lg">
         <SheetHeader className="pb-3">
           <SheetTitle className="flex items-center gap-2 font-display text-lg text-forest">
@@ -50,6 +58,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
           </SheetDescription>
         </SheetHeader>
 
+        {removed&&<div className="flex items-center justify-between gap-3 border-b bg-accent px-4 py-2 text-sm"><p role="status" className="min-w-0 break-words">{removed.name} removed</p><Button variant="outline" className="min-h-11 shrink-0 rounded-full" onClick={()=>{if(restore(removed)){setRemoved(null);toast.success("Item restored. Checking current price and stock.");}else{setRemoved(null);toast.info("This item cannot be restored. Please select it again from the catalogue.");}}}><Undo2 className="h-4 w-4" aria-hidden="true"/>Undo removal</Button></div>}
         {items.length > 0 && config && (
           <div className="border-y border-border/70 bg-accent/35 px-4 py-3">
             {remainingForFree > 0 ? (
@@ -85,7 +94,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                 Browse the catalogue and choose a product to get started.
               </p>
               <Button
-                onClick={() => setOpen(false)}
+                onClick={() => close(false)}
                 variant="outline"
                 className="mt-1 rounded-full border-leaf/40 text-leaf-dark hover:bg-secondary"
               >
@@ -119,11 +128,11 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                       <button
                         type="button"
                         onClick={() => {
-                          remove(item.key);
+                          setRemoved(item);remove(item.key);
                           toast.info(`${item.name} removed from basket`);
                         }}
                         aria-label={`Remove ${item.name} ${item.packLabel}`}
-                        className="rounded-md p-1 text-muted-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -135,9 +144,9 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                       <div className="flex items-center rounded-full border border-border bg-background">
                         <button
                           type="button"
-                          onClick={() => setQty(item.key, item.qty - 1)}
+                          onClick={() => {if(item.qty===1)setRemoved(item);setQty(item.key, item.qty - 1);}}
                           aria-label={`Decrease quantity of ${item.name}`}
-                          className="flex h-10 w-10 items-center justify-center text-muted-foreground transition-colors hover:text-leaf-dark"
+                          className="flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-leaf-dark"
                         >
                           <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -149,7 +158,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                           disabled={!evidence.ready||item.qty>=(live?.maxQty??item.maxQty??20)}
                           onClick={() => {if(live?.price===item.unitPrice)acceptPrice(item.key,item.unitPrice,live.maxQty);setQty(item.key,item.qty+1);}}
                           aria-label={`Increase quantity of ${item.name}`}
-                          className="flex h-10 w-10 items-center justify-center text-muted-foreground transition-colors hover:text-leaf-dark"
+                          className="flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-leaf-dark"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -163,6 +172,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
               );})}
             </ul>
           )}
+          {items.length>0&&pairings.length>0&&<section aria-label="Suggested basket pairings" className="mt-5 rounded-xl border border-gold/30 bg-background p-3"><h3 className="font-display text-base font-semibold text-forest">Complete your collection</h3><p className="mt-1 text-xs text-muted-foreground">Suggested from our curated collections, not purchase-history claims.</p><ul className="mt-3 space-y-2">{pairings.map(({product,pack,collection})=><li key={product.id} className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2">{product.image&&<img src={asset(product.image)} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-md bg-sand object-contain" loading="lazy"/>}<div className="min-w-[100px] flex-1"><p className="break-words text-sm font-semibold">{product.name}</p><p className="text-xs text-muted-foreground">{pack.label} · {formatINR(pack.price)}</p><p className="text-[10px] text-muted-foreground">{collection}</p></div><Button variant="outline" className="min-h-11 rounded-full" aria-label={"Add suggested "+product.name+" to basket"} onClick={()=>{if(add(product,pack,1)){trackCommerce("add_to_cart",[{item_id:product.id+":"+pack.id,price:pack.price,quantity:1}]);toast.success(product.name+" added to basket");}else toast.info("Basket quantity limit reached");}}><Plus className="h-4 w-4" aria-hidden="true"/>Add</Button></li>)}</ul></section>}
         </div>
 
         {items.length > 0 && (
@@ -191,19 +201,19 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
               <Button
                 variant="outline"
                 onClick={() => {
-                  if(window.confirm("Remove all products from your basket?")){clear();toast.info("Basket cleared");}
+                  if(window.confirm("Remove all products from your basket?")){setRemoved(null);clear();toast.info("Basket cleared");}
                 }}
-                className="rounded-full border-border text-muted-foreground hover:text-destructive hover:border-destructive/40"
+                className="min-h-11 rounded-full border-border text-muted-foreground hover:text-destructive hover:border-destructive/40"
               >
                 Clear
               </Button>
               <Button
                 disabled={evidence.blocked||!config}
                 onClick={() => {
-                  setOpen(false);
+                  close(false);
                   onCheckout();
                 }}
-                className="flex-1 gap-1.5 rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_24px_-10px_rgba(46,91,60,0.55)] transition-all hover:shadow-[0_12px_28px_-10px_rgba(46,91,60,0.65)]"
+                className="min-h-12 flex-1 gap-1.5 rounded-full bg-primary font-bold text-primary-foreground shadow-[0_10px_24px_-10px_rgba(46,91,60,0.55)] transition-all hover:shadow-[0_12px_28px_-10px_rgba(46,91,60,0.65)]"
               >
                 Checkout
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

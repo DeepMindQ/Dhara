@@ -13,6 +13,7 @@ type CartState = {
   acceptPrice:(key:string,unitPrice:number,maxQty:number)=>void;
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
+  restoreRemoved:(item:CartItem)=>boolean;
   clear: () => void;
 };
 
@@ -76,6 +77,9 @@ export const useCart = create<CartState>()(
         }));},
       remove: (key) =>
         set((state) => ({ items: state.items.filter((i) => i.key !== key) })),
+      // Undo restores only an absent line. Never overwrite a newer selection or
+      // bypass the subsequent server basket check for price and availability.
+      restoreRemoved:item=>{let restored=false;if(!Number.isSafeInteger(item.qty)||item.qty<1||item.qty>20||item.qty>(item.maxQty??20)||!Number.isFinite(item.unitPrice)||item.unitPrice<=0)return false;set(state=>{if(state.items.length>=30||state.items.some(i=>i.key===item.key))return state;restored=true;return {items:[...state.items,{...item}]};});return restored;},
       clear: () => set({ items: [] }),
     }),
     { name: "dhara-cart", partialize: (s) => ({ items: s.items }) }

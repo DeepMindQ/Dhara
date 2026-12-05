@@ -93,11 +93,18 @@
       "id": "E010",
       "group": "Header & Navigation",
       "requirement": "Official background-sensitive logo with crisp rendering",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
           "path": "src/components/store/header.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "14e18bc82599e830d951c7791e258508a17caee4",
+          "runId": 47535569052,
+          "test": "M11.11-A official brand and responsive storefront header",
+          "scope": "Horizontal theme artwork, size, aspect ratio and fit at 320–1920px; full workflow had unrelated CRM failure."
         }
       ]
     },
@@ -696,8 +703,16 @@
       "id": "E062",
       "group": "Intelligent Product Search",
       "requirement": "Recent search history",
-      "status": "review-required",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        {
+          "kind": "browser-regression",
+          "revision": "14e18bc82599e830d951c7791e258508a17caee4",
+          "runId": 47535569052,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "Successful search history appears and clears in mounted session. Replay not individually asserted."
+        }
+      ]
     },
     {
       "id": "E063",
@@ -1711,7 +1726,13 @@
       "group": "Intelligent Basket Experience",
       "requirement": "Product removal with undo option",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/cart.ts",
+          "note": "New implementation requires regression."
+        }
+      ]
     },
     {
       "id": "E156",
@@ -1761,7 +1782,13 @@
       "group": "Intelligent Basket Experience",
       "requirement": "Relevant complementary product suggestions",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/basket-pairings.ts",
+          "note": "New implementation requires regression."
+        }
+      ]
     },
     {
       "id": "E161",
