@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import {ComparisonSummary} from "./product-actions";
 import {ProductCard} from "./product-card";
 import {CATEGORY_LABELS} from "@/lib/catalog";
 import type {Product} from "@/lib/types";
@@ -8,7 +9,7 @@ import {asset} from "@/lib/asset";
 import {formatINR} from "@/lib/format";
 import {Search,X,Grid2X2,List,Layers,ChevronDown} from "lucide-react";
 const storageKey="dhara-browse-preferences-v1";
-export function Shop({products}:{products:Product[]}){
+export function Shop({products,whatsapp=""}:{products:Product[];whatsapp?:string}){
  const [f,setF]=React.useState<BrowseFilters>({...DEFAULT_BROWSE});
  const filterRef=React.useRef<BrowseFilters>({...DEFAULT_BROWSE});
  const [expanded,setExpanded]=React.useState(false),[limit,setLimit]=React.useState(24);
@@ -49,8 +50,9 @@ export function Shop({products}:{products:Product[]}){
    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"><p role="status">{visible.length} of {products.length} products</p>{hasFilters&&<button type="button" onClick={()=>apply({...DEFAULT_BROWSE,view:filterRef.current.view})} className="inline-flex min-h-9 items-center gap-1 font-semibold text-leaf-dark"><X className="h-4 w-4" aria-hidden="true"/>Clear filters</button>}</div>
    {chips.length>0&&<div aria-label="Applied filters" className="mt-2 flex flex-wrap gap-2">{chips.map(c=><button key={c.name} type="button" onClick={()=>patch(c.clear)} aria-label={"Remove filter "+c.name} className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-accent px-3 py-2 text-xs font-medium text-forest"><span className="truncate">{c.name}</span><X className="h-3 w-3 shrink-0" aria-hidden="true"/></button>)}</div>}
    {!visible.length&&<div className="mt-5 rounded-xl border border-dashed p-8 text-center"><p className="font-semibold text-forest">{products.length?"No products match these filters":"Our catalogue is currently unavailable"}</p><p className="mt-2 text-sm text-muted-foreground">{products.length?"Try another search or clear your filters.":"Please check again later."}</p></div>}
+   <ComparisonSummary/>
    <div className={"mt-5 grid gap-3 sm:gap-5 "+(f.view==="compact"?"grid-cols-1 xl:grid-cols-2":"grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4")} data-catalogue-view={f.view}>
-    {visible.slice(0,limit).map(({product,packs})=>{const preferred=f.availableOnly||f.min||f.max||packLabel?packs[0].id:undefined;return <ProductCard key={product.id+":"+(preferred??"all")} product={product} preferredPackId={preferred} compact={f.view==="compact"}/>;})}
+    {visible.slice(0,limit).map(({product,packs})=>{const preferred=f.availableOnly||f.min||f.max||packLabel?packs[0].id:undefined;return <ProductCard key={product.id+":"+(preferred??"all")} product={product} whatsapp={whatsapp} preferredPackId={preferred} compact={f.view==="compact"}/>;})}
    </div>
    {visible.length>limit&&<div className="mt-6 text-center"><button type="button" onClick={()=>setLimit(v=>v+24)} className="rounded-full border border-primary bg-card px-6 py-3 text-sm font-semibold text-leaf-dark">Show more products ({visible.length-limit} remaining)</button></div>}
   </div>
