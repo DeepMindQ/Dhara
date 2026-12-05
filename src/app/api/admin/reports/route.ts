@@ -289,7 +289,7 @@ export async function GET(req: Request) {
       }));
       summary = `${coupons.length} coupons · confirmed order cohort; known coupon savings only, unknown evidence separately counted; used count is all-time`;
     } else {
-      return json({ error: "Unknown report type" }, 400);
+      throw json({ error: "Unknown report type" }, 400);
     }
 
     return {columns,rows,summary};
