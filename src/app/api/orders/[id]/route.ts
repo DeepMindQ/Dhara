@@ -32,7 +32,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return json({
       order: {
         ...publicOrder,
-        canCancel: buyerCancelEligible(order.status),
+        canCancel: buyerCancelEligible(order.status)&&!order.payments.some(p=>["success","refunded","partially_refunded"].includes(p.status)),
         canReturn: order.status === "delivered",
       },
     });

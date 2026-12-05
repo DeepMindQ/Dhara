@@ -38,59 +38,58 @@ export function TicketsTab() {
   const [q, setQ] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
+  const [error,setError]=React.useState(false),[priority,setPriority]=React.useState("all"),[assignment,setAssignment]=React.useState("all"),[queue,setQueue]=React.useState<{open:number;high:number;unassigned:number;mine:number}|null>(null);
+  const sequence=React.useRef(0),threadSequence=React.useRef(0);
   const [thread, setThread] = React.useState<TicketThread | null>(null);
   const [reply, setReply] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const pageSize = 20;
 
   const load = React.useCallback(async () => {
-    setLoading(true);
-    const { data } = await api<{ tickets: Ticket[]; total: number }>(
-      `/api/admin/tickets?q=${encodeURIComponent(q)}&status=${status}&page=${page}&pageSize=${pageSize}`
-    );
-    setRows(data.tickets ?? []);
-    setTotal(data.total ?? 0);
-    setLoading(false);
-  }, [q, status, page]);
+    const seq=++sequence.current;setLoading(true);setError(false);
+    try{const {ok,data}=await api<{tickets:Ticket[];total:number;queue:{open:number;high:number;unassigned:number;mine:number}}>(`/api/admin/tickets?q=${encodeURIComponent(q)}&status=${status}&page=${page}&pageSize=${pageSize}&priority=${priority}&assignment=${assignment}`);if(seq!==sequence.current)return;if(!ok)throw Error();setRows(data.tickets);setTotal(data.total);setQueue(data.queue);}catch{if(seq===sequence.current)setError(true);}finally{if(seq===sequence.current)setLoading(false);}
+  }, [q,status,page,priority,assignment]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
-    return () => window.clearTimeout(t);
+    return () => {window.clearTimeout(t);sequence.current++;};
   }, [load, q]);
 
   const openThread = async (t: Ticket) => {
-    const { data } = await api<{ ticket: TicketThread }>(`/api/admin/tickets?ticket=${t.ticketNo}`);
-    setThread(data.ticket ?? null);
+    const seq=++threadSequence.current;try{const {ok,data}=await api<{ticket:TicketThread}>(`/api/admin/tickets?ticket=${encodeURIComponent(t.ticketNo)}`);if(seq!==threadSequence.current)return;if(!ok)throw Error();setThread(data.ticket);}catch{if(seq===threadSequence.current)toast.error("Ticket could not be loaded");}
   };
 
   const act = async (body: Record<string, unknown>, msg: string) => {
-    if (!thread) return;
+    if (!thread||busy) return;
     setBusy(true);
+    try{
     const { ok, data } = await api<{ error?: string }>("/api/admin/tickets", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ticketNo: thread.ticketNo, ...body }),
+      body: JSON.stringify({ ticketNo: thread.ticketNo, expectedUpdatedAt:thread.updatedAt, ...body }),
     });
-    setBusy(false);
     if (ok) {
       toast.success(msg);
       setReply("");
       void openThread(thread);
       void load();
-    } else toast.error(data.error ?? "Failed");
+    } else {toast.error(data.error ?? "Failed");await openThread(thread);}
+    }catch{toast.error("Connection interrupted. Refresh the ticket before retrying.");}finally{setBusy(false);}
   };
 
   return (
     <div className="space-y-3">
+      {!loading&&!error&&queue&&<div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Active tickets",queue.open],["High priority",queue.high],["Unassigned",queue.unassigned],["Assigned to me",queue.mine]].map(([label,value])=><div key={label} className="rd15-kpi rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-semibold tabular-nums">{value}</p></div>)}</div>}
       <Toolbar
         q={q}
-        setQ={setQ}
+        setQ={v=>{setQ(v);setPage(1);}}
         placeholder="Search ticket no, subject, customer…"
         statuses={["open", "in_progress", "resolved", "closed"]}
         status={status}
-        setStatus={setStatus}
+        setStatus={v=>{setStatus(v);setPage(1);}}
       />
-      {loading ? (
+      <div className="flex flex-wrap items-center gap-3"><label className="text-sm">Priority <select aria-label="Ticket priority" className="rounded border bg-card p-2" value={priority} onChange={e=>{setPriority(e.target.value);setPage(1);}}>{["all","low","normal","high"].map(s=><option key={s}>{s}</option>)}</select></label><label className="text-sm">Assignment <select aria-label="Ticket assignment" className="rounded border bg-card p-2" value={assignment} onChange={e=>{setAssignment(e.target.value);setPage(1);}}>{["all","mine","unassigned"].map(s=><option key={s}>{s}</option>)}</select></label><Button variant="outline" size="sm" onClick={()=>void load()}>Refresh</Button></div>
+      {error?<div role="alert" className="rounded border p-4">Support queue unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>:loading ? (
         <Loading />
       ) : (
         <>
@@ -117,7 +116,7 @@ export function TicketsTab() {
                       onClick={() => void openThread(t)}
                       className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
                     >
-                      <td className="px-4 py-2.5 font-semibold text-forest">{t.ticketNo}</td>
+                      <td className="px-4 py-2.5 font-semibold text-forest"><button className="text-left underline" onClick={e=>{e.stopPropagation();setReply("");void openThread(t);}}>{t.ticketNo}</button><p className="text-xs font-normal text-muted-foreground">{t.assignedTo?"Assigned":"Unassigned"}</p></td>
                       <td className="px-4 py-2.5 text-forest/85">{t.subject}</td>
                       <td className="px-4 py-2.5 text-xs text-forest/75">
                         {t.name}
@@ -152,7 +151,7 @@ export function TicketsTab() {
       )}
 
       {thread && (
-        <Dialog open onOpenChange={(o) => !o && setThread(null)}>
+        <Dialog open onOpenChange={(o) => {if(!o&&!busy){threadSequence.current++;setThread(null);setReply("");}}}>
           <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-2xl bg-background">
             <DialogHeader>
               <DialogTitle className="flex flex-wrap items-center gap-2 font-display text-lg text-forest">
@@ -199,7 +198,7 @@ export function TicketsTab() {
                     <Button
                       className="shrink-0 rounded-full bg-leaf-dark text-cream"
                       disabled={busy || !reply.trim()}
-                      onClick={() => void act({ action: "reply", message: reply }, "Reply sent — buyer notified")}
+                      onClick={() => void act({ action: "reply", message: reply }, "Reply recorded — in-app notification created")}
                       aria-label="Send reply"
                     >
                       <Send className="h-4 w-4" aria-hidden />
@@ -213,7 +212,7 @@ export function TicketsTab() {
                     <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act({ action: "status", status: "in_progress" }, "Marked in progress")}>
                       In progress
                     </Button>
-                    <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act({ action: "status", status: "resolved" }, "Ticket resolved — buyer notified")}>
+                    <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act({ action: "status", status: "resolved" }, "Ticket resolved")}>
                       Resolve
                     </Button>
                     <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act({ action: "priority", priority: thread.priority === "high" ? "normal" : "high" }, "Priority updated")}>
@@ -223,9 +222,9 @@ export function TicketsTab() {
                 </>
               )}
               {thread.status === "resolved" && (
-                <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act({ action: "status", status: "closed" }, "Ticket closed")}>
+                <div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy} onClick={()=>void act({action:"status",status:"open"},"Ticket reopened")}>Reopen ticket</Button><Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act({ action: "status", status: "closed" }, "Ticket closed")}>
                   Close ticket
-                </Button>
+                </Button></div>
               )}
             </div>
           </DialogContent>
