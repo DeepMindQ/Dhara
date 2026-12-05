@@ -62,7 +62,8 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
         const section = document.getElementById(href.slice(1));
         if (!section || !section.getClientRects().length) continue;
         const top = section.getBoundingClientRect().top;
-        if (top <= boundary && top > nearest) { current = href; nearest = top; }
+        const anchorMargin = Number.parseFloat(window.getComputedStyle(section).scrollMarginTop) || 0;
+        if (top <= Math.max(boundary, anchorMargin + 8) && top > nearest) { current = href; nearest = top; }
       }
       setActiveSection(current);
     };
@@ -92,9 +93,9 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
         <ol aria-label="Shopping journey" className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 text-center sm:gap-4">
           <li className="col-start-1 row-start-1 min-w-0"><a href={homeHref==="/"?"/#shop":"#shop"} className={stageClass}><ShoppingBasket className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{announcement||"Explore our farm staples"}</span></a></li>
           <li aria-hidden="true" className="col-start-2 row-start-1 text-gold-light"><ChevronRight className="h-4 w-4"/></li>
-          <li className="col-start-3 row-start-1 min-w-0">{offerHref ? <a href={offerHref} className={stageClass}><Tags className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{campaignTitle||"See available offers at checkout"}</span></a> : <button type="button" onClick={()=>setCartOpen(true)} className={stageClass} aria-label="Review available offers in your basket"><Tags className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{campaignTitle||"See available offers at checkout"}</span></button>}</li>
+          <li className="col-start-3 row-start-1 min-w-0">{offerHref ? <a href={offerHref} className={stageClass}><Tags className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{campaignTitle||"See available offers at checkout"}</span></a> : <button type="button" onClick={()=>setCartOpen(true)} className={stageClass} aria-label={(campaignTitle||"See available offers at checkout")+" — review basket"}><Tags className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{campaignTitle||"See available offers at checkout"}</span></button>}</li>
           <li aria-hidden="true" className="col-start-4 row-start-1 text-gold-light"><ChevronRight className="h-4 w-4"/></li>
-          <li className="col-start-5 row-start-1 min-w-0">{deliveryHref ? <a href={deliveryHref} className={stageClass}><Truck className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{deliveryNote}</span></a> : <button type="button" onClick={()=>setCartOpen(true)} className={stageClass} aria-label="Review basket before checking delivery options"><Truck className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{deliveryNote}</span></button>}</li>
+          <li className="col-start-5 row-start-1 min-w-0">{deliveryHref ? <a href={deliveryHref} className={stageClass}><Truck className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{deliveryNote}</span></a> : <button type="button" onClick={()=>setCartOpen(true)} className={stageClass} aria-label={deliveryNote+" — review basket"}><Truck className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{deliveryNote}</span></button>}</li>
         </ol>
       </div>
 
