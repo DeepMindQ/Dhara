@@ -25,6 +25,13 @@
           "runId": 47534359054,
           "test": "M11.11 restored three-stage shopping banner",
           "scope": "Three list stages and default offer text render; 320px fit."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11 restored three-stage shopping banner",
+          "scope": "Three list stages and default offer text render; 320px fit. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -127,6 +134,13 @@
           "runId": 47535569052,
           "test": "M11.11-A official brand and responsive storefront header",
           "scope": "Horizontal theme artwork, size, aspect ratio and fit at 320–1920px; full workflow had unrelated CRM failure."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11-A official brand and responsive storefront header",
+          "scope": "Horizontal theme artwork, size, aspect ratio and fit at 320–1920px; full workflow had unrelated CRM failure. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -298,6 +312,13 @@
           "runId": 47534359054,
           "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
           "scope": "Original emblem asset path retained; earlier artwork-load check."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Original emblem asset path retained; earlier artwork-load check. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -536,6 +557,13 @@
           "runId": 47534359054,
           "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
           "scope": "Eight exact original collection names with thirteen catalogue fixtures."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Eight exact original collection names with thirteen catalogue fixtures. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -617,6 +645,13 @@
           "runId": 47534359054,
           "test": "M11.11 original collection shelf without published bundle plans",
           "scope": "Original first bundle image path; full catalogue image requests."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11 original collection shelf without published bundle plans",
+          "scope": "Original first bundle image path; full catalogue image requests. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -679,6 +714,13 @@
           "runId": 47534359054,
           "test": "16n-commercial bundle checkout, exact pricing, idempotency and stock release",
           "scope": "Published bundle Quick View shows exact published price and returns to shelf."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "16n-commercial bundle checkout, exact pricing, idempotency and stock release",
+          "scope": "Published bundle Quick View shows exact published price and returns to shelf. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -698,6 +740,13 @@
           "runId": 47534359054,
           "test": "16n-commercial bundle checkout, exact pricing, idempotency and stock release",
           "scope": "Published bundle added to basket in isolated checkout fixture."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "16n-commercial bundle checkout, exact pricing, idempotency and stock release",
+          "scope": "Published bundle added to basket in isolated checkout fixture. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -748,6 +797,13 @@
           "runId": 47534359054,
           "test": "M11.11 original collection shelf without published bundle plans",
           "scope": "Scroll progress increases when next control activated."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11 original collection shelf without published bundle plans",
+          "scope": "Scroll progress increases when next control activated. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -833,6 +889,13 @@
         {
           "kind": "source-candidate",
           "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "groundnt matches Groundnut Oil fixture. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -896,6 +959,13 @@
           "runId": 47535569052,
           "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
           "scope": "Successful search history appears and clears in mounted session. Replay not individually asserted."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "Successful search history appears and clears in mounted session. Replay not individually asserted. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -923,7 +993,7 @@
       "id": "E065",
       "group": "Intelligent Product Search",
       "requirement": "Direct Add to Basket from eligible search results",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -932,6 +1002,13 @@
         {
           "kind": "source-candidate",
           "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "F01 mobile search direct purchase and explicit shareable catalogue filters",
+          "scope": "Search result pack add opens basket with one item. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -955,7 +1032,7 @@
       "id": "E067",
       "group": "Intelligent Product Search",
       "requirement": "Full-screen mobile search experience",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -964,6 +1041,13 @@
         {
           "kind": "source-candidate",
           "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "F01 mobile search direct purchase and explicit shareable catalogue filters",
+          "scope": "Expanded mobile search bounding box at 390 × 844. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -1078,6 +1162,13 @@
           "runId": 47534359054,
           "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
           "scope": "Named pack combobox selects 1 L; matching product count."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "Named pack combobox selects 1 L; matching product count. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -1117,7 +1208,7 @@
       "id": "E080",
       "group": "Product Discovery & Catalogue",
       "requirement": "Compact mobile filter drawer",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -1126,6 +1217,13 @@
         {
           "kind": "source-candidate",
           "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "F01 mobile search direct purchase and explicit shareable catalogue filters",
+          "scope": "Mobile catalogue filter dialog opens, accepts a pack and closes. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -1181,6 +1279,13 @@
           "runId": 47534359054,
           "test": "Premium mobile product quick view, basket shortcut and recent history",
           "scope": "Viewed product reopens and history clears within application session."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "Premium mobile product quick view, basket shortcut and recent history",
+          "scope": "Viewed product reopens and history clears within application session. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -1243,7 +1348,7 @@
       "id": "E089",
       "group": "Product Discovery & Catalogue",
       "requirement": "Shareable catalogue-filter selections",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -1256,6 +1361,13 @@
         {
           "kind": "source-candidate",
           "path": "tests/catalogue-discovery.test.ts"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "F01 mobile search direct purchase and explicit shareable catalogue filters",
+          "scope": "Share link preserves pack filter, omits search text, and restores filter after navigation. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -1475,7 +1587,7 @@
       "id": "E105",
       "group": "Premium Product Cards",
       "requirement": "Wishlist shortcut",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -1496,6 +1608,13 @@
         {
           "kind": "source-candidate",
           "path": "src/lib/ui.ts"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11-C shared product actions, wishlist, comparison and card quantities",
+          "scope": "Authenticated card save and Quick View removal reconcile with database. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -1597,7 +1716,7 @@
       "id": "E114",
       "group": "Premium Product Cards",
       "requirement": "Product comparison shortcut",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -1618,6 +1737,13 @@
         {
           "kind": "source-candidate",
           "path": "src/lib/ui.ts"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11-C shared product actions, wishlist, comparison and card quantities",
+          "scope": "Two cards selected, comparison dialog and unavailable pack; individual removal and clear. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -1653,6 +1779,13 @@
           "runId": 47534359054,
           "test": "12a-RD17 live catalogue search and unavailable pack controls",
           "scope": "Quick View opened from catalogue and header search."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "12a-RD17 live catalogue search and unavailable pack controls",
+          "scope": "Quick View opened from catalogue and header search. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -1672,6 +1805,13 @@
           "runId": 47534359054,
           "test": "Premium mobile product quick view, basket shortcut and recent history",
           "scope": "390×844 Quick View fills viewport."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "Premium mobile product quick view, basket shortcut and recent history",
+          "scope": "390×844 Quick View fills viewport. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -1765,7 +1905,7 @@
       "id": "E125",
       "group": "Quick View & Faster Purchasing",
       "requirement": "Delivery PIN-code checking",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -1778,6 +1918,13 @@
         {
           "kind": "source-candidate",
           "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "F01 mobile search direct purchase and explicit shareable catalogue filters",
+          "scope": "Quick View checks unavailable and available delivery PINs against server. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -1809,6 +1956,13 @@
           "runId": 47534359054,
           "test": "Premium mobile product quick view, basket shortcut and recent history",
           "scope": "Two selected units passed to basket review; final checkout revalidates."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "Premium mobile product quick view, basket shortcut and recent history",
+          "scope": "Two selected units passed to basket review; final checkout revalidates. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -1816,7 +1970,7 @@
       "id": "E128",
       "group": "Quick View & Faster Purchasing",
       "requirement": "Quick access to product-specific enquiries",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -1825,6 +1979,13 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/product-dialog.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "F01 mobile search direct purchase and explicit shareable catalogue filters",
+          "scope": "Quick View enquiry link includes selected product and pack. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -1863,6 +2024,13 @@
           "runId": 47534359054,
           "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
           "scope": "Mobile navigation renders five controls."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "Mobile navigation renders five controls. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -1906,6 +2074,13 @@
           "runId": 47534359054,
           "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
           "scope": "Mobile search shortcut focuses header search."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "Mobile search shortcut focuses header search. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -1925,6 +2100,13 @@
           "runId": 47534359054,
           "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
           "scope": "Mobile basket shortcut opens drawer; live count present in source, not separately asserted."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "Premium mobile shopping bar, spelling tolerant search and pack filters",
+          "scope": "Mobile basket shortcut opens drawer; live count present in source, not separately asserted. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -1958,7 +2140,7 @@
       "id": "E139",
       "group": "Mobile Shopping Experience",
       "requirement": "Mobile-friendly bottom-sheet filters",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -1967,6 +2149,13 @@
         {
           "kind": "source-candidate",
           "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "F01 mobile search direct purchase and explicit shareable catalogue filters",
+          "scope": "Mobile filter sheet opens, pack selection applied. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -2208,7 +2397,7 @@
       "id": "E162",
       "group": "Intelligent Basket Experience",
       "requirement": "Clear notification of changed prices",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -2217,6 +2406,13 @@
         {
           "kind": "source-candidate",
           "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11-D stale basket price and quantity review",
+          "scope": "Checkout disabled until changed price is explicitly accepted. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -2324,7 +2520,7 @@
       "id": "E171",
       "group": "Quick Checkout Entry",
       "requirement": "Early delivery serviceability validation",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -2333,6 +2529,13 @@
         {
           "kind": "source-candidate",
           "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "13-COD checkout through storefront UI",
+          "scope": "Unavailable PIN disables order submission; valid PIN checked before ordering. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -2400,7 +2603,7 @@
       "id": "E177",
       "group": "Quick Checkout Entry",
       "requirement": "Preserve entered information after recoverable errors",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -2409,6 +2612,13 @@
         {
           "kind": "source-candidate",
           "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "13-COD checkout through storefront UI",
+          "scope": "Delivery-check failure retried without losing entered address. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -2464,6 +2674,13 @@
           "runId": 47534359054,
           "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
           "scope": "Six process timeline steps rendered."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Six process timeline steps rendered. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -2591,6 +2808,13 @@
           "runId": 47534359054,
           "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
           "scope": "Original story asset path and image response verified."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Original story asset path and image response verified. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -2795,7 +3019,7 @@
       "id": "E213",
       "group": "Customer Trust & Assistance",
       "requirement": "Product-specific WhatsApp messages",
-      "status": "review-required",
+      "status": "tested",
       "evidence": [
         {
           "kind": "source-candidate",
@@ -2804,6 +3028,13 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/product-card.tsx"
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "F01 mobile search direct purchase and explicit shareable catalogue filters",
+          "scope": "Product name and selected pack present in WhatsApp enquiry URL. Isolated fixture; not merchant acceptance."
         }
       ]
     },
@@ -2887,6 +3118,13 @@
           "runId": 47534359054,
           "test": "M11.11-A official brand and responsive storefront header",
           "scope": "Footer dark variant on tested light and dark pages."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11-A official brand and responsive storefront header",
+          "scope": "Footer dark variant on tested light and dark pages. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -3545,6 +3783,13 @@
           "runId": 47534359054,
           "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
           "scope": "No horizontal page overflow on tested desktop/mobile and theme configurations only."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "No horizontal page overflow on tested desktop/mobile and theme configurations only. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -3560,6 +3805,13 @@
           "runId": 47534359054,
           "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
           "scope": "Internal default-CMS links and anchors audited; external and hosted links excluded."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Internal default-CMS links and anchors audited; external and hosted links excluded. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
@@ -3575,6 +3827,13 @@
           "runId": 47534359054,
           "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
           "scope": "Local catalogue image URLs return successful image content; hosted and external media excluded."
+        },
+        {
+          "kind": "browser-regression",
+          "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+          "runId": 47545175645,
+          "test": "M11.11 client-demo full catalogue and eight-collection visual evidence",
+          "scope": "Local catalogue image URLs return successful image content; hosted and external media excluded. Re-run passed on isolated CI baseline; hosted acceptance remains open."
         }
       ]
     },
