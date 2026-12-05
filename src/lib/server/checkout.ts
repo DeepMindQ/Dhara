@@ -248,7 +248,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
           const itemRows = allocations.flatMap((alloc) => {
             const line = lines.find((l) => l.productId === alloc.productId && l.packId === alloc.packId)!;
             let offset=0;const lineIndex=lines.indexOf(line);
-            return alloc.slices.map((slice) => {const id=randomUUID();if(mixed||hasPromotion){itemValues.push({id,qty:slice.qty,netPaise:quantityShare(money.items[lineIndex].netPaise,line.qty,offset,slice.qty)});offset+=slice.qty;}return ({id,
+            return alloc.slices.map((slice) => {const id=randomUUID();{itemValues.push({id,qty:slice.qty,netPaise:quantityShare(money.items[lineIndex].netPaise,line.qty,offset,slice.qty)});offset+=slice.qty;}return ({id,
               productId: line.productId,
               name: line.name,
               packLabel: line.packLabel,
@@ -285,7 +285,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
               shipping,
               discount,
               taxTotal,
-              financialSnapshot: JSON.stringify({...money,...(bundles.length?{bundles,itemValues,...(bundles.length===1?{bundle:bundles[0]}:{})}:{}),...(hasPromotion?{promotions:quoted!.applied,couponPaise:quoted!.couponPaise,itemValues}:{})}),
+              financialSnapshot: JSON.stringify({...money,itemValues,...(bundles.length?{bundles,itemValues,...(bundles.length===1?{bundle:bundles[0]}:{})}:{}),...(hasPromotion?{promotions:quoted!.applied,couponPaise:quoted!.couponPaise,itemValues}:{})}),
               total,
               status,
               expectedDelivery: eta,

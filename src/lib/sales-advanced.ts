@@ -11,9 +11,9 @@ const share=(net:number,qty:number,units:number)=>Number(BigInt(net)*BigInt(unit
 // have no item mapping; proportional allocation is explicitly an estimate.
 export function merchandiseEvidence(o:AdvancedOrder):{values:Map<string,number>;quality:"exact"|"estimated"|"unknown"}{
  const unknown={values:new Map<string,number>(),quality:"unknown" as const};
+ try{
  const gross=o.items.map(i=>paise(i.lineTotal)),total=paise(o.subtotal),discount=paise(o.discount);
  if(!o.items.length||!o.items.every(i=>Number.isSafeInteger(i.qty)&&i.qty>0&&safe(i.qtyCancelled)&&i.qtyCancelled<=i.qty)||!gross.every(safe)||!safe(total)||!safe(discount)||discount>total||gross.reduce((a,b)=>a+b,0)!==total)return unknown;
- try{
  const s=o.financialSnapshot?JSON.parse(o.financialSnapshot):null;
  if(s?.itemValues!==undefined){
   const entries=s.itemValues as Evidence[];if(!Array.isArray(entries)||entries.length!==o.items.length||new Set(entries.map(x=>x.id)).size!==entries.length||!o.items.every((i,j)=>entries.some(v=>v.id===i.id&&v.qty===i.qty&&safe(v.netPaise)&&v.netPaise<=gross[j]))||entries.reduce((a,b)=>a+b.netPaise,0)!==total-discount)return unknown;
@@ -38,7 +38,7 @@ function refundEvidence(o:AdvancedOrder,values:Map<string,number>){
    // Rounding can be one paise above a floor share; use exact gross weights
    // for proportional distribution of recorded refunds, not estimated amounts.
    const sum=weights.reduce((a,b)=>a+b,0);if(!sum||amount>sum+a.length)throw Error("Refund exceeds allocated merchandise evidence");
-   const available=a.map((x,j)=>Math.min(weights[j]+1,Math.max(0,(values.get(x.id)??0)-(attributed.get(x.id)??0))));
+   const available=a.map((x,j)=>Math.min(weights[j]+1,Math.max(0,share(values.get(x.id)??0,o.items.find(i=>i.id===x.id)!.qty,o.items.find(i=>i.id===x.id)!.qty-o.items.find(i=>i.id===x.id)!.qtyCancelled)-(attributed.get(x.id)??0))));
    if(available.reduce((a,b)=>a+b,0)<amount)throw Error("Cumulative refund exceeds item value");
    const parts=splitDiscount(available,amount);
    a.forEach((x,j)=>attributed.set(x.id,(attributed.get(x.id)??0)+parts[j]));
