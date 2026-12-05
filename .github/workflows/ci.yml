@@ -42,6 +42,8 @@ jobs:
           bun-version: "1.3.4"
       - run: bun install --frozen-lockfile
       - run: bun run db:generate
+      - name: Verify original catalogue and all bundled product images
+        run: bun scripts/restore-commercial-catalogue.ts --check-assets
       - run: bun run db:validate
       - name: Apply checked-in PostgreSQL migrations
         run: bun run db:deploy
@@ -108,3 +110,11 @@ jobs:
           bunx prisma migrate status
           bunx prisma migrate diff --from-url "$DIRECT_DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
           echo "Merchant database migration and schema checks completed. No catalogue, inventory, customer or administrator data seeded."
+
+      - name: Restore presented catalogue to an empty database (zero inventory)
+        env:
+          DATABASE_URL: ${{ secrets.NEON_MIGRATION_URL }}
+          DIRECT_DATABASE_URL: ${{ secrets.NEON_MIGRATION_URL }}
+          APP_ENV: production
+          ALLOW_DEMO_SEED: "false"
+        run: bun scripts/restore-commercial-catalogue.ts --restore-empty-catalogue
