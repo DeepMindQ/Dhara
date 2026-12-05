@@ -1,4 +1,5 @@
 "use client";
+import {visitHeader} from "@/lib/commerce-visit-client";
 
 import * as React from "react";
 import { toast } from "sonner";
@@ -390,7 +391,7 @@ export function CheckoutDialog({
             })),
           });
         if (!checkoutAttempt.current || checkoutAttempt.current.payload !== payload) checkoutAttempt.current={payload,key:crypto.randomUUID()};
-        const res = await fetch("/api/orders",{method:"POST",headers:{"content-type":"application/json","idempotency-key":checkoutAttempt.current.key},body:payload});
+        const res = await fetch("/api/orders",{method:"POST",headers:{"content-type":"application/json","idempotency-key":checkoutAttempt.current.key,...visitHeader()},body:payload});
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           setSubmitting(false);

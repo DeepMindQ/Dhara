@@ -759,3 +759,21 @@ model CustomerFollowUp {
  @@index([customerId,status])
  @@index([assigneeId,status,dueAt])
 }
+
+model CommerceVisit {
+ id String @id
+ channel String
+ startedAt DateTime @default(now())
+ viewedAt DateTime?
+ basketAt DateTime?
+ checkoutAt DateTime?
+ orders CommerceVisitOrder[]
+ @@index([startedAt])
+}
+model CommerceVisitOrder {
+ orderId String @id
+ visitId String
+ visit CommerceVisit @relation(fields:[visitId],references:[id],onDelete:Cascade)
+ createdAt DateTime @default(now())
+ @@index([visitId])
+}

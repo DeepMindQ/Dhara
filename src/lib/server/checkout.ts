@@ -1,3 +1,4 @@
+import {attachVisit} from "@/lib/server/commerce-visits";
 // Checkout: server-computed pricing, FEFO batch allocation with atomic
 // stock reservation, coupon validation with atomic usage increment, atomic
 // invoice numbering, payment ledger rows and lifecycle notifications —
@@ -302,6 +303,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
             },
             include: { items: true, payments: true },
           });
+          if(!offline)await attachVisit(tx,req.headers.get("x-commerce-visit"),created.id);
           await tx.orderEvent.create({data:{orderId:created.id,kind:"created",status,actorName:offline?.actor.name??"Customer"}});
           if(status==="placed") await queueBusinessEmail(tx,"order:"+created.id,created.email,"order_confirmed",{orderNo:created.orderNo,total:`₹${total}`,eta:eta.toDateString(),name:created.customerName,items:String(itemCountOf(created))});
           return created;
