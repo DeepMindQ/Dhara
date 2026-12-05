@@ -63,9 +63,9 @@ export function ProductActions({product,compact=false,allowCompareOpen=false}:{p
  if(!ctx)return null;
  const wished=ctx.saved.has(product.id),chosen=ctx.selected.includes(product.id);
  const style="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg border px-2 text-xs font-semibold hover:bg-accent";
- return <div className="flex flex-wrap items-center gap-2" aria-label={"Shopping actions for "+product.name}>
- {BACKEND_ON&&<button type="button" aria-label={(ctx.failed?"Retry wishlist for ":wished?"Remove from wishlist: ":"Save to wishlist: ")+product.name} aria-pressed={wished} disabled={ctx.loading||ctx.busy} onClick={()=>ctx.toggleWish(product)} className={style+(wished?" border-coral text-coral":"")}><Heart className={"h-4 w-4 "+(wished?"fill-current":"")} aria-hidden="true"/>{!compact&&(ctx.failed?"Retry wishlist":wished?"Saved":"Save")}</button>}
- <button type="button" aria-label={(chosen?"Remove from comparison: ":"Compare: ")+product.name} aria-pressed={chosen} onClick={()=>ctx.toggleCompare(product.id)} className={style+(chosen?" border-primary bg-accent":"")}><Scale className="h-4 w-4" aria-hidden="true"/>{!compact&&(chosen?"Selected":"Compare")}</button>
+ return <div className="flex flex-wrap items-center gap-2" role="group" aria-label={"Shopping actions for "+product.name}>
+ {BACKEND_ON&&<button type="button" aria-label={(ctx.failed?"Retry wishlist for ":wished?"Remove from wishlist: ":"Save to wishlist: ")+product.name} title={ctx.failed?"Retry wishlist":wished?"Remove from wishlist":"Save to wishlist"} aria-pressed={wished} disabled={ctx.loading||ctx.busy} onClick={()=>ctx.toggleWish(product)} className={style+(wished?" border-coral text-coral":"")}><Heart className={"h-4 w-4 "+(wished?"fill-current":"")} aria-hidden="true"/>{!compact&&(ctx.failed?"Retry wishlist":wished?"Saved":"Save")}</button>}
+ <button type="button" aria-label={(chosen?"Remove from comparison: ":"Compare: ")+product.name} title={chosen?"Remove from comparison":"Compare products"} aria-pressed={chosen} onClick={()=>ctx.toggleCompare(product.id)} className={style+(chosen?" border-primary bg-accent":"")}><Scale className="h-4 w-4" aria-hidden="true"/>{!compact&&(chosen?"Selected":"Compare")}</button>
  {allowCompareOpen&&ctx.count>0&&<button type="button" onClick={ctx.openCompare} className={style}>View comparison ({ctx.count})</button>}
  </div>;
 }
