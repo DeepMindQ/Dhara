@@ -18,3 +18,18 @@ export function marketingFunnel(visits:Visit[],orders:AttributedOrder[],asOf=new
  return {matureCheckout:completedWindow.length,unconvertedCheckout,unconvertedCheckoutRate:completedWindow.length?100*unconvertedCheckout/completedWindow.length:null,visits:scope.length,viewed:scope.filter(v=>v.viewedAt).length,basket:scope.filter(v=>v.basketAt).length,checkout:scope.filter(v=>v.checkoutAt).length,converted,orders:matched.length,newBuyerOrders:matched.filter(o=>o.newBuyer).length,orderValuePaise:matched.reduce((n,o)=>n+paise(o.total),0),netCollectedPaise:net,conversion:scope.length?100*converted/scope.length:null};};
  return {summary:counts(visits),channels:CHANNELS.map(channel=>({channel,...counts(visits.filter(v=>v.channel===channel))}))};
 }
+
+/** Confirmed order-line snapshots: attribution coverage, not product-view conversion.
+ * Original line value is before order-level adjustments; never label it net revenue. */
+export type ProductOrderLine={orderId:string;productId:string|null;name:string;packLabel:string;qty:number;qtyCancelled:number;qtyReturned:number;lineTotal:number};
+export function productOrderEvidence(lines:ProductOrderLine[],attributedOrderIds:ReadonlySet<string>){
+ const grouped=new Map<string,{product:string;pack:string;orders:Set<string>;attributed:Set<string>;orderedUnits:number;retainedUnits:number;originalLineValuePaise:number}>();
+ for(const line of lines){
+  const key=JSON.stringify([line.productId??line.name,line.packLabel]);
+  let row=grouped.get(key);
+  if(!row){row={product:line.name,pack:line.packLabel,orders:new Set(),attributed:new Set(),orderedUnits:0,retainedUnits:0,originalLineValuePaise:0};grouped.set(key,row);}
+  row.orders.add(line.orderId);if(attributedOrderIds.has(line.orderId))row.attributed.add(line.orderId);
+  row.orderedUnits+=line.qty;row.retainedUnits+=Math.max(0,line.qty-line.qtyCancelled-line.qtyReturned);row.originalLineValuePaise+=paise(line.lineTotal);
+ }
+ return [...grouped.values()].map(row=>({product:row.product,pack:row.pack,orders:row.orders.size,attributedOrders:row.attributed.size,orderedUnits:row.orderedUnits,retainedUnits:row.retainedUnits,originalLineValuePaise:row.originalLineValuePaise,attributionCoverage:row.orders.size?100*row.attributed.size/row.orders.size:null})).sort((a,b)=>b.originalLineValuePaise-a.originalLineValuePaise||a.product.localeCompare(b.product)||a.pack.localeCompare(b.pack));
+}
