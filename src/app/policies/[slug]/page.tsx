@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {publicUrl,seoRobots} from "@/lib/seo";
@@ -42,6 +43,9 @@ export default async function PolicyPage({
   if (!meta) notFound();
 
   const preview = process.env.PAGES_EXPORT === "1";
+  // Commercial policy content is editable in administration and must be
+  // resolved only at request time, not from a database during compilation.
+  if (!preview) await connection();
   const settings = preview ? DEFAULT_SETTINGS : await getSettings();
   const body =
     (settings.policies as Record<string, string>)[meta.key] ??
