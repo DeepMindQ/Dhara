@@ -930,6 +930,34 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
    assert.equal((await db.user.findUniqueOrThrow({where:{id:account.id}})).marketingOptIn,false);
   }finally{await a.ctx.close();await b.ctx.close();}
  },cp);
+ await step("QA06 dashboard period and catalogue batch eligibility integrity",async()=>{
+  const api=p.request,stats=base+"/api/admin/stats",products=base+"/api/admin/products",batches=base+"/api/admin/batches";
+  assert.equal((await api.get(stats+"?period=invalid")).status(),400);
+  for(const period of ["7","30","90","all"]){
+   const response=await api.get(stats+"?period="+period);assert.equal(response.status(),200);const result=await response.json();
+   const confirmed=await db.order.findMany({where:{status:{notIn:["cancelled","payment_failed","payment_pending"]},createdAt:{...(result.period.from?{gte:new Date(result.period.from)}:{}),lt:new Date(result.period.to)}},select:{total:true}});
+   assert.equal(result.intelligence.confirmedOrders,confirmed.length);assert.equal(Math.round(result.kpis.grossSales*100),confirmed.reduce((n,r)=>n+Math.round(r.total*100),0));
+   assert.equal(Math.round(result.channelSeries.reduce((n,r)=>n+r.value,0)*100),Math.round(result.kpis.grossSales*100));
+  }
+  const res=await api.post(products,{data:{name:"QA06 batch date test",slug:"qa06-batch-date-test",category:"oils",image:"/logo.png",packs:[{id:"p1",label:"1 L",price:100}]}});
+  assert.equal(res.status(),201);const prod=(await res.json()).product,path=products+"/"+prod.id;
+  const bestBefore=new Date(Date.now()+180*86400000).toISOString().slice(0,10),mfgDate=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  const payload={productId:prod.id,packId:"p1",batchCode:"QA06-BATCH-DATE",qty:5,bestBefore,mfgDate};
+  try{
+   assert.equal((await api.post(batches,{data:{...payload,mfgDate:"2020-02-30"}})).status(),400);
+   assert.equal((await api.post(batches,{data:{...payload,bestBefore:"2099-02-30"}})).status(),400);
+   assert.equal(await db.productBatch.count({where:{productId:prod.id}}),0);
+   const valid=await api.post(batches,{data:payload});assert.equal(valid.status(),201,await valid.text());const batchId=(await valid.json()).batch.id;
+   assert.equal((await api.post(batches,{data:payload})).status(),409);
+   const listed=async()=> (await api.get(products+"?q=QA06%20batch%20date%20test").then(r=>r.json())).products.find(x=>x.id===prod.id);
+   assert.equal((await listed()).stockByPack.p1,5);
+   assert.equal((await api.patch(path,{data:{isActive:false}})).status(),200);
+   assert.equal((await listed()).stockByPack.p1,0);assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:batchId}})).qty,5);
+   assert.equal((await api.get(base+"/products/"+prod.slug)).status(),404);
+   assert.equal((await api.delete(path).then(r=>r.json())).deactivated,true);
+   assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:batchId}})).qty,5);
+  }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);

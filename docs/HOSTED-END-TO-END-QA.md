@@ -83,3 +83,10 @@ All corrections require CI and hosted evidence. Merchant values are unchanged.
 - QA05-DEF-016: successful customer verification/password recovery clears failed-login lockouts; guarded compare-and-set account update prevents stale recovery overwriting a changed account. OTP consumption still precedes account update; failure requires a fresh code.
 - QA05-DEF-017: deletion requests preserve original timestamp on retries; initial request and cancellation audit evidence is atomic, duplicate cancellations are idempotent, marketing consent remains withdrawn and staff deletion requests are rejected.
 - Added isolated OTP fixture lifecycle tests for expired, wrong and reused codes, verified login, locked-account reset, prior session revocation, address validation/ownership and deletion request retries. No actual email sent; delivery provider integration, complete data export/deletion fulfillment and UI acceptance remain open.
+
+## QA06-A/B/D administration correction candidates
+- QA06-DEF-018: executive dashboard now uses one repeatable-read snapshot for orders, payments, refunds, product stock, settings, reorder rules and recent orders; unknown reporting periods return HTTP 400. Existing KPI definitions and period/current scope preserved. Concurrency-specific dashboard snapshot stress testing remains outstanding.
+- QA06-DEF-019: inactive catalogue products show zero sellable stock in administration list while physical batch quantities remain intact.
+- QA06-DEF-020: batch creation rejects impossible calendar dates before JavaScript normalisation; date-only and explicitly zoned ISO datetime inputs supported. Existing dates are not altered.
+- New isolated regression covers reporting periods and totals, invalid dates, valid receipt-free batch creation, duplicate batch rejection, product visibility and historical batch preservation.
+- No merchant data modified. Actual product photo validation, procurement receiving dates, batch recall and physical inventory acceptance remain separate tasks.

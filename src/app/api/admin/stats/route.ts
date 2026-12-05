@@ -15,24 +15,34 @@ export async function GET(req:Request) {
 
     const params=new URL(req.url).searchParams;
     const requested=params.get("period")??"30";
-    const days=requested==="all"?0:requested==="7"?7:requested==="90"?90:30;
+    if(!["7","30","90","all"].includes(requested))return json({error:"Invalid reporting period"},400);
+    const days=requested==="all"?0:Number(requested);
     const now=new Date();
     const istDay=new Date(+now+19800000).toISOString().slice(0,10);
     const end=new Date(+new Date(istDay+"T00:00:00+05:30")+86400000);
     const start=days?new Date(+end-days*86400000):null;
     const previousStart=start?new Date(+start-days*86400000):null;
     const inPeriod=(d:Date|null)=>Boolean(d&&(!start||+d>=+start)&&+d<+end);
+    const {orders,customers,products,payments,returns,refunds,tickets,coupons,availability,rules,recent}=await db.$transaction(async tx=>{
     const [orders, customers, products, payments, returns, refunds, tickets, coupons] =
       await Promise.all([
-        db.order.findMany({ select:{id:true,source:true,status:true,createdAt:true,expectedDelivery:true,total:true,userId:true,city:true,items:{select:{name:true,qty:true,qtyCancelled:true,lineTotal:true}}} }),
-        db.user.count({ where: { role: "CUSTOMER", isActive: true } }),
-        db.product.findMany({ where: { isActive: true } }),
-        db.payment.findMany(),
-        db.returnRequest.findMany({ include: { refunds: true } }),
-        db.refund.findMany(),
-        db.supportTicket.findMany(),
-        db.coupon.findMany(),
+        tx.order.findMany({ select:{id:true,source:true,status:true,createdAt:true,expectedDelivery:true,total:true,userId:true,city:true,items:{select:{name:true,qty:true,qtyCancelled:true,lineTotal:true}}} }),
+        tx.user.count({ where: { role: "CUSTOMER", isActive: true } }),
+        tx.product.findMany({ where: { isActive: true } }),
+        tx.payment.findMany(),
+        tx.returnRequest.findMany({ include: { refunds: true } }),
+        tx.refund.findMany(),
+        tx.supportTicket.findMany(),
+        tx.coupon.findMany(),
       ]);
+    const settings=await getSettings(tx);
+    const [availability,rules,recent]=await Promise.all([
+      packAvailability(products.map(p=>p.id),settings.minShelfLifeDays,tx),
+      tx.reorderRule.findMany(),
+      tx.order.findMany({orderBy:[{createdAt:"desc"},{id:"desc"}],take:8,include:{items:true}})
+    ]);
+    return {orders,customers,products,payments,returns,refunds,tickets,coupons,availability,rules,recent};
+    },{isolationLevel:"RepeatableRead",timeout:25000,maxWait:10000});
 
     const paidOrders = orders.filter(
       (o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status)
@@ -48,12 +58,7 @@ export async function GET(req:Request) {
     const refundTotal=refundedPaise/100;
     const netSales=(grossPaise-refundedPaise)/100;
 
-    const settings = await getSettings();
-    const availability = await packAvailability(
-      products.map((p) => p.id),
-      settings.minShelfLifeDays
-    );
-    const rules=await db.reorderRule.findMany();const thresholds=new Map(rules.map(r=>[r.productId+":"+r.packId,r.minimum]));
+    const thresholds=new Map(rules.map(r=>[r.productId+":"+r.packId,r.minimum]));
     const lowStockPacks = products.flatMap((p) =>
       packsOf(p)
         .map((pk) => ({
@@ -96,12 +101,6 @@ export async function GET(req:Request) {
 
     const statusCounts: Record<string, number> = {};
     for (const o of orders) statusCounts[o.status] = (statusCounts[o.status] ?? 0) + 1;
-
-    const recent = await db.order.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 8,
-      include: { items: true },
-    });
 
     const channel=new Map<string,{name:string;orders:number;value:number}>();
     for(const o of periodConfirmed){const v=channel.get(o.source)??{name:o.source,orders:0,value:0};v.orders++;v.value+=paise(o.total);channel.set(o.source,v);}

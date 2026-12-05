@@ -13,6 +13,7 @@ import { env } from "@/lib/env";
 import { getSettings } from "@/lib/server/settings";
 import type { Prisma } from "@prisma/client";
 import { catalogueLock } from "@/lib/server/catalogue-management";
+import {parseBatchDate} from "@/lib/batch-dates";
 
 export async function GET(req: Request) {
   return guarded(async () => {
@@ -87,9 +88,9 @@ export async function POST(req: Request) {
     const dupe = await db.productBatch.findUnique({ where: { batchCode: input.batchCode } });
     if (dupe) return json({ error: `Batch code ${input.batchCode} already exists` }, 409);
 
-    const bestBefore = input.bestBefore ? new Date(input.bestBefore) : null;
-    const mfgDate = input.mfgDate ? new Date(input.mfgDate) : null;
-    if ((bestBefore && !Number.isFinite(+bestBefore)) || (mfgDate && !Number.isFinite(+mfgDate)) || (mfgDate && +mfgDate>Date.now()) || (bestBefore && mfgDate && bestBefore<=mfgDate) || (env.isProduction && (!bestBefore || !mfgDate))) return json({error:"Enter valid manufacturing and best-before dates in chronological order"},400);
+    const bestBefore = input.bestBefore ? parseBatchDate(input.bestBefore) : null;
+    const mfgDate = input.mfgDate ? parseBatchDate(input.mfgDate) : null;
+    if ((input.bestBefore && !bestBefore) || (input.mfgDate && !mfgDate) || (mfgDate && +mfgDate>Date.now()) || (bestBefore && mfgDate && bestBefore<=mfgDate) || (env.isProduction && (!bestBefore || !mfgDate))) return json({error:"Enter valid manufacturing and best-before dates in chronological order"},400);
     if (bestBefore && bestBefore.getTime() < Date.now())
       return json({ error: "Best-before date is already in the past — this batch cannot be sold" }, 400);
 

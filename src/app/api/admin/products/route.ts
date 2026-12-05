@@ -42,7 +42,7 @@ export async function GET(req: Request) {
     const settings=await getSettings();
     const availability=await packAvailability(products.map(p=>p.id),settings.minShelfLifeDays);
     return json({
-      products: products.map((p) => ({ ...p, packs: JSON.parse(p.packs), stockByPack:Object.fromEntries((JSON.parse(p.packs) as Pack[]).map(pk=>[pk.id,availability.get(p.id+":"+pk.id)??0])) })),
+      products: products.map((p) => ({ ...p, packs: JSON.parse(p.packs), stockByPack:Object.fromEntries((JSON.parse(p.packs) as Pack[]).map(pk=>[pk.id,p.isActive?(availability.get(p.id+":"+pk.id)??0):0])) })),
       total,
       page,
       pageSize,
