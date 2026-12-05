@@ -18,7 +18,7 @@ export function ProductActionsProvider({products,children}:{products:Product[];c
  const [wishlist,setWishlist]=React.useState<{email:string;ids:Set<string>}|null>(null);
  const [failedEmail,setFailedEmail]=React.useState(""),[busy,setBusy]=React.useState(false);
  const locked=React.useRef(false);
- const [selected,setSelected]=React.useState<string[]>([]);
+ const selected=useUI(s=>s.comparisonIds),setSelected=useUI(s=>s.setComparisonIds);
  const [open,setOpen]=React.useState(false);
  const [refresh,setRefresh]=React.useState(0);
  const current=selected.flatMap(id=>{const p=products.find(p=>p.id===id);return p?[p]:[];});
@@ -51,9 +51,9 @@ export function ProductActionsProvider({products,children}:{products:Product[];c
   }catch{toast.error("Could not update wishlist. Please try again.");}finally{locked.current=false;setBusy(false);}
  }
  function toggleCompare(id:string){
-  if(selected.includes(id)){setSelected(old=>old.filter(x=>x!==id));return;}
+  if(selected.includes(id)){setSelected(useUI.getState().comparisonIds.filter(x=>x!==id));return;}
   if(current.length>=3){toast.info("Compare up to three products. Remove one to add another.");return;}
-  setSelected(old=>[...old.filter(x=>products.some(p=>p.id===x)),id]);
+  setSelected([...useUI.getState().comparisonIds.filter(x=>products.some(p=>p.id===x)),id]);
  }
  const context={saved,loading,failed,busy,toggleWish,selected,toggleCompare,openCompare:()=>setOpen(true),count:current.length};
  return <Context.Provider value={context}>{children}<Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl"><DialogTitle className="pr-8 font-display text-xl">Compare selected products</DialogTitle><DialogDescription>Compare merchant-listed packs, origins and ingredients. Stock and final prices are checked again at checkout.</DialogDescription>{current.length<2&&<p className="rounded-lg border p-3 text-sm">Select at least two products to compare.</p>}{current.length>0&&<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.map(p=>{const price=cataloguePriceEvidence(p,BACKEND_ON);return <article key={p.id} className="min-w-0 rounded-xl border bg-card p-3"><div className="flex items-start justify-between gap-2"><Link href={"/products/"+encodeURIComponent(p.slug)} onClick={()=>setOpen(false)} className="break-words font-semibold text-forest">{p.name}</Link><button type="button" onClick={()=>toggleCompare(p.id)} aria-label={"Remove "+p.name+" from comparison"} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border"><X className="h-4 w-4" aria-hidden="true"/></button></div>{p.image?<img src={asset(p.image)} alt="" width={180} height={180} className="mx-auto h-36 w-full bg-sand object-contain" loading="lazy"/>:<ImageOff className="mx-auto my-8 h-10 w-10" aria-hidden="true"/>}<dl className="mt-3 space-y-2 text-sm">{[["Starting price",price.pack?(price.available?"From ":"Listed at ")+formatINR(price.pack.price):"Not listed"],["Origin",p.source],["Preparation",p.material],["Ingredients",p.ingredients],["Allergens",p.allergens],["Storage",p.storageNote]].map(([label,value])=><div key={label} className="border-t pt-2"><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="break-words">{value||"Not specified"}</dd></div>)}</dl><h3 className="mt-3 text-xs font-semibold">Pack options</h3><ul className="mt-1 space-y-1 text-xs">{p.packs.map(pk=><li key={pk.id} className="rounded-md border p-2">{pk.label} · {formatINR(pk.price)}<span className="block text-muted-foreground">{pk.perUnit} · {packPurchasable(pk,BACKEND_ON)?BACKEND_ON?"In stock":"Preview":"Unavailable"}</span></li>)}</ul></article>;})}</div>}<button type="button" onClick={()=>{setSelected([]);setOpen(false);}} className="min-h-11 rounded-lg border px-4 text-sm font-semibold">Clear comparison</button></DialogContent></Dialog></Context.Provider>;
