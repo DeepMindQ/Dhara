@@ -511,6 +511,17 @@ try{
  for(const width of [1024,768,390]){await p.setViewportSize({width,height:844});await fit(p);await shot(p,"rd15-executive-"+width);}
  await p.setViewportSize({width:1440,height:1000});await p.getByRole("button",{name:"Hide chart data",exact:true}).click();
  },p);
+ await step("16zc-RD15 module chart evidence and responsive administration",async()=>{
+ const modules=[["Sales & customer intelligence","Sales trend"],["Finance Command Centre","Financial movement"],["Management finance & cashbook","Bank cash movement"],["Customer intelligence & retention","Lifecycle segments"],["Marketing intelligence & SEO","Measured shopping stages"],["Order & Logistics Command Centre","Logistics trend"]];
+ for(const [label,evidence] of modules){
+  await p.setViewportSize({width:1440,height:1000});await go(p,label);
+  const summary=p.getByText("Show "+evidence.toLowerCase()+" data",{exact:true});await summary.waitFor();await summary.click();
+  await p.getByRole("table").filter({has:p.getByText(evidence,{exact:true})}).first().waitFor();
+  await fit(p);await shot(p,"rd15-"+evidence.toLowerCase().replaceAll(" ","-")+"-desktop");
+  await p.setViewportSize({width:390,height:844});await fit(p);await shot(p,"rd15-"+evidence.toLowerCase().replaceAll(" ","-")+"-mobile");
+ }
+ await p.setViewportSize({width:1440,height:1000});
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
