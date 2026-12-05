@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Search, X } from "lucide-react";
+import { Search, X, ImageOff } from "lucide-react";
 import { useProductStore } from "@/lib/product-store";
-import { rankedCatalogueSearch, lowestPackPrice, packPurchasable } from "@/lib/catalogue-discovery";
+import { rankedCatalogueSearch, cataloguePriceEvidence } from "@/lib/catalogue-discovery";
 import { useUI } from "@/lib/ui";
 import { formatINR } from "@/lib/format";
 import { asset } from "@/lib/asset";
@@ -79,8 +79,9 @@ export function SearchBox() {
       {open && q.trim().length >= 2 && (
         <>
           <ul id={resultId} ref={resultRef} aria-label="Matching products" onKeyDown={e=>{if(e.key==="Escape"){wrapRef.current?.querySelector("input")?.focus();setOpen(false);}if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const list=[...e.currentTarget.querySelectorAll("button")],i=list.indexOf(document.activeElement as HTMLButtonElement);list[(i+(e.key==="ArrowDown"?1:-1)+list.length)%list.length]?.focus();}}} className="absolute left-0 right-0 top-12 z-50 max-h-[min(55dvh,28rem)] overflow-y-auto rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
-            {!results.length && <li className="px-4 py-3 text-sm text-muted-foreground">No matching products. Try a product name, ingredient or origin.</li>}
+            {!results.length && <li className="px-4 py-3 text-sm text-muted-foreground">No matching products. Try groundnut, peanut, ghee, a pack ingredient or an origin such as Anantapur. English and Telugu names are supported.</li>}
             {results.map((c) => {
+              const commercial=process.env.NEXT_PUBLIC_BACKEND==="1",evidence=cataloguePriceEvidence(c,commercial);
               return (
                 <li key={c.slug}>
                   <button
@@ -88,12 +89,7 @@ export function SearchBox() {
                     onClick={() => pick(c.slug)}
                     className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-secondary/60"
                   >
-                    <img
-                      src={asset(c.image)}
-                      alt=""
-                      className="h-12 w-12 rounded-lg bg-sand object-contain"
-                      loading="lazy"
-                    />
+                    {c.image?<img src={asset(c.image)} alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded-lg bg-sand object-contain" loading="lazy" decoding="async"/>:<span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-sand"><ImageOff className="h-5 w-5 text-muted-foreground" aria-hidden="true"/></span>}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[0.82rem] font-semibold text-forest">
                         {highlightName(c.name,q)}
@@ -103,7 +99,7 @@ export function SearchBox() {
                       </span>
                     </span>
                     <span className="shrink-0 text-[0.72rem] font-bold text-leaf-dark">
-                      {c.packs.length?"from "+formatINR(lowestPackPrice(c)):"No packs"}<span className="mt-1 block text-right text-[10px] font-normal text-muted-foreground">{c.packs.some(p=>packPurchasable(p,process.env.NEXT_PUBLIC_BACKEND==="1"))?(process.env.NEXT_PUBLIC_BACKEND==="1"?"In stock":"Preview"):"Unavailable"}</span>
+                      {evidence.pack?(evidence.available?"from ":"listed at ")+formatINR(evidence.pack.price):"No priced packs"}<span className="mt-1 block text-right text-[10px] font-normal text-muted-foreground">{evidence.available?(commercial?"In stock":"Preview"):"Unavailable"}</span>
                     </span>
                   </button>
                 </li>
