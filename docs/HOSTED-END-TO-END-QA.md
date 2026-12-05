@@ -96,3 +96,5 @@ Owner confirmed separate online inventory, direct cost per pack, free delivery t
 
 ## Retail direct cost per product pack — candidate
 Private pack cost configuration; no supplier dependency and no cost in public pack JSON. Authorized product changes atomically save cost configuration and audit history. New order costs snapshot configured cost; replacements use same precedence. Explicit clearing means unknown. Legacy receipt cost fallback only without a pack configuration; historical order costs unchanged. Inventory valuation reflects current pack costs, not historic order costs. Additive migration and isolated test required before release. No merchant data changed.
+
+Cost-change audit entries record pack ID and configured/unconfigured state without numeric cost in the general staff-visible audit stream. The historical order snapshots retain actual numeric cost. Cost visibility and audit privacy remain subject to regression.

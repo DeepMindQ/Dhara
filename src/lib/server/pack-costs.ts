@@ -9,7 +9,7 @@ export async function savePackCosts(tx:Prisma.TransactionClient,actor:SessionUse
   const prior=await tx.productPackCost.findUnique({where:{productId_packId:{productId,packId:pack.id}}});
   if(prior&&prior.unitCostPaise===pack.costPaise)continue;
   await tx.productPackCost.upsert({where:{productId_packId:{productId,packId:pack.id}},create:{productId,packId:pack.id,unitCostPaise:pack.costPaise},update:{unitCostPaise:pack.costPaise}});
-  await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"product.pack_cost",entity:"product",entityId:productId,before:JSON.stringify({packId:pack.id,costPaise:prior?.unitCostPaise??null}),after:JSON.stringify({packId:pack.id,costPaise:pack.costPaise})}});
+  await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"product.pack_cost",entity:"product",entityId:productId,before:JSON.stringify({packId:pack.id,costConfigured:prior?.unitCostPaise!=null}),after:JSON.stringify({packId:pack.id,costConfigured:pack.costPaise!=null})}});
  }
 }
 export async function batchUnitCost(tx:Prisma.TransactionClient,productId:string,packId:string,batchId:string){
