@@ -31,7 +31,7 @@ import {ProductGallery} from "./product-gallery";
 import { useCart } from "@/lib/cart";
 import { useUI } from "@/lib/ui";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
-import { Heart } from "lucide-react";
+import {ProductActions} from "./product-actions";
 import { useReviews } from "@/lib/reviews";
 import { formatINR } from "@/lib/format";
 import {
@@ -328,8 +328,6 @@ export function ProductDialog() {
   const [quantity,setQuantity]=React.useState(1);
   const [writing, setWriting] = React.useState(false);
   const user = useAuth((s) => s.user);
-  const [wished, setWished] = React.useState(false);
-  const [wishBusy,setWishBusy]=React.useState(false);
 
   const item = slug
     ? (products.find((p) => p.slug === slug) ?? (PREVIEW?itemFor(slug):undefined))
@@ -340,23 +338,7 @@ export function ProductDialog() {
     setPackIdx(Math.max(0,selected?.packs.findIndex(p=>p.id===preferredPackId)??0));
     setQuantity(1);
     setWriting(false);
-    setWished(false);
-    let live=true;
-    if (BACKEND_ON && user && slug) {
-      fetch("/api/account/wishlist")
-        .then((r) => (r.ok ? r.json() : { items: [] }))
-        .then((d) => {
-          if(!live)return;
-          setWished(
-            ((d.items ?? []) as { product: { slug: string } }[]).some(
-              (w) => w.product.slug === slug
-            )
-          );
-        })
-        .catch(() => {});
-    }
-    return()=>{live=false;};
-  }, [slug, user,preferredPackId]);
+  }, [slug, preferredPackId]);
 
   // Server mode: live review list from the database (re-fetched after a
   // review is posted). Static mode keeps using the bundled seeds.
@@ -515,40 +497,7 @@ export function ProductDialog() {
               <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold text-muted-foreground">Selected pack: {pack?.label??"—"}</p><p className="mt-1 font-display text-2xl font-semibold text-forest">{pack?formatINR(pack.price):"—"}</p>{pack?.perUnit&&<p className="text-xs text-muted-foreground">{pack.perUnit}</p>}</div><p role="status" className="text-xs font-semibold text-leaf-dark">{!purchasable?"Out of stock":maxQty===0?"Basket limit reached":backend?"In stock":"Catalogue preview"}</p></div>
               <div className="mt-3"><QuantityControl value={quantity} max={maxQty} onChange={setQuantity}/></div>
               <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={()=>handleAdd()} disabled={!purchasable||maxQty<=0} size="lg" className="min-h-12 flex-1 rounded-full bg-primary px-4 font-semibold text-primary-foreground"><Plus className="h-4 w-4" aria-hidden="true"/>{!purchasable?"Out of stock":maxQty===0?"Basket limit reached":"Add to basket"}</Button>
-              {BACKEND_ON && user && (
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label={wished ? "Remove from wishlist" : "Save to wishlist"}
-                  aria-pressed={wished}
-                  disabled={wishBusy}
-                  onClick={async () => {
-                    if (!item||wishBusy) return;
-                    setWishBusy(true);
-                    try{
-                    const next = !wished;
-                    const res = await fetch("/api/account/wishlist", {
-                      method: next ? "POST" : "DELETE",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({ productId: item.slug }),
-                    });
-                    if (res.ok) {
-                      if(useUI.getState().productSlug===item.slug)setWished(next);
-                      toast.success(next ? "Saved to your wishlist" : "Removed from wishlist");
-                    } else {
-                      toast.error("Could not update the wishlist");
-                    }
-                    }catch{toast.error("Connection interrupted. Please try again.");}finally{setWishBusy(false);}
-                  }}
-                  className={`h-12 w-12 rounded-full border-2 ${
-                    wished
-                      ? "border-coral/60 bg-coral/10 text-coral"
-                      : "border-border bg-card text-forest/50 hover:text-coral"
-                  }`}
-                >
-                  <Heart className={`h-5 w-5 ${wished ? "fill-coral" : ""}`} aria-hidden="true" />
-                </Button>
-              )}
+              <ProductActions product={item} compact/>
             </div>
 
               <Button onClick={()=>handleAdd(true)} disabled={!purchasable||maxQty<=0} variant="outline" className="mt-2 min-h-11 w-full rounded-full"><ShoppingBasket className="h-4 w-4" aria-hidden="true"/>Buy now — review basket</Button>
