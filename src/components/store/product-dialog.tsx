@@ -30,7 +30,7 @@ import { asset } from "@/lib/asset";
 import {ProductGallery} from "./product-gallery";
 import { useCart } from "@/lib/cart";
 import { useUI } from "@/lib/ui";
-import { useAuth, BACKEND_ON } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import {ProductActions} from "./product-actions";
 import { useReviews } from "@/lib/reviews";
 import { formatINR } from "@/lib/format";
@@ -327,7 +327,6 @@ export function ProductDialog() {
   const [packIdx, setPackIdx] = React.useState(0);
   const [quantity,setQuantity]=React.useState(1);
   const [writing, setWriting] = React.useState(false);
-  const user = useAuth((s) => s.user);
 
   const item = slug
     ? (products.find((p) => p.slug === slug) ?? (PREVIEW?itemFor(slug):undefined))
