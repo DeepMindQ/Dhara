@@ -9,7 +9,7 @@ export async function GET(req:Request,{params}:{params:Promise<{id:string}>}){
   const user=await getSessionUser();if(!user)return json({error:"Sign in required"},401);
   const {id}=await params;
   const order=await db.order.findFirst({where:{OR:[{id},{orderNo:id}]}});
-  if(!order||(!can(user.role,"orders","view")&&order.userId!==user.id))return json({error:"Document not found"},404);
+  if(!order||(!can(user.role,"orders","view",user.staffAccess)&&order.userId!==user.id))return json({error:"Document not found"},404);
   const docId=new URL(req.url).searchParams.get("document");
   const doc=await db.taxDocument.findFirst({where:{orderId:order.id,...(docId?{id:docId}:{kind:"invoice"})}});
   if(!doc)return json({error:"Reviewed GST document unavailable"},404);

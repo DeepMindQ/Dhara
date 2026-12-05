@@ -215,7 +215,7 @@ export function StaffTab({ meId,request=api,demo=false }: { meId: string;request
                 <Input id="employee-email" className="mt-1 bg-card" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </div>
               <div>
-                <Label htmlFor="employee-password" className="text-xs text-muted-foreground">{demo?"No password required for sample record":"Password (min 8)"}</Label>
+                <Label htmlFor="employee-password" className="text-xs text-muted-foreground">{demo?"No password required for sample record":"Password (min 12)"}</Label>
                 <Input id="employee-password" disabled={demo} className="mt-1 bg-card" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               </div>
               <div>
@@ -234,7 +234,7 @@ export function StaffTab({ meId,request=api,demo=false }: { meId: string;request
                 </Select>
                 <p className="mt-1 text-[0.68rem] text-muted-foreground">{ROLE_SCOPE[form.role]}</p>
               </div>
-              <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || (!demo&&form.password.length < 8) || !form.email.includes("@")} onClick={create}>
+              <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || (!demo&&form.password.length < 12) || !form.email.includes("@")} onClick={create}>
                 {busy ? "Creating…" : "Create account"}
               </Button>
             </div>

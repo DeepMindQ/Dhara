@@ -10,8 +10,8 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_BODY = 7_100_000;
 const USER_LIMIT = 40 * 1024 * 1024;
 const MODULE = { returns: "returns", reviews: "reviews", complaints: "support" } as const;
-export function attachmentAccess(user: Pick<SessionUser,"id"|"role">, ownerId: string, purpose: Purpose) {
-  return user.id === ownerId || can(user.role, MODULE[purpose], "view");
+export function attachmentAccess(user: Pick<SessionUser,"id"|"role"|"staffAccess">, ownerId: string, purpose: Purpose) {
+  return user.id === ownerId || can(user.role, MODULE[purpose], "view",user.staffAccess);
 }
 export function attachmentId(url: string): string | null {
   return /^\/api\/uploads\?id=([a-z0-9]{20,40})$/.exec(url)?.[1] ?? null;
