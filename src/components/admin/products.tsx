@@ -35,6 +35,7 @@ type AdminProduct = {
   material?: string | null;
   source?: string | null;
   image: string;
+  gallery?:string[];
   unit: string;
   featured: boolean;
   isActive: boolean;
@@ -226,10 +227,11 @@ function ProductEditor({
     slug: product?.slug ?? "",
     tagline: product?.tagline ?? "",
     description: product?.description ?? "",
-    category: product?.category ?? "Oils",
+    category: product?.category ?? "oils",
     material: product?.material ?? "",
     source: product?.source ?? "",
     image: product?.image ?? "/products/groundnut-oil.png",
+    gallery:product?.gallery??[],
     unit: product?.unit ?? "L",
     featured: product?.featured ?? false,
     isActive:product?.isActive??false,
@@ -257,8 +259,9 @@ function ProductEditor({
     )
   );
   const editing = Boolean(product);
+  const [registered,setRegistered]=React.useState<{key:string;label:string;active:boolean}[]>([]);React.useEffect(()=>{if(!demo)void request<{categories:{key:string;label:string;active:boolean}[]}>("/api/admin/product-categories").then(r=>{if(r.ok)setRegistered(r.data.categories);});},[demo,request]);
   const [uploading,setUploading]=React.useState(false);
-  async function upload(file:File){if(file.size>5*1024*1024){toast.error("Image must be under 5 MB");return;}setUploading(true);try{const photo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});const {ok,data}=await request<{url:string;error?:string}>("/api/admin/catalogue-media",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({photo})});if(!ok)throw Error(data.error??"Upload failed");setForm(f=>({...f,image:data.url}));toast.success("Photo uploaded; save the product to publish");}catch(e){toast.error((e as Error).message);}finally{setUploading(false);}}
+  async function upload(file:File,additional=false){if(file.size>5*1024*1024){toast.error("Image must be under 5 MB");return;}setUploading(true);try{const photo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});const {ok,data}=await request<{url:string;error?:string}>("/api/admin/catalogue-media",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({photo})});if(!ok)throw Error(data.error??"Upload failed");setForm(f=>additional?{...f,gallery:f.gallery.includes(data.url)||f.image===data.url?f.gallery:[...f.gallery,data.url].slice(0,7)}:{...f,image:data.url,gallery:f.gallery.filter(x=>x!==data.url)});toast.success("Photo uploaded; save the product to publish");}catch(e){toast.error((e as Error).message);}finally{setUploading(false);}}
 
   const setPack = (idx: number, patch: Partial<Pack>) =>
     setForm((f) => ({
@@ -316,12 +319,13 @@ function ProductEditor({
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">Category</Label>
-            <Input className="mt-1 bg-card" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+            {demo||!registered.length?<Input className="mt-1 bg-card" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}/>:<select aria-label="Product category" className="mt-1 w-full rounded border bg-card p-2 text-sm" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{!registered.some(c=>c.key===form.category)&&<option value={form.category}>{form.category}</option>}{registered.filter(c=>c.active||c.key===form.category).map(c=><option key={c.key} value={c.key}>{c.label}{!c.active?" (archived)":""}</option>)}</select>}
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">Product photograph</Label><Input aria-label="Upload product photograph" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);}}/><p className="text-xs text-muted-foreground">{uploading?"Uploading…":"JPG, PNG or WebP · up to 5 MB"}</p>
             <Input className="mt-1 bg-card" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} />
           </div>
+          {!demo&&<div className="sm:col-span-2 space-y-2 rounded border p-3"><Label>Additional product images ({form.gallery.length}/7)</Label><Input aria-label="Upload additional product image" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading||form.gallery.length>=7} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file,true);e.target.value="";}}/><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{form.gallery.map((url,i)=><div key={url} className="space-y-1 rounded border p-1"><img src={url} alt={"Gallery image "+(i+1)} className="aspect-square w-full object-contain"/><Button size="sm" variant="outline" onClick={()=>setForm(f=>({...f,image:url,gallery:f.gallery.map(v=>v===url?f.image:v)}))}>Set primary</Button><Button size="sm" variant="ghost" onClick={()=>setForm(f=>({...f,gallery:f.gallery.filter(v=>v!==url)}))}>Remove</Button><Button size="sm" variant="ghost" disabled={i===0} onClick={()=>setForm(f=>{const g=[...f.gallery];[g[i-1],g[i]]=[g[i],g[i-1]];return {...f,gallery:g};})}>Move up</Button></div>)}</div></div>}
           <div className="sm:col-span-2">
             <Label className="text-xs text-muted-foreground">Tagline</Label>
             <Input className="mt-1 bg-card" value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} />

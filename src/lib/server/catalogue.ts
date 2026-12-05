@@ -27,6 +27,7 @@ export async function getProducts(): Promise<Product[]> {
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     });
     if (rows.length === 0) return [];
+    const categoryRows=await db.productCategory.findMany();const categoryMap=new Map(categoryRows.map(c=>[c.key,c]));
     const settings = await getSettings();
     const availability = await packAvailability(
       rows.map((r) => r.id),
@@ -42,6 +43,9 @@ export async function getProducts(): Promise<Product[]> {
       material: r.material,
       source: r.source,
       image: r.image,
+      gallery:r.gallery,
+      categoryLabel:categoryMap.get(r.category)?.label??undefined,
+      categoryOrder:categoryMap.get(r.category)?.sortOrder??50,
       unit: r.unit,
       featured: r.featured,
       sortOrder: r.sortOrder,

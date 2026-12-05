@@ -19,6 +19,7 @@ import { OrdersTab } from "@/components/admin/orders";
 import {WebsitePublishingStudio} from "@/components/admin/website-publishing-studio";
 import {BundlePlans} from "@/components/admin/bundle-plans";
 import {BulkPrices} from "@/components/admin/bulk-prices";
+import {CatalogueAdministration} from "@/components/admin/catalogue-administration";
 import { ProductsTab } from "@/components/admin/products";
 import {InventoryIntelligence} from "@/components/admin/inventory-intelligence";
 import { InventoryTab } from "@/components/admin/inventory";
@@ -153,6 +154,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"logistics-insights",label:"Order & Logistics Command Centre",module:"orders",group:"Commerce",node:<LogisticsInsightsTab onNavigate={navigate}/>},
     {id:"fulfilment",label:"Fulfilment & dispatch",module:"orders",group:"Commerce",node:<OrdersTab fulfilment canManage={me.role!=="FINANCE"} initialStatus={target.status} initialQuery={target.query}/>},
     {id:"products",label:"Product catalogue",module:"products",group:"Commerce",node:<ProductsTab/>},
+    ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"catalogue-management",label:"Categories & catalogue import",module:"products",group:"Commerce",node:<CatalogueAdministration/>}]:[]),
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bulk-prices",label:"Bulk price revisions",module:"products",group:"Commerce",node:<BulkPrices/>}]:[]),
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bundle-plans",label:"Bundle management",module:"products",group:"Growth",node:<BundlePlans/>}]:[]),
     {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab/>},

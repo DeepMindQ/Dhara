@@ -99,6 +99,7 @@ model Product {
   material     String?
   source       String?
   image        String
+  gallery      String[] @default([])
   unit         String  @default("L")
   featured     Boolean @default(false)
   isActive     Boolean @default(true)
@@ -119,6 +120,7 @@ model Product {
   orderItems   OrderItem[]
   reviews      Review[]
   wishlist     WishlistItem[]
+  @@index([category,isActive])
 }
 
 // SKU-level batch tracking: stock lives here (not in Product.packs JSON).
@@ -656,4 +658,14 @@ model MarketingCampaign {
  spendPaise Int?
  active Boolean @default(true)
  createdAt DateTime @default(now())
+}
+
+model ProductCategory {
+  key String @id
+  label String
+  description String @default("")
+  sortOrder Int @default(50)
+  active Boolean @default(true)
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
 }
