@@ -22,6 +22,32 @@ export function cataloguePriceEvidence(product:Product,commercial:boolean){
  return {pack:lowest(available)??lowest(priced),available:available.length>0};
 }
 
+/** Compare listed prices only where physical quantities have a common unit and
+ * the larger pack replaces an exact integer number of smaller packs. */
+export function packVolumeSavings(pack:Pack,all:Pack[],commercial:boolean){
+ const size=(pk:Pack)=>{
+  for(const label of [pk.sub,pk.label]){
+   const m=label?.trim().match(/^(\d+(?:\.\d+)?)\s*(ml|l|litre|litres|liter|liters|g|kg|gram|grams|kilogram|kilograms)$/i);
+   if(!m)continue;
+   const n=Number(m[1]),unit=m[2].toLowerCase();
+   const dimension=["ml","l","litre","litres","liter","liters"].includes(unit)?"volume":"mass";
+   const amount=n*(["l","litre","litres","liter","liters","kg","kilogram","kilograms"].includes(unit)?1000:1);
+   if(Number.isSafeInteger(amount)&&amount>0)return {dimension,amount};
+  }
+  return null;
+ };
+ const target=size(pack);
+ if(!target||!packPurchasable(pack,commercial)||!Number.isFinite(pack.price)||pack.price<=0)return null;
+ const candidates=all.flatMap(other=>{
+  const from=size(other);
+  if(other.id===pack.id||!from||from.dimension!==target.dimension||from.amount>=target.amount||target.amount%from.amount!==0||!packPurchasable(other,commercial)||!Number.isFinite(other.price)||other.price<=0)return [];
+  const count=target.amount/from.amount;
+  const savings=(count*Math.round(other.price*100)-Math.round(pack.price*100))/100;
+  return savings>0?[{savings,count,label:other.label}]:[];
+ });
+ return candidates.sort((a,b)=>a.savings-b.savings)[0]??null;
+}
+
 export type BrowseFilters={category:string;query:string;availableOnly:boolean;sort:CatalogueSort;source:string;packLabel?:string;min:string;max:string;view:"grid"|"compact"};
 export const DEFAULT_BROWSE:BrowseFilters={category:"all",query:"",availableOnly:false,sort:"recommended",source:"",packLabel:"",min:"",max:"",view:"grid"};
 export function restoreBrowse(raw:string|null):BrowseFilters{
