@@ -419,7 +419,7 @@ try{
   assert.equal((await restricted.page.request.get(base+"/api/admin/inventory-intelligence")).status(),403);
   assert.equal((await restricted.page.request.get(base+"/api/admin/orders")).status(),403);
   assert.equal((await restricted.page.request.get(url)).status(),403);
-  assert.equal((await restricted.page.request.get(base+"/api/orders/"+packing.id+"/invoice")).status(),404);
+  assert.equal((await restricted.page.request.get(base+"/api/orders/"+packing.id+"/invoice")).status(),403);
  }finally{await restricted.ctx.close();}
  const r=await api.get(url+"?days=30");assert.equal(r.status(),200);const report=await r.json(),row=report.staff.find(s=>s.id===limited.id),ownerMetric=report.staff.find(s=>s.id===owner.id);
  assert.equal(row.department,"Operations");assert.equal(row.permissions.find(p=>p.module==="products").effective,"view");assert.equal(row.permissions.find(p=>p.module==="inventory").effective,"none");assert.equal(row.permissions.find(p=>p.module==="dashboard").effective,"manage");assert.ok(ownerMetric.activity.actions>0);assert.ok(ownerMetric.activity.completed>=1);
