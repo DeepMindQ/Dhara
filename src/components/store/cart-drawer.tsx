@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Minus, Plus, Trash2, Leaf, ShoppingBasket, ArrowRight, Undo2 } from "lucide-react";
 import {
@@ -33,6 +34,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
   const clear = useCart((s) => s.clear);
   const restore=useCart(s=>s.restoreRemoved),add=useCart(s=>s.add),products=useProductStore(s=>s.items);
   const [removed,setRemoved]=React.useState<CartItem|null>(null);
+  const [failedImages,setFailedImages]=React.useState<string[]>([]);
   const pairings=React.useMemo(()=>basketPairings(products,items,process.env.NEXT_PUBLIC_BACKEND==="1"),[products,items]);
   const close=(value:boolean)=>{if(!value)setRemoved(null);setOpen(value);};
   const acceptPrice=useCart(s=>s.acceptPrice),evidence=useBasketEvidence(open,items);
@@ -109,17 +111,12 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                   className="flex gap-3 rounded-xl border border-border/60 bg-card p-2.5"
                 >
                   {/* product thumbnail */}
-                  <img
-                    src={asset(item.image)}
-                    alt={item.name}
-                    className="h-20 w-20 shrink-0 rounded-lg bg-sand object-contain"
-                    loading="lazy"
-                  />
+                  {item.image&&!failedImages.includes(item.image)?<img src={asset(item.image)} alt="" width={80} height={80} className="h-20 w-20 shrink-0 rounded-lg bg-sand object-contain" loading="lazy" onError={()=>setFailedImages(old=>[...old,item.image])}/>:<span className="grid h-20 w-20 shrink-0 place-items-center rounded-lg bg-sand"><ShoppingBasket className="h-6 w-6 text-muted-foreground" aria-hidden="true"/></span>}
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="break-words text-sm font-semibold text-forest">
-                          {item.name}
+                          {item.slug?<Link onClick={()=>close(false)} href={"/products/"+encodeURIComponent(item.slug)+"?pack="+encodeURIComponent(item.packId)} className="underline-offset-4 hover:underline">{item.name}</Link>:item.name}
                         </p>
                         <p className="text-[0.7rem] font-medium text-muted-foreground">
                           {item.packLabel} · {formatINR(item.unitPrice)}
@@ -155,7 +152,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                         </span>
                         <button
                           type="button"
-                          disabled={!evidence.ready||item.qty>=(live?.maxQty??item.maxQty??20)}
+                          disabled={!evidence.ready||item.qty>=(live?.maxQty??item.maxQty??20)||(live?.price!=null&&live.price!==item.unitPrice)}
                           onClick={() => {if(live?.price===item.unitPrice)acceptPrice(item.key,item.unitPrice,live.maxQty);setQty(item.key,item.qty+1);}}
                           aria-label={`Increase quantity of ${item.name}`}
                           className="flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-leaf-dark"
@@ -164,7 +161,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
                         </button>
                       </div>
                       <p className="text-sm font-bold text-forest">
-                        {formatINR(item.unitPrice * item.qty)}
+                        {formatINR(Math.round(item.unitPrice*100)*item.qty/100)}
                       </p>
                     </div>
                   </div>
@@ -197,6 +194,7 @@ export function CartDrawer({ onCheckout }: { onCheckout: () => void }) {
               </div>
             </div>
             <p className="text-xs text-muted-foreground">Offers and coupons are checked at checkout. Bundle prices already include bundle savings.</p>
+            <button type="button" onClick={()=>close(false)} className="min-h-11 rounded-lg border text-sm font-semibold text-leaf-dark">Continue shopping</button>
             <div className="flex w-full gap-2">
               <Button
                 variant="outline"
