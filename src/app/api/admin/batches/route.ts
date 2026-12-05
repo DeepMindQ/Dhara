@@ -43,20 +43,21 @@ export async function GET(req: Request) {
     // Complete searchable register: pagination is explicit, never a silent truncation.
     const filters=z.object({page:z.coerce.number().int().min(1).max(100000),pageSize:z.coerce.number().int().min(1).max(500),q:z.string().trim().max(120),status:z.enum(["all","active","depleted","quarantined","recalled"])}).safeParse({page:url.searchParams.get("page")??1,pageSize:url.searchParams.get("pageSize")??500,q:url.searchParams.get("q")??"",status:url.searchParams.get("status")??"all"});
     if(!filters.success)return json({error:"Invalid batch register filters"},400);
-    const {page,pageSize,q,status}=filters.data,settings=await getSettings(),now=Date.now(),cutoff=now+settings.minShelfLifeDays*86400000;
+    const {page,pageSize,q,status}=filters.data,now=Date.now();
     const result=await db.$transaction(async tx=>{
+      const settings=await getSettings(tx),cutoff=now+settings.minShelfLifeDays*86400000;
       const products=await tx.product.findMany({select:{id:true,name:true,slug:true,packs:true,isActive:true}});
       const productMap=new Map(products.map(p=>[p.id,p]));
       const matches=products.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())||p.slug.toLowerCase().includes(q.toLowerCase())).map(p=>p.id);
       const where:Prisma.ProductBatchWhereInput={...(status!=="all"?{status}:{}),...(q?{OR:[{productId:{in:matches}},{batchCode:{contains:q,mode:"insensitive"}},{sku:{contains:q,mode:"insensitive"}}]}:{})};
       const [total,batches]=await Promise.all([tx.productBatch.count({where}),tx.productBatch.findMany({where,orderBy:[{status:"asc"},{bestBefore:{sort:"asc",nulls:"last"}},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize})]);
-      return {total,batches:batches.map(b=>{
+      return {total,minShelfLifeDays:settings.minShelfLifeDays,batches:batches.map(b=>{
         const product=productMap.get(b.productId),pack=product&&packsOf(product).some(pk=>pk.id===b.packId);
         const reason=b.qty<=0?"Empty":b.status!=="active"?b.status:!product?.isActive||!pack?"Product or pack unavailable":!b.bestBefore&&env.isProduction?"Missing best-before":b.bestBefore&&+b.bestBefore<=now?"Expired":b.bestBefore&&+b.bestBefore<=cutoff?"Insufficient shelf life":null;
         return {...b,productName:product?.name??"—",productSlug:product?.slug??"",sellableQty:reason?0:b.qty,eligibilityReason:reason};
       })};
     },{isolationLevel:"RepeatableRead",timeout:20000,maxWait:10000});
-    return json({...result,page,pageSize,minShelfLifeDays:settings.minShelfLifeDays,asOf:new Date(now).toISOString()});
+    return json({...result,page,pageSize,asOf:new Date(now).toISOString()});
   });
 }
 
