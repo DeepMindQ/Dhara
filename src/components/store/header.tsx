@@ -54,6 +54,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
   const [compact, setCompact] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const pendingCategory = React.useRef<string|null>(null);
+  const pendingSection = React.useRef<string|null>(null);
   const catalogue = useProductStore(s=>s.items);
   const recentSlugs = useUI(s=>s.recentSlugs);
   const clearRecent = useUI(s=>s.clearRecent);
@@ -68,7 +69,22 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
   const finishCategory=(event:Event)=>{
     const id=pendingCategory.current;
     pendingCategory.current=null;
-    if(id===null)return;
+    const href=pendingSection.current;
+    pendingSection.current=null;
+    if(id===null){
+      if(href){
+        const section=document.getElementById(href.slice(1));
+        if(section){
+          event.preventDefault();
+          if(window.location.hash!==href)window.history.pushState(null,"",href);
+          section.scrollIntoView({block:"start",behavior:"instant"});
+          const heading=section.querySelector<HTMLElement>("h1,h2,h3")??section;
+          if(!heading.hasAttribute("tabindex"))heading.setAttribute("tabindex","-1");
+          heading.focus({preventScroll:true});
+        }
+      }
+      return;
+    }
     const target=[...document.querySelectorAll<HTMLButtonElement>("#shop [data-catalogue-category]")].find(el=>el.dataset.catalogueCategory===id);
     if(!target)return;
     event.preventDefault();
@@ -222,7 +238,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
                     <SheetDescription>Shop our catalogue and discover the story behind your kitchen staples.</SheetDescription>
                   </div>
                   <div className="space-y-5 px-4 py-4">
-                    {mounted&&<Button type="button" variant="outline" className="min-h-11 w-full justify-start sm:hidden" onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun aria-hidden="true"/>:<Moon aria-hidden="true"/>}{theme==="dark"?"Switch to light mode":"Switch to dark mode"}</Button>}
+                    {mounted&&<Button type="button" variant="outline" className="min-h-11 w-full justify-start sm:hidden" onClick={()=>{setTheme(theme==="dark"?"light":"dark");setMenuOpen(false);}}>{theme==="dark"?<Sun aria-hidden="true"/>:<Moon aria-hidden="true"/>}{theme==="dark"?"Switch to light mode":"Switch to dark mode"}</Button>}
                     {localShop&&categories.length>0&&<section aria-label="Shop categories">
                       <h3 className="mb-2 font-display text-lg font-semibold text-forest">Shop by category</h3>
                       <div className="grid grid-cols-2 gap-2">
@@ -231,7 +247,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
                       </div>
                     </section>}
                     <nav aria-label="Mobile main" className="space-y-1">
-                      {navItems.map(n=><SheetClose key={n.href} asChild><a href={n.href} aria-current={activeSection===n.href?"location":undefined} className="flex min-h-11 items-center justify-between gap-2 rounded-lg border-b border-border px-2 text-sm font-semibold aria-[current=location]:bg-accent aria-[current=location]:text-leaf-dark">{n.label}<ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true"/></a></SheetClose>)}
+                      {navItems.map(n=><SheetClose key={n.href} asChild><a href={n.href} onClick={e=>{if(n.href.startsWith("#")&&document.getElementById(n.href.slice(1))){e.preventDefault();pendingSection.current=n.href;setMenuOpen(false);}}} aria-current={activeSection===n.href?"location":undefined} className="flex min-h-11 items-center justify-between gap-2 rounded-lg border-b border-border px-2 text-sm font-semibold aria-[current=location]:bg-accent aria-[current=location]:text-leaf-dark">{n.label}<ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true"/></a></SheetClose>)}
                     </nav>
                     {recentProducts.length>0&&<section aria-label="Recently viewed in menu">
                       <div className="mb-2 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-display text-lg font-semibold text-forest"><History className="h-4 w-4" aria-hidden="true"/>Recently viewed</h3><button type="button" onClick={clearRecent} className="min-h-11 text-xs font-semibold text-leaf-dark underline">Clear history</button></div>
