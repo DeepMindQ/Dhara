@@ -7,20 +7,20 @@ const ASSURANCES = [
   {
     icon: Sun,
     tint: "bg-gold/15 text-gold-dark",
-    title: "Sun-dried, always",
-    body: "Seeds dry naturally on jute mats — no machine driers, no shortcuts.",
+    title: "Product information",
+    body: "Explore ingredients, origins and pack sizes where recorded.",
   },
   {
     icon: Droplets,
     tint: "bg-secondary text-leaf-dark",
-    title: "Slow-pressed below 40°C",
-    body: "The wooden ganuga turns gently, keeping aroma, colour and nutrients intact.",
+    title: "Traditional oil pressing",
+    body: "Learn about the traditional Ganuga method.",
   },
   {
     icon: ShieldCheck,
     tint: "bg-sky-teal/10 text-sky-teal",
-    title: "Sulphur-free & pure",
-    body: "No preservatives, no blending, no refining — the harvest, honestly bottled.",
+    title: "Customer assistance",
+    body: "Reach our team for product and order enquiries.",
   },
   {
     icon: Truck,

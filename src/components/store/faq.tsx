@@ -18,8 +18,8 @@ const ASSURANCES = [
   {
     icon: ShieldCheck,
     tint: "bg-sky-teal/10 text-sky-teal",
-    title: "Purity promise",
-    body: "Not pure? Fully refunded — no forms, no questions.",
+    title: "Returns & refunds",
+    body: "Read the published returns and refund policies.",
   },
   {
     icon: Truck,
@@ -54,9 +54,7 @@ export function Faq({info=PREVIEW_STORE}:{info?:PublicStore}) {
               <span className="italic text-gold-dark">honestly</span>
             </h2>
             <p className="mt-3 max-w-md text-[0.92rem] leading-relaxed text-muted-foreground">
-              The things careful kitchens ask us before their first order —
-              no marketing, just the truth about slow-pressed oils, ghee and
-              honey.
+              Find information about products, delivery, order tracking and customer support.
             </p>
 
             <ul className="mt-8 flex flex-col gap-5">

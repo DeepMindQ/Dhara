@@ -419,7 +419,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
 
         </>}
         <Tabs value={tab} onValueChange={setTab} className={tab==="overview"?"mt-6":"mt-0"}>
-          <TabsList className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1 rounded-xl border border-cream bg-cream/60 p-1">
+          <TabsList className="grid h-auto w-full min-w-0 max-w-full grid-cols-2 gap-1 rounded-xl border border-cream bg-cream/60 p-1 sm:grid-cols-4 xl:grid-cols-8">
             {[
               ["overview", "Overview"],
               ["orders", `Orders (${live.length})`],
@@ -430,8 +430,8 @@ function AccountInner({ onShop }: { onShop: () => void }) {
               ["profile", "Profile & Security"],
               ["notifications", "Notifications"],
             ].map(([k, label]) => (
-              <TabsTrigger key={k} value={k} className="min-h-10 min-w-0 whitespace-normal text-left data-[state=active]:bg-background data-[state=active]:font-semibold">
-                {label}{k==="notifications"&&unread>0&&<span aria-hidden="true" className="ml-1 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{unread}</span>}
+              <TabsTrigger key={k} value={k} className="h-auto min-h-11 w-full min-w-0 flex-wrap gap-1 whitespace-normal break-words px-1.5 text-center text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:font-semibold">
+                <span className="min-w-0 break-words">{label}</span>{k==="notifications"&&unread>0&&<span aria-hidden="true" className="shrink-0 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{unread>99?"99+":unread}</span>}
               </TabsTrigger>
             ))}
           </TabsList>
