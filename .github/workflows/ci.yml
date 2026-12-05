@@ -40,12 +40,6 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.4"
-      # Temporary dependency-resolution step on this unmerged compatibility branch.
-      # Restore the original frozen-only gate once the generated lock is committed.
-      - name: Resolve pinned Neon adapter and print generated lockfile patch
-        run: |
-          bun install --no-frozen-lockfile
-          git diff -- bun.lock
       - run: bun install --frozen-lockfile
       - run: bun run db:generate
       - run: bun run db:validate
