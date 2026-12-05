@@ -536,6 +536,17 @@ try{
  await cp.getByRole("button",{name:/^Total Orders:.*open orders/}).click();assert.equal(await cp.getByRole("tab",{name:/^Orders/}).getAttribute("aria-selected"),"true");await fit(cp);
  await cp.getByRole("tab",{name:"Overview",exact:true}).click();await cp.getByRole("button",{name:/^Pending Refund:.*open returns and refunds/}).click();assert.equal(await cp.getByRole("tab",{name:"Returns & Refunds",exact:true}).getAttribute("aria-selected"),"true");await fit(cp);await shot(cp,"rd15-customer-quick-access");
  },p);
+ await step("16ze-RD15 transactional workspace filters and mobile editors",async()=>{
+ await p.setViewportSize({width:1440,height:1000});await go(p,"Bundle management");
+ await p.getByLabel("Search saved bundles").fill("no-matching-bundle-rd15");await p.getByText("No matching bundle plans.",{exact:true}).waitFor();await p.getByLabel("Search saved bundles").fill("");
+ await p.getByLabel("Bundle state").selectOption("published");assert.equal(await p.getByLabel("Bundle state").inputValue(),"published");await p.getByLabel("Bundle state").selectOption("all");await fit(p);await shot(p,"rd15-bundle-workbench");
+ await p.setViewportSize({width:390,height:844});await fit(p);await shot(p,"rd15-bundle-mobile");await p.setViewportSize({width:1440,height:1000});
+ await go(p,"Bulk price revisions");const approval=p.getByRole("button",{name:/^Awaiting approval/});await approval.click();assert.equal(await p.getByLabel("Revision status").inputValue(),"submitted");await approval.click();assert.equal(await p.getByLabel("Revision status").inputValue(),"all");await fit(p);await shot(p,"rd15-price-approval");
+ for(const label of ["Categories & catalogue import","Promotion engine","Coupons & offers","Inventory & batches","Payments & collections","Returns & replacements","Employees & access"]){
+  await go(p,label);await p.setViewportSize({width:390,height:844});await fit(p);await shot(p,"rd15-transaction-"+label.toLowerCase().replace(/[^a-z0-9]+/g,"-"));await p.setViewportSize({width:1440,height:1000});
+ }
+ await go(p,"Product catalogue");await p.getByRole("button",{name:"New product",exact:true}).click();await p.getByRole("dialog").waitFor();await p.setViewportSize({width:390,height:844});await fit(p);const editor=await p.getByRole("dialog").boundingBox();assert.ok(editor&&editor.x>=-1&&editor.x+editor.width<=391);await shot(p,"rd15-product-editor-mobile");await p.keyboard.press("Escape");await p.getByRole("dialog").waitFor({state:"hidden"});await p.setViewportSize({width:1440,height:1000});
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
