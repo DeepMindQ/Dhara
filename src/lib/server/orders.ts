@@ -62,8 +62,7 @@ export function canTransition(from: string, to: string): boolean {
 }
 
 /** Buyers may cancel until the parcel ships; returns only after delivery. */
-export const buyerCancelEligible = (status: string) =>
-  ["placed", "confirmed", "processing", "payment_pending"].includes(status);
+export {buyerCancelEligible} from "@/lib/checkout-policy";
 
 export const buyerReturnEligible = (status: string, deliveredAt?: Date | null) => {
   if (status !== "delivered") return false;

@@ -1,0 +1,3 @@
+import {describe,expect,test} from "bun:test";
+import {couponStatus} from "../src/lib/coupon-status";
+describe("coupon register effective availability",()=>{const now=Date.parse("2026-12-05T10:00:00Z"),base={active:true,validFrom:null,validTo:null,maxUses:null,usedCount:0};test("distinct lifecycle states",()=>{expect(couponStatus(base,now)).toBe("active");expect(couponStatus({...base,active:false},now)).toBe("paused");expect(couponStatus({...base,validFrom:"2026-12-06T00:00:00Z"},now)).toBe("scheduled");expect(couponStatus({...base,validTo:"2026-12-04T00:00:00Z"},now)).toBe("expired");expect(couponStatus({...base,maxUses:2,usedCount:2},now)).toBe("exhausted");expect(couponStatus({...base,validTo:"2026-12-05T10:00:00Z"},now)).toBe("active");});});

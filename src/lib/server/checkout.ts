@@ -8,9 +8,7 @@ import { json, type SessionUser } from "@/lib/server/auth";
 import {
   orderNo,
   packsOf,
-  shippingFor,
   validateCoupon,
-  expectedDelivery,
   nextInvoiceNo,
 } from "@/lib/server/orders";
 import {
@@ -20,8 +18,8 @@ import {
 } from "@/lib/server/inventory";
 import { notify } from "@/lib/server/notify";
 import { queueBusinessEmail } from "@/lib/server/outbox";
-import { audit } from "@/lib/server/audit";
 import { getSettings } from "@/lib/server/settings";
+import {shippingForPolicy,sameCheckoutPolicy} from "@/lib/checkout-policy";
 import { env } from "@/lib/env";
 import { z } from "zod";
 import { createHash,randomUUID } from "node:crypto";
@@ -45,11 +43,12 @@ const orderSchema = z.object({
   email: z.string().trim().email().optional().or(z.literal("")),
   address: z.string().trim().min(10).max(300),
   city: z.string().trim().min(2).max(60),
-  pincode: z.string().trim().regex(/^\d{6}$/),
+  pincode: z.string().trim().regex(/^[1-9]\d{5}$/),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
   paymentMethod: z.enum(["cod", "upi", "razorpay"]),
   couponCode: z.string().trim().uppercase().optional().or(z.literal("")),
   expectedCouponDiscount:z.number().optional(),
+  expectedShipping:z.number().nonnegative().optional(),
   expectedPromotionQuote:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   items: z.array(itemSchema).min(1).max(30),
 });
@@ -99,7 +98,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
     const bundleItems=input.items.filter(i=>i.productId.startsWith("bundle:"));
     const bundleRows:{key:string;value:string}[]=[];
     const bundles:{plan:BundlePlan;quantity:number;netPaise:number}[]=[];
-    type Group={items:{productId:string;packId:string;qty:number}[];netPaise?:number};
+    type Group={items:{productId:string;packId:string;qty:number;expectedUnitPrice?:number}[];netPaise?:number};
     const groups:Group[]=[];
     const direct=input.items.filter(i=>!i.productId.startsWith("bundle:"));
     if(direct.length)groups.push({items:direct});
@@ -126,6 +125,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       const pack = packs.find((p) => p.id === it.packId);
       if (!pack) return json({ error: `Unknown pack for ${product.name}` }, 400);
       if (!validMoney(pack.price) || pack.price < 0.01 || pack.price > 1000000) return json({error:"Product price unavailable"},409);
+      if(it.expectedUnitPrice!==undefined&&(!validMoney(it.expectedUnitPrice)||paise(it.expectedUnitPrice)!==paise(pack.price)))return json({error:"Product price changed; review your basket"},409);
       const prior = groupLines.find(l=>l.productId===product.id && l.packId===it.packId);
       if (prior) return json({error:"Duplicate product pack; combine quantities before checkout"},400);
       const lineTotal = paise(pack.price)*it.qty/100;
@@ -152,7 +152,9 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       for(const line of mixed.lines){const original=resolvedGroups.flatMap(g=>g.lines).find(l=>l.productId===line.productId&&l.packId===line.packId)!;lines.push({...original,qty:line.qty,lineTotal:line.lineTotal});}
     }else lines.push(...resolvedGroups.flatMap(g=>g.lines));
     subtotal=sumPaise(lines.map(l=>l.lineTotal))/100;
-    const shipping = await shippingFor(mixed?mixed.money.totalPaise/100:subtotal);
+    const settings = await getSettings();
+    const shipping = shippingForPolicy(mixed?mixed.money.totalPaise/100:subtotal,settings);
+    if(input.expectedShipping!==undefined&&(!validMoney(input.expectedShipping)||paise(input.expectedShipping)!==paise(shipping)))return json({error:"Delivery charges changed. Reopen checkout and review the updated total before ordering."},409);
     let discount=mixed?mixed.money.discountPaise/100:0;
     let couponCode: string | null = null;
     let couponId: string | undefined;
@@ -180,8 +182,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
     const total = money.totalPaise/100;
     if(total<=0 || money.totalPaise>2147483647) return json({error:"Order amount outside supported range"},400);
     const status = input.paymentMethod === "razorpay" ? "payment_pending" : "placed";
-    const eta = await expectedDelivery();
-    const settings = await getSettings();
+    const eta = new Date(Date.now()+settings.deliverySlaDays*86400000);
     if (!isServiceablePin(input.pincode,settings.deliveryPinPrefixes,env.isProduction)) return json({error:"Delivery is not available for this PIN code"},400);
     if (input.paymentMethod === "cod" && !settings.codEnabled) return json({error:"Cash on delivery is unavailable"},400);
     let replayed = false;
@@ -204,6 +205,10 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
               replayed = true; return prior;
             }
           }
+          // The store policy is read once for pricing and rechecked before any stock or order mutation.
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock_shared(hashtext(${"dhara-store-settings"}))`;
+          await tx.$queryRaw`SELECT "key" FROM "Setting" WHERE "key" = ${"store"} FOR SHARE`;
+          if(!sameCheckoutPolicy(settings,await getSettings(tx)))throw json({error:"Store delivery settings changed. Reopen checkout and review the updated details."},409);
           if(user?.id)await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"customer-commerce:"+user.id}))`;
           if(quoted)await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock_shared(hashtext(${PROMOTION_PREFIX}))`;
           if(bundleRows.length){
@@ -306,6 +311,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
           if(!offline)await attachVisit(tx,req.headers.get("x-commerce-visit"),created.id);
           await tx.orderEvent.create({data:{orderId:created.id,kind:"created",status,actorName:offline?.actor.name??"Customer"}});
           if(status==="placed") await queueBusinessEmail(tx,"order:"+created.id,created.email,"order_confirmed",{orderNo:created.orderNo,total:`₹${total}`,eta:eta.toDateString(),name:created.customerName,items:String(itemCountOf(created))});
+          await tx.auditLog.create({data:{actorId:offline?.actor.id??user?.id??null,actorName:offline?.actor.name??"Customer",actorRole:offline?.actor.role??user?.role??"system",action:"order.create",entity:"order",entityId:created.id,after:JSON.stringify({orderNo:created.orderNo,total,paymentMethod:input.paymentMethod,...(bundles.length?{bundles}: {})})}});
           return created;
         },
         { timeout: 20000, maxWait: 10000 }
@@ -331,9 +337,6 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
         ? `Thank you! Your order of ₹${total} is confirmed and will reach you by ${eta.toDateString()}.`
         : `Your order of ₹${total} is awaiting payment.`
     );
-    await audit(offline?.actor??null, "order.create", "order", order.id, {
-      after: { orderNo: order.orderNo, total, paymentMethod: input.paymentMethod,...(bundles.length?{bundles}: {}) },
-    });
 
     return checkoutResponse(order,false);
 }

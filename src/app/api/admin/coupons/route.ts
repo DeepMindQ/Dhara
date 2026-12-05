@@ -3,7 +3,6 @@
 import { db } from "@/lib/db";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
-import { audit } from "@/lib/server/audit";
 import { z } from "zod";
 
 const validDate=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(+new Date(s))&&new Date(s).toISOString().slice(0,10)===s;
@@ -53,7 +52,8 @@ export async function POST(req: Request) {
     if (exists) return json({ error: `Code already exists: ${input.code}` }, 409);
     if(input.eligibleProductId&&!await db.product.findFirst({where:{id:input.eligibleProductId,...(input.eligibleCategory?{category:input.eligibleCategory}:{})}}))return json({error:"Product does not match the selected restriction"},400);
     if(input.eligibleCategory&&!await db.product.count({where:{category:input.eligibleCategory}}))return json({error:"Unknown category"},400);
-    const coupon = await db.coupon.create({
+    const coupon = await db.$transaction(async tx=>{
+      const created=await tx.coupon.create({
       data: {
         code: input.code,
         kind: input.kind,
@@ -67,7 +67,8 @@ export async function POST(req: Request) {
         minDeliveredOrders:input.minDeliveredOrders??0,eligibleCustomerIds:input.eligibleCustomerIds??[],audience:input.audience??"all",perCustomerLimit:input.perCustomerLimit??null,eligibleCategory:input.eligibleCategory??null,eligibleProductId:input.eligibleProductId??null,
       },
     });
-    await audit(actor, "coupon.create", "coupon", coupon.id, { after: { code: input.code } });
+      await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"coupon.create",entity:"coupon",entityId:created.id,after:JSON.stringify(created)}});return created;
+    });
     return json({ coupon }, 201);
   });
 }
@@ -106,7 +107,7 @@ export async function PATCH(req: Request) {
       const fresh=await tx.coupon.findUnique({where:{id}});if(!fresh)throw json({error:"Coupon not found"},404);
       if(input.maxUses!=null&&input.maxUses<fresh.usedCount)throw json({error:"Limit cannot be below existing redemptions"},409);
       if(JSON.stringify(fresh)!==JSON.stringify(coupon))throw json({error:"Coupon changed; refresh and retry"},409);
-      return tx.coupon.update({
+      const changed=await tx.coupon.update({
       where: { id },
       data: {
         ...(input.minDeliveredOrders!==undefined?{minDeliveredOrders:input.minDeliveredOrders}:{}),
@@ -123,11 +124,7 @@ export async function PATCH(req: Request) {
         ...(input.maxDiscount!==undefined?{maxDiscount:input.maxDiscount}:{}),
         ...(input.maxUses!==undefined?{maxUses:input.maxUses}:{}),
       },
-    });});
-    await audit(actor, "coupon.update", "coupon", id, {
-      before: coupon,
-      after: updated,
-    });
+    });await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"coupon.update",entity:"coupon",entityId:id,before:JSON.stringify(fresh),after:JSON.stringify(changed)}});return changed;});
     return json({ coupon: updated });
   });
 }
