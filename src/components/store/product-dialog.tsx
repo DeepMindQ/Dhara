@@ -19,7 +19,6 @@ import {
   Check,
   Sparkles,
   Star,
-  Truck,
   Repeat,
   BadgeCheck,
   Package,
@@ -32,16 +31,13 @@ import { useUI } from "@/lib/ui";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
 import { Heart } from "lucide-react";
 import { useReviews } from "@/lib/reviews";
-import { useSubs, fmtDate, SUB_DISCOUNT_PCT } from "@/lib/subscriptions";
 import { formatINR } from "@/lib/format";
 import {
   itemFor,
-  ratingFor,
   summarize,
   similarFor,
   alsoBoughtFor,
   ALSO_BOUGHT,
-  REVIEW_SEEDS,
   type Review,
 } from "@/lib/social";
 import { useProductStore } from "@/lib/product-store";
@@ -49,9 +45,12 @@ import { Stars } from "./stars";
 import type { CatalogItem } from "@/lib/catalog";
 import type { Product, Pack } from "@/lib/types";
 import { packPurchasable } from "@/lib/catalogue-discovery";
+import {remainingPackQuantity} from "@/lib/purchase-quantity";
+import {QuantityControl} from "./quantity-control";
+import Link from "next/link";
+import {trackCommerce} from "@/lib/analytics-client";
 
 const PREVIEW = process.env.NEXT_PUBLIC_BACKEND !== "1";
-type Mode = "once" | "sub";
 
 function MiniCard({
   item,
@@ -319,15 +318,15 @@ export function ProductDialog() {
   const closeProduct = useUI((s) => s.closeProduct);
   const openProduct = useUI((s) => s.openProduct);
   const addToCart = useCart((s) => s.add);
-  const subscribe = useSubs((s) => s.subscribe);
-  const myReviews = useReviews((s) => s.bySlug);
+  const cartItems=useCart(s=>s.items);
   const products = useProductStore((s) => s.items);
   const [serverReviews, setServerReviews] = React.useState<Review[]>([]);
   const [packIdx, setPackIdx] = React.useState(0);
-  const [mode, setMode] = React.useState<Mode>("once");
+  const [quantity,setQuantity]=React.useState(1);
   const [writing, setWriting] = React.useState(false);
   const user = useAuth((s) => s.user);
   const [wished, setWished] = React.useState(false);
+  const [wishBusy,setWishBusy]=React.useState(false);
 
   const item = slug
     ? (products.find((p) => p.slug === slug) ?? (PREVIEW?itemFor(slug):undefined))
@@ -335,13 +334,15 @@ export function ProductDialog() {
 
   React.useEffect(() => {
     setPackIdx(0);
-    setMode("once");
+    setQuantity(1);
     setWriting(false);
     setWished(false);
+    let live=true;
     if (BACKEND_ON && user && slug) {
       fetch("/api/account/wishlist")
         .then((r) => (r.ok ? r.json() : { items: [] }))
         .then((d) => {
+          if(!live)return;
           setWished(
             ((d.items ?? []) as { product: { slug: string } }[]).some(
               (w) => w.product.slug === slug
@@ -350,6 +351,7 @@ export function ProductDialog() {
         })
         .catch(() => {});
     }
+    return()=>{live=false;};
   }, [slug, user]);
 
   // Server mode: live review list from the database (re-fetched after a
@@ -397,13 +399,9 @@ export function ProductDialog() {
   if (!item) return null;
   const pack: Pack | undefined = item.packs[packIdx] ?? item.packs[0];
   const purchasable = packPurchasable(pack, backend);
-  const mine = myReviews[item.slug] ?? [];
-  const reviews: Review[] = backend
-    ? serverReviews
-    : [...mine, ...(REVIEW_SEEDS[item.slug] ?? [])];
-  const seeded = backend
-    ? summarize(serverReviews)
-    : ratingFor(item.slug, mine);
+  const maxQty=remainingPackQuantity(item.id,pack,cartItems,backend),qty=maxQty>0?Math.min(quantity,maxQty):0;
+  const reviews:Review[]=backend?serverReviews:[];
+  const seeded=summarize(reviews);
   const similar: Product[] = products.length
     ? products
         .filter((p) => p.slug !== item.slug && p.category === item.category)
@@ -414,21 +412,13 @@ export function ProductDialog() {
         .map((s) => products.find((p) => p.slug === s))
         .filter(Boolean) as Product[])
     : (alsoBoughtFor(item.slug).map((c) => ({ ...c, id: c.slug })) as Product[]);
-  const subPrice = pack ? Math.round(pack.price * (1 - SUB_DISCOUNT_PCT / 100)) : 0;
 
   const handleAdd = () => {
-    if (!pack || !purchasable) return;
-    if (!addToCart(item, pack, 1)) {toast.info("Basket quantity limit reached");return;}
-    toast.success(`${item.name} · ${pack.label} added to basket`, {
-      description: `${formatINR(pack.price)} — ${pack.perUnit}`,
-    });
-  };
-
-  const handleSubscribe = () => {
-    if (!PREVIEW || !pack) return;
-    const sub = subscribe(item, pack, 1, "monthly");
-    toast.success(`Subscription active — ${item.name} ${pack.label}`, {
-      description: `${formatINR(sub.unitPrice)} every 30 days · first delivery ${fmtDate(sub.nextDelivery)} · manage in your account`,
+    if (!pack || !purchasable||qty<1) return;
+    if(qty>remainingPackQuantity(item.id,pack,useCart.getState().items,backend)||!addToCart(item, pack, qty)) {toast.info("Basket quantity limit reached");return;}
+    trackCommerce("add_to_cart",[{item_id:item.id+":"+pack.id,price:pack.price,quantity:qty}]);
+    toast.success(`${qty} × ${item.name} · ${pack.label} added to basket`, {
+      description: formatINR(Math.round(pack.price*100)*qty/100),
     });
   };
 
@@ -445,16 +435,16 @@ export function ProductDialog() {
 
   return (
     <Dialog open={!!slug} onOpenChange={(o) => !o && closeProduct()}>
-      <DialogContent className="max-h-[92vh] gap-0 overflow-y-auto rounded-2xl border-border/80 bg-background p-0 sm:max-w-4xl">
-        <div className="grid gap-0 md:grid-cols-[0.9fr_1.1fr]">
+      <DialogContent className="max-h-[94dvh] gap-0 overflow-y-auto overscroll-contain rounded-2xl border-border bg-background p-0 sm:max-w-5xl">
+        <div className="grid items-start gap-0 md:grid-cols-[0.9fr_1.1fr]">
           {/* Left: image */}
-          <div className="relative min-h-0 bg-sand/60 md:border-r md:border-border/60">
+          <div className="relative min-h-0 min-w-0 bg-card md:sticky md:top-0 md:border-r md:border-border/60">
             <ProductGallery key={item.slug} name={item.name} image={item.image} gallery={"gallery" in item?item.gallery:undefined}/>
             <div className="absolute left-3 top-3 flex flex-col gap-2">
               {item.featured && (
                 <Badge className="gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-espresso-deep shadow-md">
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  {PREVIEW?"Bestseller":"Featured"}
+                  Featured
                 </Badge>
               )}
               {item.material&&<Badge className="gap-1 rounded-full bg-espresso px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-cream shadow-md"><Package className="h-3 w-3" aria-hidden="true"/>{item.material}</Badge>}
@@ -462,7 +452,7 @@ export function ProductDialog() {
           </div>
 
           {/* Right: details */}
-          <div className="flex flex-col p-5 sm:p-6">
+          <div className="flex min-w-0 flex-col p-4 pt-8 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <Badge className="gap-1 rounded-full border-transparent bg-leaf-dark px-3 py-1 text-[0.64rem] font-bold uppercase tracking-[0.14em] text-white">
                 {"categoryLabel" in item && item.categoryLabel ? item.categoryLabel : item.category}
@@ -476,24 +466,89 @@ export function ProductDialog() {
             <DialogTitle className="mt-2.5 font-display text-2xl font-semibold tracking-tight text-forest">
               {item.name}
             </DialogTitle>
-            <DialogDescription className="mt-1 text-[0.85rem] font-medium text-muted-foreground">
-              {item.tagline}
-            </DialogDescription>
+            <DialogDescription className="mt-1 text-sm text-muted-foreground">{item.tagline||"Product details and pack options"}</DialogDescription>
 
-            <div className="mt-3 flex items-center gap-2">
+            <div className="mt-3 flex items-center gap-2">{seeded.count>0?<>
               <Stars value={seeded.avg} size={16} />
               <span className="text-[0.78rem] font-bold text-forest">
                 {seeded.avg.toFixed(1)}
               </span>
               <span className="text-[0.74rem] font-medium text-muted-foreground">
                 · {seeded.count} reviews
-              </span>
+              </span></>:<span className="text-xs text-muted-foreground">No published reviews yet</span>}
             </div>
 
             <p className="mt-3 text-[0.83rem] leading-relaxed text-foreground/80">
               {item.description}
             </p>
 
+            {/* Pack selector */}
+            <div
+              role="group"
+              aria-label={`Pack sizes for ${item.name}`}
+              className="mt-4 flex flex-wrap gap-1.5"
+            >
+              {item.packs.map((p, i) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {setPackIdx(i);setQuantity(1);}}
+                  aria-pressed={i === packIdx}
+                  className={`min-h-9 rounded-full border px-3.5 py-1.5 text-[0.75rem] font-bold transition-colors ${
+                    i === packIdx
+                      ? "border-transparent bg-primary text-primary-foreground shadow-[0_6px_14px_-6px_rgba(46,91,60,0.55)]"
+                      : "border-border bg-card text-muted-foreground hover:border-gold/60 hover:text-leaf-dark"
+                  }`}
+                >
+                  {p.sub||p.label}<span className="ml-1 text-xs font-medium">{formatINR(p.price)}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-4 rounded-xl border bg-card p-3.5">
+              <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold text-muted-foreground">Selected pack: {pack?.label??"—"}</p><p className="mt-1 font-display text-2xl font-semibold text-forest">{pack?formatINR(pack.price):"—"}</p>{pack?.perUnit&&<p className="text-xs text-muted-foreground">{pack.perUnit}</p>}</div><p role="status" className="text-xs font-semibold text-leaf-dark">{!purchasable?"Out of stock":maxQty===0?"Basket limit reached":backend?"In stock":"Catalogue preview"}</p></div>
+              <div className="mt-3"><QuantityControl value={quantity} max={maxQty} onChange={setQuantity}/></div>
+              <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={handleAdd} disabled={!purchasable||maxQty<=0} size="lg" className="min-h-12 flex-1 rounded-full bg-primary px-4 font-semibold text-primary-foreground"><Plus className="h-4 w-4" aria-hidden="true"/>{!purchasable?"Out of stock":maxQty===0?"Basket limit reached":"Add to basket"}</Button>
+              {BACKEND_ON && user && (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={wished ? "Remove from wishlist" : "Save to wishlist"}
+                  aria-pressed={wished}
+                  disabled={wishBusy}
+                  onClick={async () => {
+                    if (!item||wishBusy) return;
+                    setWishBusy(true);
+                    try{
+                    const next = !wished;
+                    const res = await fetch("/api/account/wishlist", {
+                      method: next ? "POST" : "DELETE",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({ productId: item.slug }),
+                    });
+                    if (res.ok) {
+                      if(useUI.getState().productSlug===item.slug)setWished(next);
+                      toast.success(next ? "Saved to your wishlist" : "Removed from wishlist");
+                    } else {
+                      toast.error("Could not update the wishlist");
+                    }
+                    }catch{toast.error("Connection interrupted. Please try again.");}finally{setWishBusy(false);}
+                  }}
+                  className={`h-12 w-12 rounded-full border-2 ${
+                    wished
+                      ? "border-coral/60 bg-coral/10 text-coral"
+                      : "border-border bg-card text-forest/50 hover:text-coral"
+                  }`}
+                >
+                  <Heart className={`h-5 w-5 ${wished ? "fill-coral" : ""}`} aria-hidden="true" />
+                </Button>
+              )}
+            </div>
+
+              <p className="mt-2 text-xs text-muted-foreground">{pack&&qty>0?"Selected quantity total: "+formatINR(Math.round(pack.price*100)*qty/100):"Choose an available pack."}</p>
+              <button type="button" disabled className="mt-3 flex min-h-10 w-full items-center gap-2 rounded-lg border px-3 text-left text-xs text-muted-foreground"><Repeat className="h-4 w-4" aria-hidden="true"/>Monthly sub · Not currently available</button>
+            </div>
+            <Link href={"/products/"+encodeURIComponent(item.slug)} onClick={closeProduct} className="mt-3 inline-flex min-h-10 items-center justify-center rounded-full border border-primary px-4 text-sm font-semibold text-leaf-dark">View full product details</Link>
             {/* Kitchen intelligence — how it's made & how to use it */}
             {item.specs && (
               <div className="mt-4 rounded-2xl border border-border bg-card p-4">
@@ -591,130 +646,6 @@ export function ProductDialog() {
               </div>
             )}
 
-            {/* Pack selector */}
-            <div
-              role="group"
-              aria-label={`Pack sizes for ${item.name}`}
-              className="mt-4 flex flex-wrap gap-1.5"
-            >
-              {item.packs.map((p, i) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setPackIdx(i)}
-                  aria-pressed={i === packIdx}
-                  className={`min-h-9 rounded-full border px-3.5 py-1.5 text-[0.75rem] font-bold transition-colors ${
-                    i === packIdx
-                      ? "border-transparent bg-primary text-primary-foreground shadow-[0_6px_14px_-6px_rgba(46,91,60,0.55)]"
-                      : "border-border bg-card text-muted-foreground hover:border-gold/60 hover:text-leaf-dark"
-                  }`}
-                >
-                  {p.sub||p.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Buy mode */}
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setMode("once")}
-                aria-pressed={mode === "once"}
-                className={`rounded-xl border p-3 text-left transition-colors ${
-                  mode === "once"
-                    ? "border-leaf-dark bg-secondary/60"
-                    : "border-border bg-card hover:border-gold/60"
-                }`}
-              >
-                <span className="flex items-center gap-1.5 text-[0.78rem] font-bold text-forest">
-                  <Truck className="h-4 w-4 text-leaf-dark" aria-hidden="true" />
-                  One-time
-                </span>
-                <span className="mt-0.5 block text-[0.68rem] text-muted-foreground">
-                  {pack ? formatINR(pack.price) : ""} · {pack?.label}
-                </span>
-              </button>
-              <button
-                type="button"
-                disabled={!PREVIEW}
-                onClick={() => setMode("sub")}
-                aria-pressed={mode === "sub"}
-                className={`rounded-xl border p-3 text-left transition-colors ${
-                  mode === "sub"
-                    ? "border-leaf-dark bg-secondary/60"
-                    : "border-border bg-card hover:border-gold/60"
-                }`}
-              >
-                <span className="flex items-center gap-1.5 text-[0.78rem] font-bold text-forest">
-                  <Repeat className="h-4 w-4 text-gold-dark" aria-hidden="true" />
-                  Monthly sub
-                </span>
-                <span className="mt-0.5 block text-[0.68rem] text-muted-foreground">
-                  {PREVIEW?`${formatINR(subPrice)} · save ${SUB_DISCOUNT_PCT}%`:"Not currently available"}
-                </span>
-              </button>
-            </div>
-
-            <div className="mt-4 flex items-end justify-between gap-3">
-              <div className="flex flex-col">
-                <span className="font-display text-2xl font-semibold leading-none text-forest">
-                  {formatINR(mode === "sub" ? subPrice : (pack?.price ?? 0))}
-                </span>
-                <span className="mt-1 text-[0.7rem] font-semibold text-muted-foreground">
-                  {pack?.perUnit}
-                  {mode === "sub" ? " · every 30 days · skip or cancel anytime" : ""}
-                </span>
-              </div>
-              <Button
-                onClick={mode === "sub" ? handleSubscribe : handleAdd}
-                disabled={!purchasable || (mode==="sub"&&!PREVIEW)}
-                size="lg"
-                className="h-12 gap-1.5 rounded-full bg-primary px-6 text-[0.9rem] font-bold text-primary-foreground shadow-[0_12px_26px_-10px_rgba(46,91,60,0.55)]"
-              >
-                {mode === "sub" ? (
-                  <>
-                    <Repeat className="h-4 w-4" aria-hidden="true" />
-                    Subscribe
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    {purchasable?"Add to basket":"Out of stock"}
-                  </>
-                )}
-              </Button>
-              {BACKEND_ON && user && (
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label={wished ? "Remove from wishlist" : "Save to wishlist"}
-                  aria-pressed={wished}
-                  onClick={async () => {
-                    if (!item) return;
-                    const next = !wished;
-                    const res = await fetch("/api/account/wishlist", {
-                      method: next ? "POST" : "DELETE",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({ productId: item.slug }),
-                    });
-                    if (res.ok) {
-                      setWished(next);
-                      toast.success(next ? "Saved to your wishlist" : "Removed from wishlist");
-                    } else {
-                      toast.error("Could not update the wishlist");
-                    }
-                  }}
-                  className={`h-12 w-12 rounded-full border-2 ${
-                    wished
-                      ? "border-coral/60 bg-coral/10 text-coral"
-                      : "border-border bg-card text-forest/50 hover:text-coral"
-                  }`}
-                >
-                  <Heart className={`h-5 w-5 ${wished ? "fill-coral" : ""}`} aria-hidden="true" />
-                </Button>
-              )}
-            </div>
-
             {/* Tabs: reviews / similar / bought together */}
             <Tabs defaultValue="reviews" className="mt-6">
               <TabsList className="w-full rounded-full bg-secondary/70 p-1">
@@ -734,7 +665,7 @@ export function ProductDialog() {
                   value="together"
                   className="rounded-full text-[0.74rem] font-semibold data-[state=active]:bg-card"
                 >
-                  {PREVIEW?"Bought together":"Pair with"}
+                  Pair with
                 </TabsTrigger>
               </TabsList>
 
@@ -815,7 +746,7 @@ export function ProductDialog() {
 
               <TabsContent value="together" className="mt-4">
                 <p className="mb-3 text-[0.72rem] font-bold uppercase tracking-wider text-muted-foreground">
-                  {PREVIEW?"Customers usually pair":"Suggested pairings for"} {item.name}
+                  Suggested pairings for {item.name}
                 </p>
                 <div className="space-y-2">
                   {alsoBought.map((s) => (

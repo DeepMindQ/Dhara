@@ -10,11 +10,14 @@ import {Search,X,Grid2X2,List,Layers,ChevronDown} from "lucide-react";
 const storageKey="dhara-browse-preferences-v1";
 export function Shop({products}:{products:Product[]}){
  const [f,setF]=React.useState<BrowseFilters>({...DEFAULT_BROWSE});
- const [ready,setReady]=React.useState(false),[expanded,setExpanded]=React.useState(false),[limit,setLimit]=React.useState(24);
+ const filterRef=React.useRef<BrowseFilters>({...DEFAULT_BROWSE});
+ const [expanded,setExpanded]=React.useState(false),[limit,setLimit]=React.useState(24);
  const commercial=process.env.NEXT_PUBLIC_BACKEND==="1";
- React.useEffect(()=>{try{setF(restoreBrowse(sessionStorage.getItem(storageKey)));}catch{}setReady(true);},[]);
- React.useEffect(()=>{if(ready)try{sessionStorage.setItem(storageKey,JSON.stringify(f));}catch{}},[f,ready]);
- const patch=(v:Partial<BrowseFilters>)=>{setF(old=>({...old,...v}));setLimit(24);};
+ React.useEffect(()=>{try{const restored=restoreBrowse(sessionStorage.getItem(storageKey));filterRef.current=restored;setF(restored);}catch{}},[]);
+ // Save at the actual interaction boundary, before a customer can immediately
+ // navigate to a product page; effects after rendering are not reliable here.
+ const apply=(next:BrowseFilters)=>{filterRef.current=next;try{sessionStorage.setItem(storageKey,JSON.stringify(next));}catch{}setF(next);setLimit(24);};
+ const patch=(v:Partial<BrowseFilters>)=>apply({...filterRef.current,...v});
  const groups=React.useMemo(()=>{const map=new Map<string,Product[]>();for(const p of products){const group=map.get(p.category)??[];group.push(p);map.set(p.category,group);}return [...map].map(([id,items])=>({id,label:items[0].categoryLabel??CATEGORY_LABELS[id]??id,image:(items.find(p=>p.featured&&p.image)??items.find(p=>p.image))?.image,count:items.length,order:items[0].categoryOrder??50})).sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label));},[products]);
  const sources=React.useMemo(()=>[...new Set(products.map(p=>p.source).filter((s):s is string=>Boolean(s)))].sort((a,b)=>a.localeCompare(b)),[products]);
  const prices=products.flatMap(p=>p.packs.map(pk=>pk.price)).filter(Number.isFinite);
@@ -41,7 +44,7 @@ export function Shop({products}:{products:Product[]}){
     {(expanded||f.min||f.max||source)&&<div className="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-3"><label className="grid gap-1 text-xs font-semibold">Minimum pack price (₹)<input type="number" min="0" step="0.01" value={f.min} onChange={e=>patch({min:e.target.value})} placeholder={prices.length?String(Math.min(...prices)):"Any"} className="h-10 w-full rounded-lg border bg-background px-3 text-sm font-normal"/></label><label className="grid gap-1 text-xs font-semibold">Maximum pack price (₹)<input type="number" min="0" step="0.01" value={f.max} onChange={e=>patch({max:e.target.value})} placeholder={prices.length?String(Math.max(...prices)):"Any"} className="h-10 w-full rounded-lg border bg-background px-3 text-sm font-normal"/></label><label className="grid gap-1 text-xs font-semibold">Source region<select value={source} onChange={e=>patch({source:e.target.value})} className="h-10 w-full min-w-0 rounded-lg border bg-background px-2 text-sm font-normal"><option value="">All sources</option>{sources.map(s=><option key={s}>{s}</option>)}</select></label></div>}
     {!range.valid&&<p role="alert" className="mt-2 text-sm text-destructive">Enter a valid price range; maximum must be at least the minimum.</p>}
    </div>
-   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"><p role="status">{visible.length} of {products.length} products</p>{hasFilters&&<button type="button" onClick={()=>{setF({...DEFAULT_BROWSE,view:f.view});setLimit(24);}} className="inline-flex min-h-9 items-center gap-1 font-semibold text-leaf-dark"><X className="h-4 w-4" aria-hidden="true"/>Clear filters</button>}</div>
+   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"><p role="status">{visible.length} of {products.length} products</p>{hasFilters&&<button type="button" onClick={()=>apply({...DEFAULT_BROWSE,view:filterRef.current.view})} className="inline-flex min-h-9 items-center gap-1 font-semibold text-leaf-dark"><X className="h-4 w-4" aria-hidden="true"/>Clear filters</button>}</div>
    {chips.length>0&&<div aria-label="Applied filters" className="mt-2 flex flex-wrap gap-2">{chips.map(c=><button key={c.name} type="button" onClick={()=>patch(c.clear)} aria-label={"Remove filter "+c.name} className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-accent px-3 py-2 text-xs font-medium text-forest"><span className="truncate">{c.name}</span><X className="h-3 w-3 shrink-0" aria-hidden="true"/></button>)}</div>}
    {!visible.length&&<div className="mt-5 rounded-xl border border-dashed p-8 text-center"><p className="font-semibold text-forest">{products.length?"No products match these filters":"Our catalogue is currently unavailable"}</p><p className="mt-2 text-sm text-muted-foreground">{products.length?"Try another search or clear your filters.":"Please check again later."}</p></div>}
    <div className={"mt-5 grid gap-3 sm:gap-5 "+(f.view==="compact"?"grid-cols-1 xl:grid-cols-2":"grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4")} data-catalogue-view={f.view}>

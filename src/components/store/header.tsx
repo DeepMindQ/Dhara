@@ -35,7 +35,7 @@ const NAV = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export function Header({announcement="Explore our farm staples",hasBundles=false,navigation,deliveryNote="Delivery options confirmed at checkout"}:{announcement?:string;hasBundles?:boolean;navigation?:{href:string;label:string}[];deliveryNote?:string}) {
+export function Header({announcement="Explore our farm staples",hasBundles=false,navigation,deliveryNote="Delivery options confirmed at checkout",homeHref="#top"}:{announcement?:string;hasBundles?:boolean;navigation?:{href:string;label:string}[];deliveryNote?:string;homeHref?:string}) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -68,7 +68,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
       {/* main bar — linen glass over the mill */}
       <header className="sticky top-0 z-40 border-b border-border bg-background shadow-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 sm:px-6 lg:px-8">
-          <Link href="#top" className="shrink-0" aria-label="Dhara Naturals home">
+          <Link href={homeHref} className="shrink-0" aria-label="Dhara Naturals home">
             <OfficialLogo priority className="w-[112px] sm:w-[156px] lg:w-[168px]"/>
           </Link>
 
