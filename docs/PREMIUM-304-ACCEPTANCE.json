@@ -96,7 +96,20 @@
       "group": "Header & Navigation",
       "requirement": "Intelligent sticky header that becomes compact while scrolling",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/logo.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E010",
@@ -134,7 +147,20 @@
       "group": "Header & Navigation",
       "requirement": "Mobile navigation drawer with product-category photographs",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E013",
@@ -157,6 +183,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/header.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -177,7 +207,20 @@
       "group": "Header & Navigation",
       "requirement": "Recently viewed products in navigation",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/ui.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E017",
@@ -232,6 +275,10 @@
         {
           "kind": "source-candidate",
           "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
         }
       ]
     },
