@@ -3,7 +3,7 @@ import Link from "next/link";
 import {notFound} from "next/navigation";
 import {getProducts} from "@/lib/server/catalogue";
 import {JsonLd,productSchema,productUrl,breadcrumbSchema} from "@/components/seo/structured-data";
-import {seoRobots,publicUrl} from "@/lib/seo";
+import {seoRobots,productSearchImage,productSearchDescription} from "@/lib/seo";
 import {variantPath} from "@/lib/merchant-feed";
 import {ProductPackBuy} from "@/components/store/product-pack-buy";
 import {AnalyticsConsent} from "@/components/store/analytics-consent";
@@ -24,8 +24,8 @@ export const dynamic="force-dynamic";
 async function product(slug:string){const p=(await getProducts()).find(p=>p.slug===slug);if(!p)notFound();return p;}
 type Props={params:Promise<{slug:string}>;searchParams:Promise<{pack?:string|string[]}>};
 export async function generateMetadata({params}:Props):Promise<Metadata>{
- const p=await product((await params).slug),description=p.description??p.tagline??p.name;
- return {title:p.name,description,alternates:{canonical:productUrl(p.slug)},robots:seoRobots(),openGraph:{title:p.name+" | Dhara Naturals",description,url:productUrl(p.slug),images:[p.image.startsWith("/")?publicUrl(p.image):p.image]},twitter:{card:"summary_large_image",title:p.name+" | Dhara Naturals",description,images:[p.image.startsWith("/")?publicUrl(p.image):p.image]}};
+ const p=await product((await params).slug),description=productSearchDescription(p),image=productSearchImage(p.image);
+ return {title:p.name,description,alternates:{canonical:productUrl(p.slug)},robots:seoRobots(),openGraph:{title:p.name+" | Dhara Naturals",description,url:productUrl(p.slug),...(image?{images:[image]}:{images:[]})},twitter:{card:"summary_large_image",title:p.name+" | Dhara Naturals",description,...(image?{images:[image]}:{images:[]})}};
 }
 export default async function ProductPage({params,searchParams}:Props){
  const slug=(await params).slug,products=await getProducts(),p=products.find(p=>p.slug===slug);if(!p)notFound();
