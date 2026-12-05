@@ -719,3 +719,21 @@ model ProcurementReceipt {
  receivedBy String
  @@index([lineId,receivedAt])
 }
+
+model CashJournalEntry {
+ id String @id @default(cuid())
+ account String
+ reference String
+ bookedAt DateTime
+ kind String
+ sourceId String?
+ amountPaise Int
+ note String
+ createdBy String
+ createdAt DateTime @default(now())
+ reversedAt DateTime?
+ reversalReason String?
+ @@unique([account,reference])
+ @@index([kind,sourceId])
+ @@index([bookedAt])
+}

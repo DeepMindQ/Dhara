@@ -9,6 +9,7 @@ import { requireRole } from "@/lib/server/roles";
 import { audit } from "@/lib/server/audit";
 import { fetchRzpPayment, razorpayEnabled, captureMatches, rupeesToPaise } from "@/lib/server/razorpay";
 import { z } from "zod";
+import {cashLock} from "@/lib/server/cash-journal";
 import { adjustedBankCredit } from "@/lib/server/settlement";
 import { gatewayFeeBreakdown,parseRupees } from "@/lib/server/payment-money";
 import type { Prisma } from "@prisma/client";
@@ -92,11 +93,13 @@ export async function PATCH(req: Request) {
       const input=adjustment.data;let amountPaise;
       try{amountPaise=parseRupees(input.amount);if(!amountPaise)throw Error("zero");}catch{return json({error:"Invalid adjustment amount"},400);}
       const entry=await db.$transaction(async tx=>{
+        await cashLock(tx);
         await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`;
         const fresh=await tx.payment.findUniqueOrThrow({where:{id}});
         if(fresh.reconciled||!["success","partially_refunded","refunded"].includes(fresh.status))throw json({error:"Settlement is closed or not captured"},409);
         if(input.kind==="refund"){
           const refund=input.refundId?await tx.refund.findFirst({where:{id:input.refundId,paymentId:id,status:"completed"}}):null;
+          if(refund&&await tx.cashJournalEntry.count({where:{kind:"refund",sourceId:refund.id,reversedAt:null}}))throw json({error:"Refund already recorded as a separate bank debit; reverse cash evidence first if incorrect"},409);
           if(!refund||rupeesToPaise(refund.amount)!==amountPaise)throw json({error:"Select a matching completed refund"},409);
         }else if(input.refundId)throw json({error:"Refund link is only valid for a refund deduction"},400);
         if(await tx.settlementAdjustment.findFirst({where:{OR:[{paymentId:id,reference:input.reference},...(input.refundId?[{refundId:input.refundId}]:[])]}}))throw json({error:"Adjustment already recorded"},409);
