@@ -81,6 +81,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
   const [error,setError]=React.useState(false);
+  const listSequence=React.useRef(0);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [detail, setDetail] = React.useState<AdminOrder | null>(null);
   const [transitions, setTransitions] = React.useState<string[]>([]);
@@ -98,23 +99,21 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
   const printSelected=(kind:string,size="a4")=>{const ids=selected.filter(id=>rows.some(r=>r.id===id));if(ids.length)window.open("/api/admin/fulfilment/print?kind="+kind+"&size="+size+"&ids="+encodeURIComponent(ids.join(",")),"_blank","noopener,noreferrer");};
 
   const load = React.useCallback(async () => {
-    setLoading(true);
+    const seq=++listSequence.current;setLoading(true);setError(false);
     const url = `/api/admin/orders?q=${encodeURIComponent(q)}&status=${status}&from=${from}&to=${to}&page=${page}&pageSize=${pageSize}&source=${source}&payment=${payment}&sort=${sort}`;
-    try {const {ok,data}=await api<{orders:AdminOrder[];total:number}>(url);if(!ok)throw Error("Unavailable");setRows(data.orders??[]);setTotal(data.total??0);setError(false);}catch{setError(true);}finally{setLoading(false);}
+    try {const {ok,data}=await api<{orders:AdminOrder[];total:number}>(url);if(seq!==listSequence.current)return;if(!ok)throw Error("Unavailable");setRows(data.orders??[]);setTotal(data.total??0);setError(false);}catch{if(seq===listSequence.current)setError(true);}finally{if(seq===listSequence.current)setLoading(false);}
   }, [q, status, from, to, page,source,payment,sort]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
-    return () => window.clearTimeout(t);
+    return () => {window.clearTimeout(t);listSequence.current++;};
   }, [load, q]);
 
   React.useEffect(() => {
     if (!openId) return setDetail(null);
-    void (async () => {
-      const { data } = await api<{ order: AdminOrder; transitions: string[] }>(`/api/admin/orders/${openId}`);
-      setDetail(data.order ?? null);
-      setTransitions(data.transitions ?? []);
-    })();
+    let alive=true;
+    void (async()=>{try{const {ok,data}=await api<{order:AdminOrder;transitions:string[]}>(`/api/admin/orders/${openId}`);if(!alive)return;if(!ok)throw Error();setDetail(data.order);setTransitions(data.transitions??[]);}catch{if(alive){toast.error("Order details unavailable");setOpenId(null);}}})();
+    return()=>{alive=false;};
   }, [openId]);
 
   const openDetail = (o: AdminOrder) => {setDetail(null);setOpenId(o.id);};
