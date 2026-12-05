@@ -22,7 +22,12 @@ async function ready(){for(let i=0;i<80;i++){try{if((await fetch(base+"/api/heal
 async function context(mobile=false){const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:1000},isMobile:mobile,hasTouch:mobile,acceptDownloads:true});await ctx.route("**/*",route=>{const u=new URL(route.request().url());return u.origin===base?route.continue():route.abort();});const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push({url:page.url(),error:e.message}));page.on("response",r=>{if(r.url().startsWith(base+"/api/")&&r.status()>=500)errors.push({url:r.url(),status:r.status()});});return {ctx,page};}
 const nav=page=>page.getByRole("complementary",{name:"Business navigation"});
 async function shot(page,name){await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:dir+"/"+name+".png",fullPage:true,animations:"disabled"});}
-async function fit(page){const size=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,width:document.documentElement.clientWidth}));assert.ok(size.scroll<=size.width+4,"Page horizontal overflow "+JSON.stringify(size));}
+async function fit(page){
+ // Allow ResizeObserver/chart sizing to settle, then require document fit.
+ try{await page.waitForFunction(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+4,{},{timeout:2500});}catch{}
+ const size=await page.evaluate(()=>{const width=document.documentElement.clientWidth;return {scroll:document.documentElement.scrollWidth,width,offenders:[...document.querySelectorAll("body *")].filter(el=>{const r=el.getBoundingClientRect();return r.right>width+4&&r.width>0&&!el.closest('[class*="overflow-x-auto"],[class*="overflow-auto"],.recharts-responsive-container');}).slice(0,8).map(el=>({tag:el.tagName,class:String(el.getAttribute("class")||"").slice(0,180),right:Math.round(el.getBoundingClientRect().right)}))};});
+ assert.ok(size.scroll<=size.width+4,"Page horizontal overflow "+JSON.stringify(size));
+}
 async function step(name,fn,page){const start=Date.now();try{await fn();results.push({name,status:"PASS",ms:Date.now()-start});console.log("PASS",name);}catch(e){results.push({name,status:"FAIL",error:String(e),ms:Date.now()-start});console.error("FAIL",name,String(e));if(page)await shot(page,"failed-"+name.replace(/[^a-z0-9]+/gi,"-").slice(0,70)).catch(()=>{});}}
 async function loginStaff(page,user){await page.goto(base+"/admin");await page.getByRole("heading",{name:"Admin sign-in"}).waitFor();await page.getByLabel("Email",{exact:true}).fill(user.email);await page.getByLabel("Password",{exact:true}).fill(password);await page.getByRole("button",{name:"Open the ledger"}).click();await page.getByLabel("Authenticator code").fill(otp());await page.getByRole("button",{name:"Open the ledger"}).click();await page.getByRole("heading",{name:"Executive overview",exact:true}).waitFor();await page.getByText("Reporting period",{exact:true}).waitFor();}
 async function go(page,label){const item=nav(page).getByRole("button",{name:label,exact:true});const resp=page.waitForResponse(r=>r.url().includes("/api/admin/")&&r.request().method()==="GET"&&r.ok(),{timeout:12000});await item.click();await page.getByRole("heading",{name:label==="Overview"?"Executive overview":label,exact:true}).first().waitFor();await resp;await page.waitForTimeout(180);}
@@ -501,6 +506,55 @@ try{
  const paused=await p.request.post(url,{data:{action:"toggle",id:schedule.id,revision:schedule.revision,active:false,reason:"QA schedule pause"}});assert.equal(paused.status(),200);assert.equal((await p.request.post(url,{data:{action:"toggle",id:schedule.id,revision:schedule.revision,active:true,reason:"QA stale schedule update"}})).status(),409);
  await go(p,"Executive reporting");await p.getByRole("heading",{name:"Management period comparison",exact:true}).waitFor();await fit(p);await shot(p,"rd14-executive-overview");
  await p.getByRole("button",{name:"Scheduled reports",exact:true}).click();await p.getByRole("heading",{name:"Scheduled executive reports",exact:true}).waitFor();await p.getByText("QA Daily Executive",{exact:true}).first().waitFor();await fit(p);await shot(p,"rd14-scheduled-reports");
+ },p);
+ await step("16zb-RD15 enterprise dashboard filters and responsive evidence",async()=>{
+ await p.setViewportSize({width:1440,height:1000});await go(p,"Overview");
+ await p.getByLabel("Trend measure").selectOption("orders");await p.getByRole("button",{name:"Show trend data",exact:true}).click();await p.getByText("Daily trend evidence",{exact:true}).waitFor();await fit(p);await shot(p,"rd15-overview-trend");await p.getByRole("button",{name:"Hide trend data",exact:true}).click();
+ await go(p,"Executive reporting");await p.getByRole("heading",{name:"Management period comparison",exact:true}).waitFor();
+ const quick=p.waitForResponse(r=>r.url().includes("/api/admin/executive-report?from=")&&r.ok());await p.getByRole("button",{name:"Last 7 days",exact:true}).click();const report=await (await quick).json();assert.equal(report.current.length,7);assert.equal(report.previous.length,7);
+ await p.getByLabel("Chart measure").selectOption("orders");await p.getByRole("button",{name:"Show chart data",exact:true}).click();await p.getByText("Confirmed orders — daily evidence",{exact:true}).waitFor();await fit(p);await shot(p,"rd15-executive-comparison");
+ for(const width of [1024,768,390]){await p.setViewportSize({width,height:844});await fit(p);await shot(p,"rd15-executive-"+width);}
+ await p.setViewportSize({width:1440,height:1000});await p.getByRole("button",{name:"Hide chart data",exact:true}).click();
+ },p);
+ await step("16zc-RD15 module chart evidence and responsive administration",async()=>{
+ const modules=[["Sales & customer intelligence","Sales trend"],["Finance Command Centre","Financial movement"],["Management finance & cashbook","Bank cash movement"],["Customer intelligence & retention","Lifecycle segments"],["Marketing intelligence & SEO","Measured shopping stages"],["Order & Logistics Command Centre","Logistics trend"]];
+ for(const [label,evidence] of modules){
+  await p.setViewportSize({width:1440,height:1000});await go(p,label);
+  const summary=p.getByText("Show "+evidence.toLowerCase()+" data",{exact:true});await summary.waitFor();await summary.click();
+  await p.getByRole("table").filter({has:p.getByText(evidence,{exact:true})}).first().waitFor();
+  await fit(p);await shot(p,"rd15-"+evidence.toLowerCase().replaceAll(" ","-")+"-desktop");
+  await p.setViewportSize({width:390,height:844});await fit(p);await shot(p,"rd15-"+evidence.toLowerCase().replaceAll(" ","-")+"-mobile");
+ }
+ await p.setViewportSize({width:1440,height:1000});
+ },p);
+ await step("16zd-RD15 executive channel rank and customer quick navigation",async()=>{
+ await go(p,"Executive reporting");await p.getByRole("heading",{name:"Sales source breakdown",exact:true}).waitFor();
+ await p.getByLabel("Rank sales sources by").selectOption("orders");const first=p.getByRole("button",{name:/^Filter source /}).first();
+ if(await first.count()){await first.click();assert.equal(await first.getAttribute("aria-pressed"),"true");await p.getByRole("button",{name:"Clear source filter"}).click();assert.equal(await first.getAttribute("aria-pressed"),"false");}
+ await fit(p);await shot(p,"rd15-source-ranking");
+ await cp.goto(base+"/account");await cp.getByRole("heading",{name:"Welcome to My Dhara"}).waitFor();
+ await cp.getByRole("button",{name:/^Total Orders:.*open orders/}).click();assert.equal(await cp.getByRole("tab",{name:/^Orders/}).getAttribute("aria-selected"),"true");await fit(cp);
+ await cp.getByRole("tab",{name:"Overview",exact:true}).click();await cp.getByRole("button",{name:/^Pending Refund:.*open returns and refunds/}).click();assert.equal(await cp.getByRole("tab",{name:"Returns & Refunds",exact:true}).getAttribute("aria-selected"),"true");await fit(cp);await shot(cp,"rd15-customer-quick-access");
+ },p);
+ await step("16ze-RD15 transactional workspace filters and mobile editors",async()=>{
+ await p.setViewportSize({width:1440,height:1000});await go(p,"Bundle management");
+ await p.getByLabel("Search saved bundles").fill("no-matching-bundle-rd15");await p.getByText("No matching bundle plans.",{exact:true}).waitFor();await p.getByLabel("Search saved bundles").fill("");
+ await p.getByLabel("Bundle state").selectOption("published");assert.equal(await p.getByLabel("Bundle state").inputValue(),"published");await p.getByLabel("Bundle state").selectOption("all");await fit(p);await shot(p,"rd15-bundle-workbench");
+ await p.setViewportSize({width:390,height:844});await fit(p);await shot(p,"rd15-bundle-mobile");await p.setViewportSize({width:1440,height:1000});
+ await go(p,"Bulk price revisions");const approval=p.getByRole("button",{name:/^Awaiting approval/});await approval.click();assert.equal(await p.getByLabel("Revision status").inputValue(),"submitted");await approval.click();assert.equal(await p.getByLabel("Revision status").inputValue(),"all");await fit(p);await shot(p,"rd15-price-approval");
+ for(const label of ["Categories & catalogue import","Promotion engine","Coupons & offers","Inventory & batches","Payments & collections","Returns & replacements","Employees & access"]){
+  await go(p,label);await p.setViewportSize({width:390,height:844});await fit(p);await shot(p,"rd15-transaction-"+label.toLowerCase().replace(/[^a-z0-9]+/g,"-"));await p.setViewportSize({width:1440,height:1000});
+ }
+ await go(p,"Product catalogue");await p.getByRole("button",{name:"New product",exact:true}).click();await p.getByRole("dialog").waitFor();await p.setViewportSize({width:390,height:844});await fit(p);const editor=await p.getByRole("dialog").boundingBox();assert.ok(editor&&editor.x>=-1&&editor.x+editor.width<=391);await shot(p,"rd15-product-editor-mobile");await p.keyboard.press("Escape");await p.getByRole("dialog").waitFor({state:"hidden"});await p.setViewportSize({width:1440,height:1000});
+ },p);
+ await step("16zf-RD15 financial heatmap, retention measures and replenishment cross-filter",async()=>{
+ await p.setViewportSize({width:1440,height:1000});await go(p,"Executive reporting");await p.getByRole("heading",{name:"Daily financial & commerce heatmap"}).waitFor();
+ const heat=p.getByRole("table",{name:"Daily financial and commerce evidence"});await heat.waitFor();assert.equal(await heat.locator("tbody tr").count(),8);
+ await p.getByLabel("Heatmap period").selectOption("previous");assert.equal(await p.getByLabel("Heatmap period").inputValue(),"previous");await fit(p);await shot(p,"rd15-financial-heatmap");
+ await p.setViewportSize({width:390,height:844});await fit(p);await shot(p,"rd15-financial-heatmap-mobile");await p.setViewportSize({width:1440,height:1000});
+ await go(p,"Advanced sales & retention");await p.getByRole("button",{name:"Retention cohorts",exact:true}).click();await p.getByLabel("Cohort measure").selectOption("customers");assert.equal(await p.getByLabel("Cohort measure").inputValue(),"customers");await fit(p);await shot(p,"rd15-cohort-accounts");
+ await go(p,"Supply chain & procurement");await p.getByRole("heading",{name:"Replenishment priorities"}).waitFor();await p.getByLabel("Filter replenishment products").fill("rd15-nonexistent-product");await p.getByText("Show replenishment chart data",{exact:true}).click();await p.getByText("No recorded data in this view.",{exact:true}).waitFor();await p.getByLabel("Filter replenishment products").fill("");
+ await p.getByRole("button",{name:"Inventory ageing",exact:true}).click();await p.getByRole("heading",{name:"Batch ageing & expiry"}).waitFor();const age=p.getByRole("button",{name:/^90\+ days/});await age.click();assert.equal(await age.getAttribute("aria-pressed"),"true");await p.getByRole("button",{name:"All ages",exact:true}).click();await fit(p);await shot(p,"rd15-ageing-distribution");
  },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
