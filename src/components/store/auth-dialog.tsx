@@ -14,23 +14,27 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
 import { useUI } from "@/lib/ui";
-import { Lock, Mail, Phone, UserRound, LogIn, ShieldCheck, KeyRound } from "lucide-react";
+import {OfficialLogo} from "./logo";
+import { Lock, Mail, Phone, UserRound, LogIn, ShieldCheck, KeyRound, Eye, EyeOff } from "lucide-react";
 
 /** OTP entry with dev-mode hint (no email provider configured server-side). */
 function OtpStep({
   email,
   devCode,
   onVerified,
-  onBack,
+  onBack,onResend,
 }: {
   email: string;
   devCode?: string;
   onVerified: (code: string) => Promise<boolean>;
   onBack: () => void;
+  onResend:()=>Promise<{ok:boolean;error?:string;retryAfterSeconds?:number}>;
 }) {
   const [code, setCode] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
+  const [wait,setWait]=React.useState(60),[resending,setResending]=React.useState(false);
+  React.useEffect(()=>{if(wait<=0)return;const timer=window.setTimeout(()=>setWait(v=>Math.max(0,v-1)),1000);return()=>window.clearTimeout(timer);},[wait]);
 
   return (
     <div className="space-y-4">
@@ -40,7 +44,7 @@ function OtpStep({
           Verify your email
         </p>
         <p className="mt-1 text-forest/80">
-          We sent a 6-digit code to <strong>{email}</strong>.
+          Enter the 6-digit verification code for <strong>{email}</strong>.
         </p>
         {devCode && (
           <p className="mt-2 rounded-lg bg-gold/20 px-2 py-1 font-mono text-xs text-forest">
@@ -58,9 +62,7 @@ function OtpStep({
             return;
           }
           setBusy(true);
-          const ok = await onVerified(code);
-          setBusy(false);
-          if (!ok) setError("That code is wrong or has expired");
+          try{const ok=await onVerified(code);if(!ok)setError("That code is wrong or has expired");}catch{setError("Verification unavailable. Please retry.");}finally{setBusy(false);}
         }}
       >
         <Input
@@ -72,11 +74,12 @@ function OtpStep({
           onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
           aria-label="Verification code"
         />
-        {error && <p className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
           {busy ? "Verifying…" : "Verify & continue"}
         </Button>
       </form>
+      <Button type="button" variant="outline" className="w-full" disabled={wait>0||resending||busy} onClick={async()=>{setResending(true);setError("");try{const r=await onResend();if(r.ok){setCode("");setWait(60);toast.info("Verification request processed");}else{setError(r.error??"Could not request a new code");setWait(r.retryAfterSeconds??0);}}catch{setError("Could not request a new code");}finally{setResending(false);}}}>{wait>0?"Resend code in "+wait+"s":resending?"Requesting code…":"Resend code"}</Button>
       <button
         type="button"
         onClick={onBack}
@@ -96,6 +99,7 @@ export function AuthDialog() {
   const [tab, setTab] = React.useState<"login" | "signup">("login");
   const [loginEmail, setLoginEmail] = React.useState("");
   const [loginPass, setLoginPass] = React.useState("");
+  const [showPassword,setShowPassword]=React.useState(false);
   const [suName, setSuName] = React.useState("");
   const [suEmail, setSuEmail] = React.useState("");
   const [suPhone, setSuPhone] = React.useState("");
@@ -133,8 +137,7 @@ export function AuthDialog() {
       if (res.needsVerification) {
         // account exists but unverified — go straight to OTP step
         setOtpEmail(loginEmail.trim().toLowerCase());
-        const r = await resendOtp(loginEmail);
-        setOtpDev(r.devCode);
+        try{const r=await resendOtp(loginEmail);setOtpDev(r.devCode);if(!r.ok)setError(r.error??"Could not request verification code");}catch{setError("Could not request verification code");}
         setBusy(false);
         return;
       }
@@ -178,7 +181,7 @@ export function AuthDialog() {
       return;
     }
     setBusy(true);
-    const res = await forgotPassword(fpEmail);
+    const res = await forgotPassword(fpEmail).catch(()=>({ok:false,error:"Connection interrupted. Please retry.",devCode:undefined}));
     setBusy(false);
     if (!res.ok) {
       setError(res.error ?? "Could not start the reset");
@@ -196,7 +199,7 @@ export function AuthDialog() {
       return;
     }
     setBusy(true);
-    const res = await resetPassword(fpEmail, fpCode, fpPass);
+    const res = await resetPassword(fpEmail, fpCode, fpPass).catch(()=>({ok:false,error:"Connection interrupted. Please retry."}));
     setBusy(false);
     if (!res.ok) {
       setError(res.error ?? "Reset failed");
@@ -212,8 +215,8 @@ export function AuthDialog() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setAuthOpen}>
-      <DialogContent className="max-w-md rounded-2xl border-cream/60 bg-linen sm:max-w-md">
+    <Dialog open={open} onOpenChange={next=>{if(busy)return;if(!next){setLoginPass("");setSuPass("");setFpPass("");setFpCode("");setOtpEmail(null);setOtpDev(undefined);setFpDev(undefined);setForgotOpen(false);setFpStep("email");setShowPassword(false);setError("");}setAuthOpen(next);}}>
+      <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto rounded-2xl border-cream/60 bg-linen sm:max-w-md"><OfficialLogo className="mx-auto w-40"/>
         <DialogHeader>
           <DialogTitle className="font-display text-2xl text-forest">
             {forgotOpen ? "Reset your password" : "Your Dhara account"}
@@ -229,6 +232,7 @@ export function AuthDialog() {
           <OtpStep
             email={otpEmail}
             devCode={otpDev}
+            onResend={async()=>{const r=await resendOtp(otpEmail);if(r.ok)setOtpDev(r.devCode);return r;}}
             onVerified={async (code) => {
               const res = await verifyOtp(otpEmail, code);
               if (res.ok) {
@@ -259,7 +263,7 @@ export function AuthDialog() {
                   aria-label="Email address"
                 />
               </div>
-              {error && <p className="text-sm text-red-700">{error}</p>}
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
                 {busy ? "Sending…" : "Send reset code"}
               </Button>
@@ -293,22 +297,22 @@ export function AuthDialog() {
               <div className="relative">
                 <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
                 <Input
-                  type="password"
+                  type={showPassword?"text":"password"}
                   placeholder="New password (min 6 characters)"
-                  className="pl-9"
+                  className="pl-9 pr-12" autoComplete="new-password" maxLength={72}
                   value={fpPass}
                   onChange={(e) => setFpPass(e.target.value)}
                   aria-label="New password"
-                />
+                /><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground">{showPassword?<EyeOff className="h-4 w-4" aria-hidden="true"/>:<Eye className="h-4 w-4" aria-hidden="true"/>}</button>
               </div>
-              {error && <p className="text-sm text-red-700">{error}</p>}
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
                 {busy ? "Updating…" : "Set new password"}
               </Button>
             </form>
           )
         ) : (
-          <Tabs value={tab} onValueChange={(v) => setTab(v as "login" | "signup")}>
+          <Tabs value={tab} onValueChange={(v) => {setTab(v as "login" | "signup");setShowPassword(false);setError("");}}>
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="login">Log in</TabsTrigger>
               <TabsTrigger value="signup">Create account</TabsTrigger>
@@ -330,15 +334,15 @@ export function AuthDialog() {
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
                   <Input
-                    type="password"
+                    type={showPassword?"text":"password"}
                     placeholder="Password"
-                    className="pl-9"
+                    className="pl-9 pr-12" autoComplete="current-password" maxLength={72}
                     value={loginPass}
                     onChange={(e) => setLoginPass(e.target.value)}
                     aria-label="Password"
-                  />
+                  /><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground">{showPassword?<EyeOff className="h-4 w-4" aria-hidden="true"/>:<Eye className="h-4 w-4" aria-hidden="true"/>}</button>
                 </div>
-                {error && <p className="text-sm text-red-700">{error}</p>}
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
                   <LogIn className="mr-1.5 h-4 w-4" aria-hidden />
                   {busy ? "Logging in…" : "Log in"}
@@ -396,15 +400,16 @@ export function AuthDialog() {
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest/40" aria-hidden />
                   <Input
-                    type="password"
+                    type={showPassword?"text":"password"}
                     placeholder="Password (min 6 characters)"
-                    className="pl-9"
+                    className="pl-9 pr-12" autoComplete="new-password" maxLength={72}
                     value={suPass}
                     onChange={(e) => setSuPass(e.target.value)}
                     aria-label="Password"
-                  />
+                  /><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground">{showPassword?<EyeOff className="h-4 w-4" aria-hidden="true"/>:<Eye className="h-4 w-4" aria-hidden="true"/>}</button>
                 </div>
-                {error && <p className="text-sm text-red-700">{error}</p>}
+                <p className="text-xs text-muted-foreground">Use 6–72 characters; a longer, unique password is recommended.</p>
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
                   Create my account
                 </Button>
