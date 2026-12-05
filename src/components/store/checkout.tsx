@@ -182,8 +182,9 @@ export function CheckoutDialog({
   });
 
   const pin=form.watch("pincode")??"";
+  const [pinRetry,setPinRetry]=React.useState(0);
   const [pinResult,setPinResult]=React.useState<{pin:string;state:"available"|"unavailable"|"error"}|null>(null);
-  React.useEffect(()=>{setPinResult(null);if(!open||!BACKEND_ON||!(/^[1-9]\d{5}$/.test(pin)))return;const controller=new AbortController();const timer=window.setTimeout(()=>{fetch("/api/store/delivery-check?pin="+encodeURIComponent(pin),{signal:controller.signal,cache:"no-store"}).then(async r=>{if(!r.ok)throw Error();const d=await r.json();if(!controller.signal.aborted)setPinResult({pin,state:d.serviceable?"available":"unavailable"});}).catch(()=>{if(!controller.signal.aborted)setPinResult({pin,state:"error"});});},250);return()=>{window.clearTimeout(timer);controller.abort();};},[open,pin]);
+  React.useEffect(()=>{setPinResult(null);if(!open||!BACKEND_ON||!(/^[1-9]\d{5}$/.test(pin)))return;const controller=new AbortController();const timer=window.setTimeout(()=>{fetch("/api/store/delivery-check?pin="+encodeURIComponent(pin),{signal:controller.signal,cache:"no-store"}).then(async r=>{if(!r.ok)throw Error();const d=await r.json();if(!controller.signal.aborted)setPinResult({pin,state:d.serviceable?"available":"unavailable"});}).catch(()=>{if(!controller.signal.aborted)setPinResult({pin,state:"error"});});},250);return()=>{window.clearTimeout(timer);controller.abort();};},[open,pin,pinRetry]);
   const pinState=pinResult?.pin===pin?pinResult.state:null;
   const deliveryValues=form.watch();const deliveryComplete=formSchema.safeParse(deliveryValues).success&&(!BACKEND_ON||pinState==="available");const checkoutStage=evidence.blocked||!config||requiresQuote&&!activeQuote?1:deliveryComplete?3:2;
   // Prefill from the logged-in account, and keep it fresh if the user
@@ -907,7 +908,8 @@ export function CheckoutDialog({
                   />
                 </div>
 
-                {BACKEND_ON&&/^[1-9]\d{5}$/.test(pin)&&<p role="status" className={"text-sm "+(pinState==="unavailable"||pinState==="error"?"text-destructive":"text-leaf-dark")}>{pinState==="available"?"Delivery available for this PIN code":pinState==="unavailable"?"Delivery is not available for this PIN code":pinState==="error"?"Delivery check unavailable. Reopen checkout to retry.":"Checking delivery availability…"}</p>}
+                {BACKEND_ON&&/^[1-9]\d{5}$/.test(pin)&&<p role="status" className={"text-sm "+(pinState==="unavailable"||pinState==="error"?"text-destructive":"text-leaf-dark")}>{pinState==="available"?"Delivery available for this PIN code":pinState==="unavailable"?"Delivery is not available for this PIN code":pinState==="error"?"Delivery check unavailable. Please retry.":"Checking delivery availability…"}</p>}
+                {BACKEND_ON&&pinState==="error"&&<Button type="button" variant="outline" className="min-h-11" onClick={()=>{setPinResult(null);setPinRetry(v=>v+1);}}>Retry delivery check</Button>}
                 {BACKEND_ON&&user&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={saveAddress} onChange={e=>setSaveAddress(e.target.checked)} className="size-4 accent-primary"/>Save delivery address for next time</label>}
                 <FormField
                   control={form.control}
