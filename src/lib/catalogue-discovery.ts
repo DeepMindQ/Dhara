@@ -42,6 +42,7 @@ export function packVolumeSavings(pack:Pack,all:Pack[],commercial:boolean){
   const from=size(other);
   if(other.id===pack.id||!from||from.dimension!==target.dimension||from.amount>=target.amount||target.amount%from.amount!==0||!packPurchasable(other,commercial)||!Number.isFinite(other.price)||other.price<=0)return [];
   const count=target.amount/from.amount;
+  if(other.stock!==undefined&&other.stock<count)return [];
   const savings=(count*Math.round(other.price*100)-Math.round(pack.price*100))/100;
   return savings>0?[{savings,count,label:other.label}]:[];
  });
