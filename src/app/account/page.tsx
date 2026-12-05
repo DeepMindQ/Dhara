@@ -541,19 +541,20 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-forest">{w.product.name}</p>
                       <p className="text-sm text-forest/85">
-                        from {rupees(Math.min(...w.product.packs.map((p) => p.price)))}
+                        {w.product.packs.length?`from ${rupees(Math.min(...w.product.packs.map(p=>p.price)))}`:"No packs available"}
                       </p>
                       <div className="mt-2 flex gap-2">
                         <Button
                           size="sm"
                           className="bg-leaf-dark text-cream"
-                          disabled={!w.product.isActive}
+                          disabled={!w.product.isActive||!w.product.packs.some(pk=>(pk.stock??0)>0)}
                           onClick={() => {
-                            add(w.product, w.product.packs[0]);
-                            toast.success("Moved to your basket");
+                            const pack=w.product.packs.find(pk=>(pk.stock??0)>0);
+                            if(!pack||!w.product.isActive||!add(w.product,pack)){toast.info("Pack unavailable or basket limit reached");return;}
+                            toast.success(`${pack.label} added to your basket`);
                           }}
                         >
-                          Move to cart
+                          {w.product.isActive&&w.product.packs.some(pk=>(pk.stock??0)>0)?"Move to cart":"Unavailable"}
                         </Button>
                         <Button
                           size="sm"

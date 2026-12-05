@@ -2,6 +2,9 @@
 import { db } from "@/lib/db";
 import { json, guarded, requireUser } from "@/lib/server/auth";
 import { z } from "zod";
+import { packAvailability } from "@/lib/server/inventory";
+import { getSettings } from "@/lib/server/settings";
+import type { Pack } from "@/lib/types";
 
 export async function GET() {
   return guarded(async () => {
@@ -11,6 +14,8 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
       include: { product: true },
     });
+    const settings=await getSettings();
+    const availability=await packAvailability(items.filter(i=>i.product.isActive).map(i=>i.productId),settings.minShelfLifeDays);
     return json({
       items: items.map((i) => ({
         id: i.id,
@@ -20,7 +25,7 @@ export async function GET() {
           name: i.product.name,
           image: i.product.image,
           category: i.product.category,
-          packs: JSON.parse(i.product.packs),
+          packs: (JSON.parse(i.product.packs) as Pack[]).map(pk=>({...pk,stock:i.product.isActive?availability.get(i.productId+":"+pk.id)??0:0})),
           isActive: i.product.isActive,
         },
       })),
@@ -38,7 +43,7 @@ export async function POST(req: Request) {
     const product = await db.product.findFirst({
       where: { OR: [{ id: parsed.data.productId }, { slug: parsed.data.productId }] },
     });
-    if (!product) return json({ error: "Product not found" }, 404);
+    if (!product || !product.isActive) return json({ error: "Product not found" }, 404);
     await db.wishlistItem.upsert({
       where: { userId_productId: { userId: user.id, productId: product.id } },
       update: {},
