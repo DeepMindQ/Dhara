@@ -31,6 +31,7 @@ import {ProductGallery} from "./product-gallery";
 import { useCart } from "@/lib/cart";
 import { useUI } from "@/lib/ui";
 import { useAuth } from "@/lib/auth";
+import {PackAssistance} from "./pack-assistance";
 import {ProductActions} from "./product-actions";
 import { useReviews } from "@/lib/reviews";
 import { formatINR } from "@/lib/format";
@@ -315,7 +316,7 @@ function ReviewList({ reviews }: { reviews: Review[] }) {
   );
 }
 
-export function ProductDialog() {
+export function ProductDialog({whatsapp=""}:{whatsapp?:string}={}) {
   const slug = useUI((s) => s.productSlug);
   const preferredPackId=useUI(s=>s.preferredPackId);
   const closeProduct = useUI((s) => s.closeProduct);
@@ -505,6 +506,7 @@ export function ProductDialog() {
               <p className="mt-2 text-xs text-muted-foreground">{pack&&qty>0?"Selected quantity total: "+formatINR(Math.round(pack.price*100)*qty/100):"Choose an available pack."}</p>
               <button type="button" disabled className="mt-3 flex min-h-10 w-full items-center gap-2 rounded-lg border px-3 text-left text-xs text-muted-foreground"><Repeat className="h-4 w-4" aria-hidden="true"/>Monthly sub · Not currently available</button>
             </div>
+            {(backend||whatsapp)&&<PackAssistance key={item.id} name={item.name} pack={pack?.label} whatsapp={whatsapp}/>}
             <Link href={"/products/"+encodeURIComponent(item.slug)} onClick={closeProduct} className="mt-3 inline-flex min-h-10 items-center justify-center rounded-full border border-primary px-4 text-sm font-semibold text-leaf-dark">View full product details</Link>
             {/* Kitchen intelligence — how it's made & how to use it */}
             {item.specs && (
