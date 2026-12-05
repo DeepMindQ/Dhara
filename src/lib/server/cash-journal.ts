@@ -1,4 +1,5 @@
 import {db} from "@/lib/db";
+import {can} from "./roles";
 import {json,type SessionUser} from "./auth";
 import type {Prisma} from "@prisma/client";
 import {parseRupees} from "./payment-money";
@@ -13,7 +14,7 @@ export const cashCommand=z.discriminatedUnion("action",[
 async function event(tx:Prisma.TransactionClient,actor:SessionUser,action:string,id:string,after:unknown){await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"cash."+action,entity:"cash_journal",entityId:id,after:JSON.stringify(after)}});}
 export async function cashAction(actor:SessionUser,input:z.infer<typeof cashCommand>){
  return db.$transaction(async tx=>{await cashLock(tx);
- const user=await tx.user.findUnique({where:{id:actor.id},select:{role:true,isActive:true}});if(!user?.isActive||!["SUPER_ADMIN","FINANCE"].includes(user.role))throw json({error:"Finance management access required"},403);
+ const user=await tx.user.findUnique({where:{id:actor.id},select:{role:true,isActive:true,staffAccess:true}});if(!user?.isActive||!can(user.role,"payments","manage",user.staffAccess))throw json({error:"Finance management access required"},403);
  if(input.action==="reverse"){const n=await tx.cashJournalEntry.updateMany({where:{id:input.id,reversedAt:null},data:{reversedAt:new Date(),reversalReason:input.reason}});if(n.count!==1)throw json({error:"Cash entry missing or already reversed"},409);await event(tx,actor,"reverse",input.id,{reason:input.reason});return {ok:true};}
  const bookedAt=new Date(input.date+"T00:00:00+05:30");if(!Number.isFinite(+bookedAt)||new Date(+bookedAt+19800000).toISOString().slice(0,10)!==input.date||bookedAt>new Date())throw json({error:"Invalid bank statement date"},400);
  let amountPaise:number;try{amountPaise=parseRupees(input.amount);if(!amountPaise)throw Error("Zero");}catch{throw json({error:"Enter a positive amount with at most two decimals"},400);}

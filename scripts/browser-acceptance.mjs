@@ -46,7 +46,7 @@ try{
  await step("03-real charts and period filter",async()=>{await p.getByText("Confirmed order value (rolling 6 months)",{exact:true}).waitFor();await p.locator(".recharts-surface").first().waitFor();const r=p.waitForResponse(r=>r.url().includes("/api/admin/stats?period=7")&&r.ok());await p.getByRole("button",{name:"7 days",exact:true}).click();assert.equal((await (await r).json()).period.days,7);await p.getByText("Last 7 calendar days (IST)",{exact:true}).waitFor();},p);
  const labels=["Orders","Fulfilment & dispatch","Product catalogue","Inventory & batches","Inventory intelligence","Customer 360 & CRM","Returns & replacements","Support tickets","Reviews","Coupons & offers","Campaigns & marketing","Business intelligence","Payments & collections","Finance & profitability","Refunds","GST documents","Employees & access","Audit history","Store settings","Email delivery"];
  for(const [i,label] of labels.entries())await step("04-workspace-"+label,async()=>{await go(p,label);await fit(p);await shot(p,"workspace-"+String(i+1).padStart(2,"0"));},p);
- await step("05-employee creation from UI",async()=>{await go(p,"Employees & access");await p.getByRole("button",{name:"Create employee",exact:true}).click();const d=p.getByRole("dialog");await d.getByLabel("Name",{exact:true}).fill("QA new employee");await d.getByLabel("Email (login)").fill("new-employee@example.invalid");await d.getByLabel("Password (min 8)").fill(password);await d.getByRole("button",{name:"Create account"}).click();await p.getByText("QA new employee",{exact:true}).waitFor();assert.equal((await db.user.findUniqueOrThrow({where:{email:"new-employee@example.invalid"}})).role,"OPERATIONS");},p);
+ await step("05-employee creation from UI",async()=>{await go(p,"Employees & access");await p.getByRole("button",{name:"Create employee",exact:true}).click();const d=p.getByRole("dialog");await d.getByLabel("Name",{exact:true}).fill("QA new employee");await d.getByLabel("Email (login)").fill("new-employee@example.invalid");await d.getByLabel("Password (min 12)").fill(password);await d.getByRole("button",{name:"Create account"}).click();await p.getByText("QA new employee",{exact:true}).waitFor();assert.equal((await db.user.findUniqueOrThrow({where:{email:"new-employee@example.invalid"}})).role,"OPERATIONS");},p);
  await step("06-download actual Excel workbook",async()=>{await go(p,"Business intelligence");const d=p.waitForEvent("download");await p.getByRole("link",{name:"Export Excel (.xlsx)"}).click();const dl=await d;assert.ok(dl.suggestedFilename().endsWith(".xlsx"));await dl.saveAs(dir+"/sales-report.xlsx");},p);
  await step("07-packing checklist and parcel label",async()=>{await go(p,"Orders");await p.getByRole("button",{name:packing.orderNo,exact:true}).click();const d=p.getByRole("dialog");await d.getByText("Packing verification",{exact:true}).waitFor();const label=d.getByRole("link",{name:"4 × 6 address label"});const href=await label.getAttribute("href");const r=await p.request.get(base+href);assert.equal(r.status(),200);assert.ok((await r.text()).includes("QA fixture address"));await d.getByRole("checkbox",{name:"Product and batch quantities checked"}).check();await d.getByRole("checkbox",{name:"Seal and packaging condition verified"}).check();await d.getByRole("checkbox",{name:"Address label attached"}).check();await d.getByLabel("Parcel weight (grams)").fill("1000");await d.getByRole("button",{name:"Verify packing & mark ready"}).click();await d.waitFor({state:"hidden"});assert.equal((await db.order.findUniqueOrThrow({where:{id:packing.id}})).status,"ready");},p);
  await step("08-courier dispatch from UI",async()=>{await p.getByRole("button",{name:packing.orderNo,exact:true}).click();const d=p.getByRole("dialog");await d.getByLabel("AWB / tracking no.").fill("QA-AWB-01");await d.getByLabel("Courier handover reference").fill("QA pickup receipt");p.once("dialog",dialog=>dialog.accept());await d.getByRole("button",{name:"Confirm courier handover"}).click();await d.waitFor({state:"hidden"});const r=await db.order.findUniqueOrThrow({where:{id:packing.id}});assert.equal(r.status,"shipped");assert.equal(r.trackingNumber,"QA-AWB-01");},p);
@@ -388,6 +388,44 @@ try{
  const x=await api.get(url+"?format=xlsx&q="+encodeURIComponent(testCustomer.email));assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");
  await go(p,"Customer intelligence & retention");await p.getByRole("heading",{name:"Customer lifecycle segments",exact:true}).waitFor();await p.getByLabel("Search customer",{exact:true}).fill(testCustomer.email);await p.getByRole("button",{name:testCustomer.name,exact:true}).click();await p.getByRole("heading",{name:testCustomer.name,exact:true}).waitFor();await p.getByRole("heading",{name:"Purchase preferences",exact:true}).waitFor();await fit(p);await shot(p,"rd10-customer-360");
  await p.getByRole("button",{name:"Follow-up workbench",exact:true}).click();await p.getByRole("heading",{name:"Assigned follow-up workbench",exact:true}).waitFor();await fit(p);await shot(p,"rd10-followups");
+ },p);
+ await step("16x-RD11 employee governance, role restrictions, session revocation and accountability",async()=>{
+ const url=base+"/api/admin/staff-governance",usersUrl=base+"/api/admin/users",api=p.request;
+ assert.equal((await cp.request.get(url)).status(),401);
+ assert.equal((await api.post(usersUrl,{data:{name:"Weak QA employee",email:"weak-rd11@example.invalid",password:"weakpass",role:"OPERATIONS"}})).status(),400);
+ const staff=await actor("OPERATIONS","-rd11-revoke"),limited=await actor("OPERATIONS","-rd11-limited"),ownerRow=await db.user.findUniqueOrThrow({where:{id:owner.id}});
+ const payload=(s,restrictions)=>({id:s.id,revision:s.staffRevision,department:"Operations",jobTitle:"QA Catalogue Coordinator",restrictions,reason:"QA verified scope and department assignment"});
+ assert.equal((await api.patch(url,{data:payload(ownerRow,{products:"none"})})).status(),400);
+ assert.equal((await api.patch(url,{data:payload(staff,{dashboard:"none"})})).status(),400);
+ assert.equal((await api.patch(url,{data:payload(staff,{users:"view"})})).status(),400);
+ assert.equal((await api.patch(url,{data:payload(staff,{payments:"manage"})})).status(),400);
+ const oldContext=await context();try{
+  await loginStaff(oldContext.page,staff);assert.equal((await oldContext.page.request.get(base+"/api/admin/products")).status(),200);
+  assert.equal((await oldContext.page.request.get(url)).status(),403);
+  const body=payload(staff,{products:"view",inventory:"none",orders:"none"});
+  const competing=await Promise.all([api.patch(url,{data:body}),api.patch(url,{data:body})]);assert.equal(competing.filter(r=>r.status()===200).length,1);assert.equal(competing.filter(r=>r.status()===409).length,1);
+  const updated=await db.user.findUniqueOrThrow({where:{id:staff.id}});assert.equal(updated.sessionEpoch,staff.sessionEpoch+1);assert.equal(updated.staffRevision,staff.staffRevision+1);assert.equal(updated.department,"Operations");
+  assert.equal((await oldContext.page.request.get(base+"/api/auth/me")).status(),401);
+ }finally{await oldContext.ctx.close();}
+ assert.equal((await api.patch(url,{data:payload(limited,{products:"view",inventory:"none",orders:"none"})})).status(),200);
+ const restricted=await context();try{
+  await loginStaff(restricted.page,limited);
+  const me=await restricted.page.request.get(base+"/api/auth/me").then(r=>r.json());
+  assert.ok(me.modules.includes("products"));assert.ok(!me.manageableModules.includes("products"));assert.ok(!me.modules.includes("inventory"));assert.ok(!me.modules.includes("orders"));
+  assert.equal(await nav(restricted.page).getByRole("button",{name:"Orders",exact:true}).count(),0);assert.equal(await nav(restricted.page).getByRole("button",{name:"Categories & catalogue import",exact:true}).count(),0);
+  assert.equal((await restricted.page.request.get(base+"/api/admin/products")).status(),200);
+  assert.equal((await restricted.page.request.patch(base+"/api/admin/products/"+product.id,{data:{name:"QA unauthorized edit"}})).status(),403);
+  assert.equal((await restricted.page.request.get(base+"/api/admin/catalogue-prices?view=history")).status(),403);
+  assert.equal((await restricted.page.request.get(base+"/api/admin/inventory-intelligence")).status(),403);
+  assert.equal((await restricted.page.request.get(base+"/api/admin/orders")).status(),403);
+  assert.equal((await restricted.page.request.get(url)).status(),403);
+  assert.equal((await restricted.page.request.get(base+"/api/orders/"+packing.id+"/invoice")).status(),404);
+ }finally{await restricted.ctx.close();}
+ const r=await api.get(url+"?days=30");assert.equal(r.status(),200);const report=await r.json(),row=report.staff.find(s=>s.id===limited.id),ownerMetric=report.staff.find(s=>s.id===owner.id);
+ assert.equal(row.department,"Operations");assert.equal(row.permissions.find(p=>p.module==="products").effective,"view");assert.equal(row.permissions.find(p=>p.module==="inventory").effective,"none");assert.equal(row.permissions.find(p=>p.module==="dashboard").effective,"manage");assert.ok(ownerMetric.activity.actions>0);assert.ok(ownerMetric.activity.completed>=1);
+ assert.equal((await api.get(url+"?format=xlsx").then(r=>r.body())).subarray(0,2).toString(),"PK");
+ const audit=await db.auditLog.findFirstOrThrow({where:{entityId:limited.id,action:"staff.governance_update"}});assert.ok(!JSON.stringify(audit).includes(limited.passwordHash));assert.ok(!JSON.stringify(audit).includes(limited.totpSecret));
+ await go(p,"Employee governance & accountability");await p.getByRole("heading",{name:"Employee accountability register",exact:true}).waitFor();await p.getByRole("textbox",{name:"Search staff",exact:true}).fill(limited.email);await p.getByRole("button",{name:"Edit governance",exact:true}).click();await p.getByLabel("Restriction products",{exact:true}).waitFor();assert.equal(await p.getByLabel("Restriction products",{exact:true}).inputValue(),"view");await fit(p);await shot(p,"rd11-governance");
  },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);

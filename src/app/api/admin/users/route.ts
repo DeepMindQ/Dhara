@@ -95,7 +95,7 @@ export async function PATCH(req: Request) {
       if(user.role==="SUPER_ADMIN"&&user.isActive&&(input.isActive===false||input.role&&input.role!=="SUPER_ADMIN")&&await tx.user.count({where:{role:"SUPER_ADMIN",isActive:true}})<=1)throw json({error:"At least one active owner must remain"},409);
       const security=Boolean(input.role||input.isActive!==undefined||input.resetPassword||input.resetMfa||input.revokeSessions||input.unlock);
       const updated=await tx.user.update({where:{id:user.id},data:{
-        ...(input.name?{name:input.name}:{}),...(input.role?{role:input.role}:{}),...(input.isActive!==undefined?{isActive:input.isActive}:{}),
+        ...(input.name?{name:input.name}:{}),...(input.role?{role:input.role,staffAccess:input.role==="SUPER_ADMIN"?"{}":user.staffAccess}:{}),...(input.isActive!==undefined?{isActive:input.isActive}:{}),
         ...(input.resetPassword?{passwordHash:hashPassword(input.resetPassword)}:{}),
         ...(input.resetMfa?{totpEnabled:false,totpSecret:null,totpLastStep:-1}:{}),
         ...(input.unlock||input.resetPassword?{loginAttempts:0,lockedUntil:null}:{}),
