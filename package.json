@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3000 2>&1 | tee dev.log",
+    "dev": "next dev --hostname 0.0.0.0",
     "build": "prisma generate && next build --webpack",
     "build:pages": "bash scripts/build-pages.sh",
-    "start": "next start",
+    "start": "next start --hostname 0.0.0.0",
     "lint": "eslint .",
     "db:push": "node scripts/local-db.mjs push",
     "db:generate": "prisma generate",
