@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { MapPin, Plus, Check, Sparkles, Eye } from "lucide-react";
+import { MapPin, Plus, Check, Sparkles, Eye, ImageOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { asset } from "@/lib/asset";
@@ -19,20 +19,23 @@ function ProductCard({ product, preferredPackId,compact=false }: { product: Prod
   const openProduct = useUI((s) => s.openProduct);
   const [packIdx, setPackIdx] = React.useState(()=>Math.max(0,product.packs.findIndex(p=>p.id===preferredPackId)));
   const [adding, setAdding] = React.useState(false);
+  const [failedImage,setFailedImage]=React.useState<string|null>(null);
+  const addLock=React.useRef(false),timer=React.useRef<ReturnType<typeof setTimeout>|null>(null);
+  React.useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
   const pack: Pack | undefined = product.packs[packIdx] ?? product.packs[0];
   const soldOut = !packPurchasable(pack,process.env.NEXT_PUBLIC_BACKEND==="1");
 
   if (!pack) return null;
 
   const handleAdd = () => {
-    if (soldOut) return;
+    if (soldOut||addLock.current) return;
     if (!add(product, pack, 1)) {toast.info("Basket quantity limit reached");return;}
     trackCommerce("add_to_cart",[{item_id:product.id+":"+pack.id,price:pack.price,quantity:1}]);
-    setAdding(true);
+    addLock.current=true;setAdding(true);
     toast.success(`${product.name} · ${pack.label} added to basket`, {
       description: `${formatINR(pack.price)} — ${pack.perUnit}`,
     });
-    setTimeout(() => setAdding(false), 1100);
+    timer.current=setTimeout(()=>{addLock.current=false;setAdding(false);},650);
   };
 
   return (
@@ -41,17 +44,17 @@ function ProductCard({ product, preferredPackId,compact=false }: { product: Prod
         <button
           type="button"
           className="absolute inset-0 h-full w-full cursor-pointer"
-          onClick={() => openProduct(product.slug)}
+          onClick={() => openProduct(product.slug,pack.id)}
           aria-label={`Quick view ${product.name}`}
         >
-          <img
+          {!product.image||failedImage===product.image?<span className="flex h-full w-full flex-col items-center justify-center gap-2 px-2 text-xs text-muted-foreground"><ImageOff className="h-6 w-6" aria-hidden="true"/>Image unavailable</span>:<img
             src={asset(product.image)}
             alt={`${product.name} — ${product.material ?? "natural"} ${
               product.source ? `from ${product.source}` : ""
             }`}
             className="h-full w-full object-contain transition-transform duration-300 motion-safe:group-hover:scale-[1.025]"
-            loading="lazy" decoding="async"
-          />
+            loading="lazy" decoding="async" onError={()=>setFailedImage(product.image)}
+          />}
         </button>
         <span className="pointer-events-none absolute bottom-2 right-2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-forest shadow-sm"><Eye className="h-4 w-4" aria-hidden="true"/></span>
       </div>

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
+  DialogClose,
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -23,6 +24,7 @@ import {
   BadgeCheck,
   Package,
   Info,
+  X,ShoppingBasket,
 } from "lucide-react";
 import { asset } from "@/lib/asset";
 import {ProductGallery} from "./product-gallery";
@@ -315,6 +317,7 @@ function ReviewList({ reviews }: { reviews: Review[] }) {
 
 export function ProductDialog() {
   const slug = useUI((s) => s.productSlug);
+  const preferredPackId=useUI(s=>s.preferredPackId);
   const closeProduct = useUI((s) => s.closeProduct);
   const openProduct = useUI((s) => s.openProduct);
   const addToCart = useCart((s) => s.add);
@@ -333,7 +336,8 @@ export function ProductDialog() {
     : undefined;
 
   React.useEffect(() => {
-    setPackIdx(0);
+    const selected=useProductStore.getState().items.find(p=>p.slug===slug)??(PREVIEW&&slug?itemFor(slug):undefined);
+    setPackIdx(Math.max(0,selected?.packs.findIndex(p=>p.id===preferredPackId)??0));
     setQuantity(1);
     setWriting(false);
     setWished(false);
@@ -352,7 +356,7 @@ export function ProductDialog() {
         .catch(() => {});
     }
     return()=>{live=false;};
-  }, [slug, user]);
+  }, [slug, user,preferredPackId]);
 
   // Server mode: live review list from the database (re-fetched after a
   // review is posted). Static mode keeps using the bundled seeds.
@@ -413,13 +417,14 @@ export function ProductDialog() {
         .filter(Boolean) as Product[])
     : (alsoBoughtFor(item.slug).map((c) => ({ ...c, id: c.slug })) as Product[]);
 
-  const handleAdd = () => {
+  const handleAdd = (reviewBasket=false) => {
     if (!pack || !purchasable||qty<1) return;
     if(qty>remainingPackQuantity(item.id,pack,useCart.getState().items,backend)||!addToCart(item, pack, qty)) {toast.info("Basket quantity limit reached");return;}
     trackCommerce("add_to_cart",[{item_id:item.id+":"+pack.id,price:pack.price,quantity:qty}]);
     toast.success(`${qty} × ${item.name} · ${pack.label} added to basket`, {
       description: formatINR(Math.round(pack.price*100)*qty/100),
     });
+    if(reviewBasket){closeProduct();useCart.getState().setCartOpen(true);}
   };
 
   const handleAddAll = () => {
@@ -435,7 +440,8 @@ export function ProductDialog() {
 
   return (
     <Dialog open={!!slug} onOpenChange={(o) => !o && closeProduct()}>
-      <DialogContent className="max-h-[94dvh] gap-0 overflow-y-auto overscroll-contain rounded-2xl border-border bg-background p-0 sm:max-w-5xl">
+      <DialogContent showCloseButton={false} data-premium-quick-view="true" className="max-h-[94dvh] gap-0 overflow-y-auto overscroll-contain rounded-2xl border-border bg-background p-0 max-sm:top-0 max-sm:left-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-w-5xl">
+        <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-background px-4 py-1"><span className="font-display text-sm font-semibold text-forest">Product quick view</span><DialogClose asChild><button type="button" aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full border bg-card text-forest"><X className="h-5 w-5" aria-hidden="true"/></button></DialogClose></div>
         <div className="grid items-start gap-0 md:grid-cols-[0.9fr_1.1fr]">
           {/* Left: image */}
           <div className="relative min-h-0 min-w-0 bg-card md:sticky md:top-0 md:border-r md:border-border/60">
@@ -494,7 +500,7 @@ export function ProductDialog() {
                   type="button"
                   onClick={() => {setPackIdx(i);setQuantity(1);}}
                   aria-pressed={i === packIdx}
-                  className={`min-h-9 rounded-full border px-3.5 py-1.5 text-[0.75rem] font-bold transition-colors ${
+                  className={`min-h-11 rounded-full border px-3.5 py-1.5 text-[0.75rem] font-bold transition-colors ${
                     i === packIdx
                       ? "border-transparent bg-primary text-primary-foreground shadow-[0_6px_14px_-6px_rgba(46,91,60,0.55)]"
                       : "border-border bg-card text-muted-foreground hover:border-gold/60 hover:text-leaf-dark"
@@ -508,7 +514,7 @@ export function ProductDialog() {
             <div className="mt-4 rounded-xl border bg-card p-3.5">
               <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold text-muted-foreground">Selected pack: {pack?.label??"—"}</p><p className="mt-1 font-display text-2xl font-semibold text-forest">{pack?formatINR(pack.price):"—"}</p>{pack?.perUnit&&<p className="text-xs text-muted-foreground">{pack.perUnit}</p>}</div><p role="status" className="text-xs font-semibold text-leaf-dark">{!purchasable?"Out of stock":maxQty===0?"Basket limit reached":backend?"In stock":"Catalogue preview"}</p></div>
               <div className="mt-3"><QuantityControl value={quantity} max={maxQty} onChange={setQuantity}/></div>
-              <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={handleAdd} disabled={!purchasable||maxQty<=0} size="lg" className="min-h-12 flex-1 rounded-full bg-primary px-4 font-semibold text-primary-foreground"><Plus className="h-4 w-4" aria-hidden="true"/>{!purchasable?"Out of stock":maxQty===0?"Basket limit reached":"Add to basket"}</Button>
+              <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={()=>handleAdd()} disabled={!purchasable||maxQty<=0} size="lg" className="min-h-12 flex-1 rounded-full bg-primary px-4 font-semibold text-primary-foreground"><Plus className="h-4 w-4" aria-hidden="true"/>{!purchasable?"Out of stock":maxQty===0?"Basket limit reached":"Add to basket"}</Button>
               {BACKEND_ON && user && (
                 <Button
                   variant="outline"
@@ -545,6 +551,7 @@ export function ProductDialog() {
               )}
             </div>
 
+              <Button onClick={()=>handleAdd(true)} disabled={!purchasable||maxQty<=0} variant="outline" className="mt-2 min-h-11 w-full rounded-full"><ShoppingBasket className="h-4 w-4" aria-hidden="true"/>Buy now — review basket</Button>
               <p className="mt-2 text-xs text-muted-foreground">{pack&&qty>0?"Selected quantity total: "+formatINR(Math.round(pack.price*100)*qty/100):"Choose an available pack."}</p>
               <button type="button" disabled className="mt-3 flex min-h-10 w-full items-center gap-2 rounded-lg border px-3 text-left text-xs text-muted-foreground"><Repeat className="h-4 w-4" aria-hidden="true"/>Monthly sub · Not currently available</button>
             </div>
