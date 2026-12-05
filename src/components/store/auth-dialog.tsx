@@ -72,13 +72,13 @@ function OtpStep({
           inputMode="numeric"
           autoComplete="one-time-code"
           placeholder="6-digit code"
-          className="text-center font-mono text-lg tracking-[0.4em]"
+          className="h-12 bg-background text-center font-mono text-lg tracking-[0.4em]"
           value={code}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
           aria-label="Verification code"
         />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
+        <Button type="submit" className="min-h-11 w-full rounded-full bg-primary font-semibold text-primary-foreground" disabled={busy}>
           {busy ? "Verifying…" : "Verify & continue"}
         </Button>
       </form>
@@ -87,7 +87,7 @@ function OtpStep({
         type="button"
         disabled={busy||resending}
         onClick={onBack}
-        className="w-full text-center text-sm text-forest/70 underline-offset-2 hover:underline"
+        className="min-h-11 w-full text-center text-sm text-muted-foreground underline-offset-2 hover:underline"
       >
         ← Back
       </button>
@@ -220,10 +220,10 @@ function AuthDialogInner() {
 
   return (
     <Dialog open={open} onOpenChange={v=>{if(!busy)setAuthOpen(v);}}>
-      <DialogContent className="max-h-[94dvh] overflow-y-auto overscroll-contain rounded-2xl border-cream/60 bg-linen sm:max-w-md">
-        <DialogHeader>
-          <OfficialLogo className="mx-auto mb-2 w-40"/>
-          <DialogTitle className="font-display text-2xl text-forest">
+      <DialogContent data-customer-auth="true" className="max-h-[94dvh] gap-4 overflow-y-auto overscroll-contain rounded-2xl border-border bg-card p-5 text-card-foreground shadow-2xl sm:max-w-md sm:p-6">
+        <DialogHeader className="items-center text-center sm:text-center">
+          <OfficialLogo className="mx-auto mb-2 w-28 sm:w-36"/>
+          <DialogTitle className="font-display text-2xl font-semibold text-forest">
             {forgotOpen ? "Reset your password" : "Your Dhara account"}
           </DialogTitle>
           <DialogDescription className="text-forest/70">
@@ -262,14 +262,14 @@ function AuthDialogInner() {
                 <Input
                   type="email"
                   placeholder="Your account email"
-                  className="pl-9"
+                  className="h-12 bg-background pl-9"
                   value={fpEmail}
                   onChange={(e) => setFpEmail(e.target.value)}
                   aria-label="Email address"
                 />
               </div>
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
+              <Button type="submit" className="min-h-11 w-full rounded-full bg-primary font-semibold text-primary-foreground" disabled={busy}>
                 {busy ? "Sending…" : "Send reset code"}
               </Button>
               <button
@@ -278,7 +278,7 @@ function AuthDialogInner() {
                   setForgotOpen(false);
                   setError("");
                 }}
-                className="w-full text-center text-sm text-forest/70 underline-offset-2 hover:underline"
+                className="min-h-11 w-full text-center text-sm text-muted-foreground underline-offset-2 hover:underline"
               >
                 ← Back to login
               </button>
@@ -294,7 +294,7 @@ function AuthDialogInner() {
               <Input
                 inputMode="numeric"
                 placeholder="6-digit code"
-                className="text-center font-mono text-lg tracking-[0.4em]"
+                className="h-12 bg-background text-center font-mono text-lg tracking-[0.4em]"
                 value={fpCode}
                 onChange={(e) => setFpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 aria-label="Reset code"
@@ -305,21 +305,21 @@ function AuthDialogInner() {
                   type="password"
                   placeholder="New password (min 6 characters)"
                   autoComplete="new-password" maxLength={72}
-                  className="pl-9"
+                  className="h-12 bg-background pl-9"
                   value={fpPass}
                   onChange={(e) => setFpPass(e.target.value)}
                   aria-label="New password"
                 />
               </div>
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
+              <Button type="submit" className="min-h-11 w-full rounded-full bg-primary font-semibold text-primary-foreground" disabled={busy}>
                 {busy ? "Updating…" : "Set new password"}
               </Button>
             </form>
           )
         ) : (
           <Tabs value={tab} onValueChange={v=>{if(!busy){setTab(v as "login"|"signup");setError("");setLoginPass("");setSuPass("");}}}>
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid h-12 w-full grid-cols-2 bg-secondary">
               <TabsTrigger value="login">Log in</TabsTrigger>
               <TabsTrigger value="signup">Create account</TabsTrigger>
             </TabsList>
@@ -331,7 +331,7 @@ function AuthDialogInner() {
                   <Input
                     type="email"
                     placeholder="Email address" autoComplete="email"
-                    className="pl-9"
+                    className="h-12 bg-background pl-9"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     aria-label="Email address"
@@ -343,14 +343,14 @@ function AuthDialogInner() {
                     type="password"
                     placeholder="Password"
                     autoComplete="current-password"
-                    className="pl-9"
+                    className="h-12 bg-background pl-9"
                     value={loginPass}
                     onChange={(e) => setLoginPass(e.target.value)}
                     aria-label="Password"
                   />
                 </div>
                 {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-                <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
+                <Button type="submit" className="min-h-11 w-full rounded-full bg-primary font-semibold text-primary-foreground" disabled={busy}>
                   <LogIn className="mr-1.5 h-4 w-4" aria-hidden />
                   {busy ? "Logging in…" : "Log in"}
                 </Button>
@@ -362,7 +362,7 @@ function AuthDialogInner() {
                       setError("");
                       setFpStep("email");
                     }}
-                    className="w-full text-center text-sm text-forest/70 underline-offset-2 hover:underline"
+                    className="min-h-11 w-full text-center text-sm text-muted-foreground underline-offset-2 hover:underline"
                   >
                     Forgot your password?
                   </button>
@@ -377,7 +377,7 @@ function AuthDialogInner() {
                   <Input
                     placeholder="Full name"
                     autoComplete="name"
-                    className="pl-9"
+                    className="h-12 bg-background pl-9"
                     value={suName}
                     onChange={(e) => setSuName(e.target.value)}
                     aria-label="Full name"
@@ -388,7 +388,7 @@ function AuthDialogInner() {
                   <Input
                     type="email"
                     placeholder="Email address" autoComplete="email"
-                    className="pl-9"
+                    className="h-12 bg-background pl-9"
                     value={suEmail}
                     onChange={(e) => setSuEmail(e.target.value)}
                     aria-label="Email address"
@@ -399,7 +399,7 @@ function AuthDialogInner() {
                   <Input
                     type="tel"
                     placeholder="Mobile (optional)"
-                    className="pl-9"
+                    className="h-12 bg-background pl-9"
                     value={suPhone}
                     onChange={(e) => setSuPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                     aria-label="Mobile number"
@@ -411,14 +411,14 @@ function AuthDialogInner() {
                     type="password"
                     placeholder="Password (min 6 characters)"
                     autoComplete="new-password" maxLength={72}
-                    className="pl-9"
+                    className="h-12 bg-background pl-9"
                     value={suPass}
                     onChange={(e) => setSuPass(e.target.value)}
                     aria-label="Password"
                   />
                 </div>
                 {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-                <Button type="submit" className="w-full bg-leaf-dark text-cream" disabled={busy}>
+                <Button type="submit" className="min-h-11 w-full rounded-full bg-primary font-semibold text-primary-foreground" disabled={busy}>
                   Create my account
                 </Button>
               </form>
