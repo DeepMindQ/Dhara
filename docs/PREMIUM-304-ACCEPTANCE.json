@@ -66,7 +66,16 @@
       "group": "Top Announcement & Shopping Process",
       "requirement": "Clickable shopping stages leading to relevant sections",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E007",
@@ -187,7 +196,16 @@
       "group": "Header & Navigation",
       "requirement": "Active-section navigation highlighting",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E019",
@@ -206,7 +224,16 @@
       "group": "Header & Navigation",
       "requirement": "Thumb-friendly mobile navigation controls",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E021",
