@@ -1,3 +1,4 @@
+import {Prisma} from "@prisma/client";
 import {db} from "@/lib/db";
 import {guarded,json} from "@/lib/server/auth";
 import {requireRole,can} from "@/lib/server/roles";
@@ -23,7 +24,7 @@ export async function GET(req:Request){return guarded(async()=>{
  const links=await tx.commerceVisitOrder.findMany({where:{visitId:{in:visits.map(v=>v.id)}},take:20001});
  if(links.length>20000)throw json({error:"Attribution evidence exceeds bounded volume"},422);
  const attributed=await tx.order.findMany({where:{id:{in:links.map(l=>l.orderId)}},select:orderSelect}),all=[...new Map([...orders,...attributed].map(o=>[o.id,o])).values()],users=[...new Set(all.flatMap(o=>o.userId?[o.userId]:[]))];
- const first=await tx.order.findMany({where:{userId:{in:users},status:{notIn:excludedOrderStatuses}},distinct:["userId"],orderBy:[{createdAt:"asc"},{id:"asc"}],select:{id:true,userId:true}}),firstIds=new Set(first.map(o=>o.id)),linkByOrder=new Map(links.map(l=>[l.orderId,l.visitId]));
+ const first=users.length?await tx.$queryRaw<{id:string}[]>(Prisma.sql`SELECT DISTINCT ON ("userId") "id" FROM "Order" WHERE "userId" IN (${Prisma.join(users)}) AND "status" NOT IN ('cancelled','payment_pending','payment_failed') ORDER BY "userId","createdAt","id"`):[],firstIds=new Set(first.map(o=>o.id)),linkByOrder=new Map(links.map(l=>[l.orderId,l.visitId]));
  const net=(o:typeof all[number])=>o.payments.filter(p=>["success","partially_refunded","refunded"].includes(p.status)).reduce((n,p)=>n+paise(p.amount),0)-o.refunds.filter(r=>r.status==="completed").reduce((n,r)=>n+paise(r.amount),0);
  const funnel=marketingFunnel(visits,attributed.map(o=>({...o,visitId:linkByOrder.get(o.id)!,newBuyer:firstIds.has(o.id)})));
  const sources=[...new Set(orders.map(o=>o.source))].sort().map(source=>{const matched=orders.filter(o=>o.source===source);return {source,orders:matched.length,newBuyers:matched.filter(o=>firstIds.has(o.id)).length,linkedBuyers:new Set(matched.flatMap(o=>o.userId?[o.userId]:[])).size,unlinkedOrders:matched.filter(o=>!o.userId).length,orderValuePaise:matched.reduce((n,o)=>n+paise(o.total),0),netCollectedPaise:matched.reduce((n,o)=>n+net(o),0)};});

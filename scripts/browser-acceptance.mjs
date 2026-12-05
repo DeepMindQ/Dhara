@@ -10,7 +10,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE??"playwright");
 const dir="qa/browser",base="http://localhost:3132",db=new PrismaClient(),results=[],errors=[],accessibility=[];
 await mkdir(dir,{recursive:true});
 const setupKey=randomBytes(32).toString("hex"),cronKey=randomBytes(32).toString("hex");
-const child=spawn(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","-p","3132"],{stdio:"inherit",env:{...process.env,NODE_ENV:"production",SITE_URL:base,OWNER_SETUP_KEY_SHA256:createHash("sha256").update(setupKey).digest("hex"),BUNDLE_SALES_ENABLED:"true",CRON_SECRET:cronKey}});
+const child=spawn(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","-p","3132"],{stdio:"inherit",env:{...process.env,NODE_ENV:"production",SITE_URL:base,OWNER_SETUP_KEY_SHA256:createHash("sha256").update(setupKey).digest("hex"),BUNDLE_SALES_ENABLED:"true",FIRST_PARTY_ANALYTICS_ENABLED:"true",CRON_SECRET:cronKey}});
 let browser;
 const password="Browser-CI-Strong-2026!";
 const key=Buffer.from("01234567890123456789");
@@ -451,6 +451,29 @@ try{
  await cp.goto(base+"/account?tab=notifications");await cp.getByRole("button",{name:"Unread only",exact:true}).click();await cp.getByRole("button",{name:"Mark all read",exact:true}).click();await cp.getByText("0 unread notifications",{exact:true}).waitFor();assert.equal(await db.notification.count({where:{userId:buyer.id,read:false}}),0);await shot(cp,"rd12-notifications");
  await cp.goto(base+"/account");await cp.getByRole("button",{name:"Show suggestions",exact:true}).click();await cp.getByRole("link",{name:/QA Repeat Essentials/}).waitFor();await fit(cp);await shot(cp,"rd12-suggestions");
  },cp);
+ await step("16z-RD13 consent, actual checkout attribution, campaign reports and SEO readiness",async()=>{
+ const url=base+"/api/store/commerce-visit",reportUrl=base+"/api/admin/marketing-intelligence",now=new Date(),day=new Date(+now+19800000).toISOString().slice(0,10),scope="?from="+day+"&to="+day;
+ assert.equal((await cp.request.get(reportUrl)).status(),401);
+ const event=(token,action,channel)=>cp.request.post(url,{data:{token,action,...(channel?{channel}:{})}});
+ assert.equal((await event(randomUUID(),"start","private@example.invalid")).status(),400);
+ const abandoned=randomUUID();assert.equal((await event(abandoned,"begin_checkout")).status(),200);assert.equal(await db.commerceVisit.findUnique({where:{id:createHash("sha256").update("dhara-commerce-visit:"+abandoned).digest("hex")}}),null);
+ await cp.goto(base+"?utm_medium=email");await cp.getByRole("button",{name:"Reject analytics",exact:true}).click();assert.equal(await cp.evaluate(()=>sessionStorage.getItem("dhara-commerce-visit-v1")),null);
+ await cp.getByRole("button",{name:"Manage analytics preferences",exact:true}).click();await cp.getByRole("button",{name:"Accept analytics",exact:true}).click();
+ await cp.waitForFunction(()=>!!sessionStorage.getItem("dhara-commerce-visit-v1"));const token=await cp.evaluate(()=>JSON.parse(sessionStorage.getItem("dhara-commerce-visit-v1")).token),id=createHash("sha256").update("dhara-commerce-visit:"+token).digest("hex");
+ await cp.waitForFunction(async()=>{const t=JSON.parse(sessionStorage.getItem("dhara-commerce-visit-v1"));return !!t?.token;});
+ // Explicit API checks of stage idempotence; browser opt-in established above.
+ for(const action of ["start","view_item","add_to_cart","begin_checkout","begin_checkout"])assert.equal((await event(token,action,"email")).status(),200);
+ const visit=await db.commerceVisit.findUniqueOrThrow({where:{id}});assert.equal(visit.channel,"email");assert.ok(visit.checkoutAt&&visit.basketAt&&visit.viewedAt);
+ const sku=await db.product.findUniqueOrThrow({where:{slug:"qa-repeat-essentials"}}),price=JSON.parse(sku.packs)[0].price,checkoutKey=randomUUID(),payload={customerName:"QA marketing checkout",phone:"9999999999",address:"QA marketing address",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items:[{productId:sku.id,packId:"repeat-pack",qty:1,expectedUnitPrice:price}]};
+ const orderResponse=await cp.request.post(base+"/api/orders",{headers:{"idempotency-key":checkoutKey,"x-commerce-visit":token},data:payload});assert.equal(orderResponse.status(),201,await orderResponse.text());const order=await orderResponse.json();
+ assert.equal((await db.commerceVisitOrder.findUniqueOrThrow({where:{orderId:order.orderId}})).visitId,id);
+ const replay=await cp.request.post(base+"/api/orders",{headers:{"idempotency-key":checkoutKey,"x-commerce-visit":token},data:payload});assert.equal(replay.status(),200);assert.equal(await db.commerceVisitOrder.count({where:{visitId:id}}),1);
+ const r=await p.request.get(reportUrl+scope);assert.equal(r.status(),200,await r.text());const report=await r.json(),email=report.funnel.channels.find(c=>c.channel==="email");assert.equal(email.visits,1);assert.equal(email.converted,1);assert.equal(email.orders,1);assert.equal(email.orderValuePaise,Math.round(order.total*100));assert.equal(email.netCollectedPaise,0);assert.equal(email.conversion,100);assert.ok(report.confirmedOrders>=report.funnel.summary.orders);assert.equal(report.seo.indexingAllowed,false);assert.equal(report.seo.publicFeedEnabled,false);assert.ok(report.seo.rows.some(x=>x.issues.includes("HTTPS product image required")));assert.equal((await cp.request.get(base+"/api/merchant-feed")).status(),404);
+ for(const format of ["channels","campaigns","seo","acquisition"]){const x=await p.request.get(reportUrl+scope+"&format="+format);assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");}
+ await go(p,"Marketing intelligence & SEO");await p.getByRole("heading",{name:"Measured shopping stages",exact:true}).waitFor();await fit(p);await shot(p,"rd13-funnel");await p.getByRole("button",{name:"SEO & product feed",exact:true}).click();await p.getByRole("heading",{name:"Technical SEO & merchant feed readiness",exact:true}).waitFor();await fit(p);await shot(p,"rd13-seo");
+ await cp.getByRole("button",{name:"Manage analytics preferences",exact:true}).click();const withdrawal=cp.waitForResponse(r=>r.url().endsWith("/api/store/commerce-visit")&&r.request().postDataJSON()?.action==="withdraw");await cp.getByRole("button",{name:"Reject analytics",exact:true}).click();assert.equal((await withdrawal).status(),200);assert.equal(await db.commerceVisit.findUnique({where:{id}}),null);assert.equal(await db.commerceVisitOrder.count({where:{visitId:id}}),0);assert.ok(await db.order.findUnique({where:{id:order.orderId}}));
+ await db.commerceVisit.create({data:{id:"expired-rd13-visit",channel:"direct",startedAt:new Date(+now-31*86400000)}});const cron=await fetch(base+"/api/cron/maintenance",{headers:{authorization:"Bearer "+cronKey}});assert.equal(cron.status,200);assert.equal(await db.commerceVisit.findUnique({where:{id:"expired-rd13-visit"}}),null);
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
