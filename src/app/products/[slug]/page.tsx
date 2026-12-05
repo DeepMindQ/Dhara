@@ -16,8 +16,8 @@ import {ProductPageShell} from "@/components/store/product-page-shell";
 import {asset} from "@/lib/asset";
 import {cataloguePriceEvidence} from "@/lib/catalogue-discovery";
 import {curatedCollections} from "@/lib/curated-collections";
-import {whatsappLink} from "@/lib/public-store";
-import {ArrowRight,MapPin,MessageCircle} from "lucide-react";
+import {PackAssistance} from "@/components/store/pack-assistance";
+import {ArrowRight,MapPin} from "lucide-react";
 import {PREVIEW_STORE,publicStore} from "@/lib/public-store";
 const preview=process.env.PAGES_EXPORT==="1";
 export const dynamic="force-dynamic";
@@ -38,7 +38,6 @@ export default async function ProductPage({params,searchParams}:Props){
  const pack=p.packs.find(pk=>pk.id===selected)??p.packs[0];
  const details=[["Ingredients",p.ingredients],["Allergen information",p.allergens],["Storage instructions",p.storageNote],["Net quantity",p.netQty],["Origin",p.source],["Material / preparation",p.material],["FSSAI licence (product)",p.fssaiLicence]].filter(([,v])=>v);
  const related=products.filter(item=>item.id!==p.id&&item.category===p.category&&item.packs.length).slice(0,4);
- const wa=info.whatsapp?whatsappLink(info.whatsapp).split("?")[0]+"?text="+encodeURIComponent("Hello Dhara Naturals, I would like to enquire about "+p.name+(pack?" — "+pack.label:"")+"."):"";
  return <ProductPageShell viewedSlug={p.slug} products={products} info={info} navigation={navigation} announcement={content?.announcement}><main id="top" tabIndex={-1} className="scroll-mt-44 mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-10"><JsonLd data={productSchema(p,pack)}/><JsonLd data={breadcrumbSchema(p)}/>
   <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Link href="/" className="underline underline-offset-4">Home</Link><span aria-hidden="true">/</span><Link href="/#shop" className="underline underline-offset-4">Shop</Link><span aria-hidden="true">/</span><span aria-current="page" className="text-forest">{p.name}</span></nav>
   <div className="grid items-start gap-6 lg:grid-cols-[1fr_1fr] lg:gap-10"><div className="min-w-0 overflow-hidden rounded-2xl border bg-card"><ProductGallery key={p.id} name={p.name} image={p.image} gallery={p.gallery}/></div>
@@ -47,7 +46,7 @@ export default async function ProductPage({params,searchParams}:Props){
     <div className="mt-4"><ProductActions product={p} allowCompareOpen/></div>
     {pack?<div className="mt-4 border-t border-border pt-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Selected pack: {pack.label}</p><p className="mt-1 font-display text-3xl font-semibold text-forest">{formatINR(pack.price)}</p>{pack.perUnit&&<p className="mt-1 text-sm text-muted-foreground">{pack.perUnit}</p>}{!preview&&<ProductPackBuy key={pack.id} product={p} pack={pack}/>}</div>:<p className="mt-3 text-sm text-muted-foreground">No pack options currently available.</p>}
     <p className="mt-3 text-xs text-muted-foreground">{info.deliveryNote}</p></div>
-    {wa&&<a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary px-4 py-2 text-sm font-semibold text-leaf-dark"><MessageCircle className="h-4 w-4" aria-hidden="true"/>Ask about this product</a>}
+    {(!preview||info.whatsapp)&&<PackAssistance key={p.id} name={p.name} pack={pack?.label} whatsapp={info.whatsapp}/>}
     {p.description&&<section className="border-t border-border pt-4"><h2 className="font-display text-xl font-semibold text-forest">About this product</h2><p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{p.description}</p></section>}
    </section>
   </div>
