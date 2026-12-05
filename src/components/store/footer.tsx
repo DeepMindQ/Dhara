@@ -1,7 +1,7 @@
-import {PREVIEW_STORE,type PublicStore} from "@/lib/public-store";
+import {PREVIEW_STORE,whatsappLink,type PublicStore} from "@/lib/public-store";
 import { Logo } from "./logo";
 import { asset } from "@/lib/asset";
-import { Sun, Droplets, Leaf, Phone, Mail, MapPin, Heart } from "lucide-react";
+import { Sun, Droplets, Leaf, Phone, Mail, MapPin, Heart, Clock } from "lucide-react";
 import Link from "next/link";
 
 const assurances = [
@@ -54,16 +54,15 @@ export function Footer({info=PREVIEW_STORE,navigation}:{info?:PublicStore;naviga
             <ul className="mt-6 flex flex-col gap-2 text-[0.78rem] text-cream/60">
               {info.phone&&<li className="flex items-center gap-2">
                 <Phone className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-                <span className="select-all">{info.phone}</span>
+                <a href={"tel:"+info.phone.replace(/[^+\d]/g,"")} className="hover:text-gold underline-offset-4 hover:underline">{info.phone}</a>
               </li>}
               {info.email&&<li className="flex items-center gap-2">
                 <Mail className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
                 <span className="select-all">{info.email}</span>
               </li>}
-              <li className="flex items-center gap-2">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-                Anantapur · Tiptur · Vijayawada · Guntur · Hyderabad
-              </li>
+              {info.whatsapp&&<li><a className="font-medium text-cream/85 underline-offset-4 hover:underline" href={whatsappLink(info.whatsapp)} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a></li>}
+              {info.address&&<li className="flex items-start gap-2"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true"/><div><span className="font-semibold text-cream/85">Store address</span><address className="not-italic">{info.address}</address></div></li>}
+              {info.hours&&<li className="flex items-start gap-2"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true"/><div><span className="font-semibold text-cream/85">Store hours</span><p>{info.hours}</p></div></li>}
             </ul>
           </div>
 
@@ -117,6 +116,7 @@ export function Footer({info=PREVIEW_STORE,navigation}:{info?:PublicStore;naviga
           </div>
         </div>
 
+        {(info.gstin||info.fssai)&&<section aria-label="Business registration details" className="flex flex-wrap items-center justify-center gap-6 border-b border-gold/15 py-6"><div>{info.gstin&&<p className="text-sm text-cream/90"><span className="font-semibold">GSTIN:</span> <span className="font-mono">{info.gstin}</span></p>}</div>{info.fssai&&<div className="flex flex-wrap items-center justify-center gap-3"><img src={asset("/brand/fssai-mark.webp")} alt="FSSAI logo" width={90} height={45} className="h-[45px] w-[90px] rounded bg-white p-1 object-contain"/><div><p className="text-xs font-semibold text-cream/70">FSSAI Licence Number</p><p className="font-mono text-sm text-cream/95">{info.fssai}</p></div></div>}</section>}
         {/* engraved centre crest */}
         <div className="flex flex-col items-center gap-3 border-b border-gold/12 py-7">
           <img

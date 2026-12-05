@@ -4,6 +4,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import {publicUrl,seoRobots} from "@/lib/seo";
 import { DEFAULT_SETTINGS, getSettings } from "@/lib/server/settings";
+import {Footer} from "@/components/store/footer";
+import {WhatsAppFab} from "@/components/store/whatsapp-fab";
+import {PREVIEW_STORE,publicStore} from "@/lib/public-store";
 
 export const revalidate = 300;
 
@@ -51,8 +54,9 @@ export default async function PolicyPage({
     (settings.policies as Record<string, string>)[meta.key] ??
     "This policy is being updated. Please contact support for details.";
 
+  const info=preview?PREVIEW_STORE:publicStore(settings);
   return (
-    <main className="min-h-screen bg-cream text-forest">
+    <><main className="min-h-screen bg-cream text-forest">
       <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
         <Link
           href="/"
@@ -92,6 +96,6 @@ export default async function PolicyPage({
           </a>
         </p>
       </div>
-    </main>
+    </main><Footer info={info} navigation={[{href:"/#shop",label:"Shop"},{href:"/#faq",label:"FAQ"}]}/><WhatsAppFab number={info.whatsapp}/></>
   );
 }
