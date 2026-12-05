@@ -16,10 +16,10 @@ import { Stars } from "./stars";
 import type { Pack, Product } from "@/lib/types";
 import {packPurchasable} from "@/lib/catalogue-discovery";
 
-function ProductCard({ product }: { product: Product }) {
+function ProductCard({ product, preferredPackId,compact=false }: { product: Product;preferredPackId?:string;compact?:boolean }) {
   const add = useCart((s) => s.add);
   const openProduct = useUI((s) => s.openProduct);
-  const [packIdx, setPackIdx] = React.useState(0);
+  const [packIdx, setPackIdx] = React.useState(()=>Math.max(0,product.packs.findIndex(p=>p.id===preferredPackId)));
   const [adding, setAdding] = React.useState(false);
   const pack: Pack | undefined = product.packs[packIdx] ?? product.packs[0];
   const rating = React.useMemo(() => ratingFor(product.slug), [product.slug]);
@@ -48,8 +48,8 @@ function ProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <article className="card-gold group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_10px_26px_-18px_rgba(59,44,24,0.4)]">
-      <div className="relative aspect-square overflow-hidden bg-sand">
+    <article className={"card-gold group relative flex h-full min-w-0 overflow-hidden rounded-xl border border-border bg-card "+(compact?"flex-row":"flex-col")}>
+      <div className={"relative overflow-hidden bg-sand "+(compact?"w-[34%] min-w-[96px] shrink-0 self-stretch":"aspect-square")}>
         <button
           type="button"
           className="absolute inset-0 h-full w-full cursor-pointer"
@@ -61,7 +61,7 @@ function ProductCard({ product }: { product: Product }) {
             alt={`${product.name} — ${product.material ?? "natural"} ${
               product.source ? `from ${product.source}` : ""
             }`}
-            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+            className="h-full w-full object-contain transition-transform duration-300 motion-safe:group-hover:scale-[1.025]"
             loading="lazy"
           />
         </button>
@@ -95,13 +95,13 @@ function ProductCard({ product }: { product: Product }) {
           type="button"
           onClick={() => openProduct(product.slug)}
           aria-label={`Quick view ${product.name}`}
-          className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full border border-gold/40 bg-espresso/85 text-gold-light shadow-md backdrop-blur-sm transition-all duration-300 hover:scale-110 hover:border-gold hover:bg-espresso"
+          className="absolute bottom-2 right-2 flex h-10 w-10 items-center justify-center rounded-full border border-gold/40 bg-espresso/85 text-gold-light shadow-md backdrop-blur-sm transition-all duration-300 hover:scale-110 hover:border-gold hover:bg-espresso"
         >
           <Eye className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-4">
         <h3 className="font-display text-[1.05rem] font-semibold leading-snug text-forest">
           <Link className="cursor-pointer text-left transition-colors hover:text-leaf-dark" href={"/products/"+encodeURIComponent(product.slug)}>{product.name}</Link>
         </h3>
@@ -151,7 +151,7 @@ function ProductCard({ product }: { product: Product }) {
         </div>
 
         <div className="mt-auto pt-3.5">
-          <div className="flex items-end justify-between gap-2">
+          <div className="flex flex-wrap items-end justify-between gap-2">
             <div className="flex flex-col">
               <span className="font-display text-lg font-semibold leading-none text-forest">
                 {formatINR(pack.price)}

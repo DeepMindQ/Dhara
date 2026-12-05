@@ -14,6 +14,8 @@ export function SearchBox() {
   const openProduct = useUI((s) => s.openProduct);
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const products = useProductStore(s => s.items);
+  const resultRef=React.useRef<HTMLUListElement>(null);
+  React.useEffect(()=>{if(!open)return;const close=(e:PointerEvent)=>{if(!wrapRef.current?.contains(e.target as Node))setOpen(false);};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[open]);
 
   const results = React.useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -46,7 +48,8 @@ export function SearchBox() {
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
             if (e.key === "Escape") setOpen(false);
-            if (e.key === "Enter" && results[0]) pick(results[0].slug);
+            if (e.key === "Enter" && results[0]) {e.preventDefault();pick(results[0].slug);}
+            if(e.key==="ArrowDown"&&results.length){e.preventDefault();setOpen(true);requestAnimationFrame(()=>resultRef.current?.querySelector("button")?.focus());}
           }}
           className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-gold/60 focus:outline-none focus:ring-2 focus:ring-ring/20"
         />
@@ -67,14 +70,7 @@ export function SearchBox() {
 
       {open && q.trim().length >= 2 && (
         <>
-          <button
-            type="button"
-            aria-hidden="true"
-            tabIndex={-1}
-            className="fixed inset-0 z-40 cursor-default"
-            onClick={() => setOpen(false)}
-          />
-          <ul className="absolute left-0 right-0 top-12 z-50 max-h-[min(65vh,28rem)] overflow-y-auto rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
+          <ul ref={resultRef} aria-label="Matching products" onKeyDown={e=>{if(e.key==="Escape"){setOpen(false);wrapRef.current?.querySelector("input")?.focus();}if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const list=[...e.currentTarget.querySelectorAll("button")],i=list.indexOf(document.activeElement as HTMLButtonElement);list[(i+(e.key==="ArrowDown"?1:-1)+list.length)%list.length]?.focus();}}} className="absolute left-0 right-0 top-12 z-50 max-h-[min(65vh,28rem)] overflow-y-auto rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
             {!results.length && <li className="px-4 py-3 text-sm text-muted-foreground">No matching products</li>}
             {results.map((c) => {
               return (
@@ -92,14 +88,14 @@ export function SearchBox() {
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[0.82rem] font-semibold text-forest">
-                        {c.name}
+                        {highlightName(c.name,q)}
                       </span>
                       <span className="block truncate text-[0.66rem] text-muted-foreground">
                         {c.tagline || c.categoryLabel || c.category}
                       </span>
                     </span>
                     <span className="shrink-0 text-[0.72rem] font-bold text-leaf-dark">
-                      from {formatINR(lowestPackPrice(c))}
+                      {c.packs.length?"from "+formatINR(lowestPackPrice(c)):"No packs"}
                     </span>
                   </button>
                 </li>
@@ -110,4 +106,11 @@ export function SearchBox() {
       )}
     </div>
   );
+}
+
+function highlightName(name:string,q:string){
+ const terms=q.trim().split(/\s+/).filter(Boolean).map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
+ if(!terms.length)return name;
+ const re=new RegExp("("+terms.join("|")+")","gi");
+ return name.split(re).map((part,i)=>i%2?<mark key={i} className="rounded-sm bg-accent text-forest">{part}</mark>:part);
 }
