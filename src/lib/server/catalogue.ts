@@ -1,17 +1,19 @@
+import {cache} from "react";
 import {connection} from "next/server";
 import { CATALOG } from "@/lib/catalog";
 import type { Product } from "@/lib/types";
 
 // Two operating modes:
 // - Static export (optional dev artifact): the bundled catalog is used.
-// - Server mode (Vercel production): the catalog lives in the database, so
+// - Server mode (GoDaddy production): the catalog lives in the database, so
 //   admin edits go live; pack stock is the real FEFO-eligible batch
 //   inventory, and food-label fields (ingredients/allergens) are included.
 const isPagesExport = process.env.PAGES_EXPORT === "1";
 
 const fallback: Product[] = CATALOG.map((c) => ({ ...c, id: c.slug }));
 
-export async function getProducts(strict = false): Promise<Product[]> {
+// React cache is request-scoped for server rendering, not a cross-request stock cache.
+export const getProducts=cache(async function getProducts(strict = false): Promise<Product[]> {
   if (isPagesExport) return fallback;
   // Commercial catalogue must never be generated against the build database.
   // Keep the dynamic-render signal outside the DB error handler.
@@ -27,8 +29,7 @@ export async function getProducts(strict = false): Promise<Product[]> {
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     });
     if (rows.length === 0) return [];
-    const categoryRows=await db.productCategory.findMany();const categoryMap=new Map(categoryRows.map(c=>[c.key,c]));
-    const settings = await getSettings();
+    const [categoryRows,settings]=await Promise.all([db.productCategory.findMany(),getSettings()]);const categoryMap=new Map(categoryRows.map(c=>[c.key,c]));
     const availability = await packAvailability(
       rows.map((r) => r.id),
       settings.minShelfLifeDays
@@ -67,5 +68,4 @@ export async function getProducts(strict = false): Promise<Product[]> {
     // Fail closed: no unverified catalogue on commercial server.
     return [];
   }
-}
-
+});
