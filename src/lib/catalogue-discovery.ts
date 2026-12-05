@@ -14,6 +14,14 @@ export function rankedCatalogueSearch(products:Product[],query:string){const nee
 export function lowestPackPrice(p:Product){return p.packs.length?Math.min(...p.packs.map(pk=>pk.price)):0;}
 export function packPurchasable(pack:Pack|undefined,commercial:boolean){return Boolean(pack&&(!commercial&&pack.stock===undefined||typeof pack.stock==="number"&&Number.isFinite(pack.stock)&&pack.stock>0));}
 
+/** For editorial and search surfaces, never advertise an unavailable pack as the current starting price. */
+export function cataloguePriceEvidence(product:Product,commercial:boolean){
+ const priced=product.packs.filter(pk=>Number.isFinite(pk.price)&&pk.price>0);
+ const available=priced.filter(pk=>packPurchasable(pk,commercial));
+ const lowest=(packs:Pack[])=>packs.reduce<Pack|undefined>((best,pk)=>!best||pk.price<best.price?pk:best,undefined);
+ return {pack:lowest(available)??lowest(priced),available:available.length>0};
+}
+
 export type BrowseFilters={category:string;query:string;availableOnly:boolean;sort:CatalogueSort;source:string;packLabel?:string;min:string;max:string;view:"grid"|"compact"};
 export const DEFAULT_BROWSE:BrowseFilters={category:"all",query:"",availableOnly:false,sort:"recommended",source:"",packLabel:"",min:"",max:"",view:"grid"};
 export function restoreBrowse(raw:string|null):BrowseFilters{
@@ -26,11 +34,12 @@ export function restoreBrowse(raw:string|null):BrowseFilters{
 export function priceBounds(min:string,max:string){const floor=min===""?0:Number(min),ceiling=max===""?Infinity:Number(max);return {floor,ceiling,valid:Number.isFinite(floor)&&floor>=0&&ceiling>=floor&&(max===""||Number.isFinite(ceiling))};}
 export function matchingPacks(p:Product,f:BrowseFilters,commercial:boolean){
  const {floor,ceiling,valid}=priceBounds(f.min,f.max);
- if(!valid||(f.category!=="all"&&p.category!==f.category)||(f.source&&p.source!==f.source)||!catalogueMatches(p,f.query))return [];
+ if(!valid||(f.category!=="all"&&p.category!==f.category)||(f.source&&p.source!==f.source)||(f.query.trim()&&!rankedCatalogueSearch([p],f.query).length))return [];
  return p.packs.filter(pk=>Number.isFinite(pk.price)&&pk.price>=floor&&pk.price<=ceiling&&(!f.packLabel||(pk.sub||pk.label)===f.packLabel)&&(!f.availableOnly||packPurchasable(pk,commercial)));
 }
 export function browseProducts(products:Product[],f:BrowseFilters,commercial:boolean){
- const rows=products.flatMap(product=>{const packs=matchingPacks(product,f,commercial);return packs.length?[{product,packs,price:Math.min(...packs.map(pk=>pk.price))}]:[];});
+ const candidates=f.query.trim()?rankedCatalogueSearch(products,f.query):products;
+ const rows=candidates.flatMap(product=>{const packs=matchingPacks(product,{...f,query:""},commercial);return packs.length?[{product,packs,price:Math.min(...packs.map(pk=>pk.price))}]:[];});
  if(f.sort==="price-asc")rows.sort((a,b)=>a.price-b.price||a.product.name.localeCompare(b.product.name));
  if(f.sort==="price-desc")rows.sort((a,b)=>b.price-a.price||a.product.name.localeCompare(b.product.name));
  if(f.sort==="name")rows.sort((a,b)=>a.product.name.localeCompare(b.product.name));
