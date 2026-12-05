@@ -54,7 +54,7 @@ export function Storefront({ products,analyticsId="",firstParty=false,info=PREVI
   return (
     <div className="flex min-h-screen flex-col">
       <Header announcement={content?.announcement} hasBundles={bundles.length>0} navigation={navigation} deliveryNote={info.deliveryNote}/>
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 scroll-mt-44">
         <Hero products={products} info={info} title={content?.heroTitle} description={content?.heroDescription} image={website?.heroImage} showStory={sectionEnabled("story")}/>
         {content?.campaign&&<section aria-label="Current promotion" className="mx-auto my-4 max-w-7xl rounded-xl border border-leaf/30 bg-accent p-5"><h2 className="text-xl font-semibold">{content.campaign.title}</h2><p className="mt-2">{content.campaign.description}</p><p className="mt-2 text-sm">Use coupon <strong className="font-mono">{content.campaign.code}</strong> at checkout. Eligibility and limits apply.</p><a href="#shop" className="mt-2 inline-block underline">Shop now</a></section>}
         {banners.length>0&&<section aria-label="Featured banners" className="mx-auto grid max-w-7xl gap-4 px-4 py-5 sm:grid-cols-2">{banners.map(b=><PublishedBanner key={b.id} banner={b}/>)}</section>}

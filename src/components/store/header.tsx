@@ -35,7 +35,7 @@ const NAV = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export function Header({announcement="Explore our farm staples",hasBundles=false,navigation,deliveryNote="Delivery options confirmed at checkout",homeHref="#top"}:{announcement?:string;hasBundles?:boolean;navigation?:{href:string;label:string}[];deliveryNote?:string;homeHref?:string}) {
+export function Header({announcement="Explore our farm staples",hasBundles=false,navigation,deliveryNote="Delivery options confirmed at checkout",homeHref="#top",skipTarget="#main-content"}:{announcement?:string;hasBundles?:boolean;navigation?:{href:string;label:string}[];deliveryNote?:string;homeHref?:string;skipTarget?:string}) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -50,6 +50,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
 
   return (
     <>
+      <a href={skipTarget} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:border focus:bg-card focus:px-4 focus:py-3 focus:text-foreground">Skip to main content</a>
       {/* walnut announcement band — the first wood anchor */}
       <div className="relative bg-espresso-deep px-4 py-1.5 text-center">
         <div
@@ -151,10 +152,11 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
                     <Menu className="h-5 w-5" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
-                  {(navigation??NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles))).map((n) => (
+                <DropdownMenuContent align="end" className="max-h-[65dvh] w-56 overflow-y-auto">
+                  {mounted&&<DropdownMenuItem className="min-h-11 sm:hidden" onSelect={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"Switch to light mode":"Switch to dark mode"}</DropdownMenuItem>}
+                  {(navigation??NAV.filter(n=>n.href!=="#reviews"&&(!BACKEND_ON||n.href!=="#bundles"||hasBundles))).map((n) => (
                     <DropdownMenuItem key={n.href} asChild>
-                      <a href={n.href} className="w-full text-sm">
+                      <a href={n.href} className="flex min-h-11 w-full items-center text-sm">
                         {n.label}
                       </a>
                     </DropdownMenuItem>
@@ -165,7 +167,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
           </div>
         </div>
           <nav className="mx-auto hidden max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-border/70 px-4 py-1 lg:flex" aria-label="Main">
-            {(navigation??NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles))).map((n) => (
+            {(navigation??NAV.filter(n=>n.href!=="#reviews"&&(!BACKEND_ON||n.href!=="#bundles"||hasBundles))).map((n) => (
               <a
                 key={n.href}
                 href={n.href}

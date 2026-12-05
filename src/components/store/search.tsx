@@ -15,6 +15,7 @@ export function SearchBox() {
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const products = useProductStore(s => s.items);
   const resultRef=React.useRef<HTMLUListElement>(null);
+  const resultId=React.useId();
   React.useEffect(()=>{if(!open)return;const close=(e:PointerEvent)=>{if(!wrapRef.current?.contains(e.target as Node))setOpen(false);};document.addEventListener("pointerdown",close);return()=>document.removeEventListener("pointerdown",close);},[open]);
 
   const results = React.useMemo(() => {
@@ -30,7 +31,7 @@ export function SearchBox() {
   };
 
   return (
-    <div ref={wrapRef} className="relative w-full min-w-0 lg:max-w-xl">
+    <div ref={wrapRef} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setOpen(false);}} className="relative w-full min-w-0 lg:max-w-xl">
       <div className="relative">
         <Search
           className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -41,6 +42,8 @@ export function SearchBox() {
           value={q}
           placeholder="Search oils, ghee, honey…"
           aria-label="Search products"
+          aria-controls={open&&q.trim().length>=2?resultId:undefined}
+          maxLength={120}
           onChange={(e) => {
             setQ(e.target.value);
             setOpen(true);
@@ -48,7 +51,7 @@ export function SearchBox() {
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
             if (e.key === "Escape") setOpen(false);
-            if (e.key === "Enter" && results[0]) {e.preventDefault();pick(results[0].slug);}
+            if (e.key === "Enter" && open && results[0]) {e.preventDefault();pick(results[0].slug);}
             if(e.key==="ArrowDown"&&results.length){e.preventDefault();setOpen(true);requestAnimationFrame(()=>resultRef.current?.querySelector("button")?.focus());}
           }}
           className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-gold/60 focus:outline-none focus:ring-2 focus:ring-ring/20"
@@ -59,7 +62,7 @@ export function SearchBox() {
             aria-label="Clear search"
             onClick={() => {
               setQ("");
-              setOpen(false);
+              wrapRef.current?.querySelector("input")?.focus();setOpen(false);
             }}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:text-foreground"
           >
@@ -70,7 +73,7 @@ export function SearchBox() {
 
       {open && q.trim().length >= 2 && (
         <>
-          <ul ref={resultRef} aria-label="Matching products" onKeyDown={e=>{if(e.key==="Escape"){setOpen(false);wrapRef.current?.querySelector("input")?.focus();}if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const list=[...e.currentTarget.querySelectorAll("button")],i=list.indexOf(document.activeElement as HTMLButtonElement);list[(i+(e.key==="ArrowDown"?1:-1)+list.length)%list.length]?.focus();}}} className="absolute left-0 right-0 top-12 z-50 max-h-[min(65vh,28rem)] overflow-y-auto rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
+          <ul id={resultId} ref={resultRef} aria-label="Matching products" onKeyDown={e=>{if(e.key==="Escape"){wrapRef.current?.querySelector("input")?.focus();setOpen(false);}if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const list=[...e.currentTarget.querySelectorAll("button")],i=list.indexOf(document.activeElement as HTMLButtonElement);list[(i+(e.key==="ArrowDown"?1:-1)+list.length)%list.length]?.focus();}}} className="absolute left-0 right-0 top-12 z-50 max-h-[min(65vh,28rem)] overflow-y-auto rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
             {!results.length && <li className="px-4 py-3 text-sm text-muted-foreground">No matching products</li>}
             {results.map((c) => {
               return (
