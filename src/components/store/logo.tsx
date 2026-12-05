@@ -65,9 +65,9 @@ export function OfficialLogo({className,priority=false,surface="theme"}:{classNa
 
 /** Header-only horizontal lockup. Build-generated from the approved
  * theme PNGs; the footer and account dialogs retain their stacked marks. */
-export function HeaderLogo(){
+export function HeaderLogo({compact=false}:{compact?:boolean}={}){
  const available=process.env.NEXT_PUBLIC_DHARA_HEADER_LOGOS==="1";
- const size="block w-[min(44vw,176px)] max-w-full sm:w-[200px] lg:w-[236px]";
+ const size=cn("block w-[min(44vw,176px)] max-w-full",compact?"sm:w-[180px] lg:w-[192px]":"sm:w-[200px] lg:w-[236px]");
  if(!available)return <OfficialLogo priority className="w-[64px] sm:w-[70px]"/>;
  const shared={width:960,height:252,loading:"eager" as const,decoding:"async" as const,"data-brand-artwork":"official","data-brand-layout":"horizontal"};
  return <span className={size} data-header-logo="horizontal">
