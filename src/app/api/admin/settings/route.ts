@@ -7,6 +7,7 @@ import { getSettings, saveSettings, type StoreSettings } from "@/lib/server/sett
 import {measurementPattern} from "@/lib/analytics-policy";
 import {verificationPattern} from "@/lib/search-settings";
 import { z } from "zod";
+import {validDeliveryPolicy} from "@/lib/server/serviceability";
 
 export async function GET() {
   return guarded(async () => {
@@ -25,17 +26,18 @@ const schema = z.object({
   bingVerification:z.string().trim().regex(verificationPattern).optional(),
   companyName: z.string().trim().min(2).max(80).optional(),
   companyAddress: z.string().trim().min(2).max(200).optional(),
+  storeHours:z.string().trim().max(160).optional(),
   companyPhone: z.string().trim().max(20).optional(),
   companyEmail: z.string().trim().email().optional(),
   dispatchAddress:z.string().trim().max(300).optional(),
   dispatchPhone:z.string().trim().max(20).optional(),
   gstin: z.string().trim().max(20).optional(),
   cin: z.string().trim().max(30).optional(),
-  fssai: z.string().trim().max(30).optional(),
+  fssai: z.string().trim().regex(/^(?:\d{14})?$/,"Enter a 14-digit FSSAI licence number").optional(),
   freeShippingThreshold: z.number().int().min(0).max(100000).optional(),
   shippingFee: z.number().int().min(0).max(1000).optional(),
   codEnabled: z.boolean().optional(),
-  deliveryPinPrefixes: z.string().max(4000).refine(v=>v.trim()==="" || v.split(",").every(p=>/^[1-9]\d{2,5}$/.test(p.trim())),"Enter comma-separated PIN prefixes (3–6 digits)").optional(),
+  deliveryPinPrefixes: z.string().trim().max(4000).refine(validDeliveryPolicy,"Choose a delivery coverage mode or enter comma-separated PIN prefixes (3–6 digits)").optional(),
   deliverySlaDays: z.number().int().min(1).max(30).optional(),
   returnWindowDays: z.number().int().min(1).max(30).optional(),
   minShelfLifeDays: z.number().int().min(0).max(365).optional(),

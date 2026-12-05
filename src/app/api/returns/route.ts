@@ -9,6 +9,7 @@ import { ownedPhotoRefs, readUploadBody, storePhoto } from "@/lib/server/attachm
 import {itemReturnValue} from "@/lib/server/bundle-accounting";
 import { allocateReturn } from "@/lib/server/return-allocation";
 import { getSettings } from "@/lib/server/settings";
+import {withinReturnWindow,ACTIVE_RETURN_STATES} from "@/lib/return-policy";
 import { env } from "@/lib/env";
 import { randomUUID } from "node:crypto";
 import {sumPaise,proratedReturnPaise} from "@/lib/money";
@@ -79,8 +80,8 @@ export async function POST(req: Request) {
       const order=await tx.order.findFirst({where:{id:input.orderId,userId:user.id},include:{items:true}});
       if(!order)throw json({error:"Order not found"},404);
       if(order.status!=="delivered")throw json({error:"Returns can be raised after delivery"},409);
-      if((env.isProduction&&!order.deliveredAt)||(order.deliveredAt&&Date.now()-+order.deliveredAt>settings.returnWindowDays*86400000))throw json({error:"Return window closed or delivery date unavailable; contact support"},409);
-      if(await tx.returnRequest.findFirst({where:{orderId:order.id,status:{in:["requested","approved","picked_up","replacement_shipped"]}}}))throw json({error:"A request for this order is already open"},409);
+      if(!withinReturnWindow(order.status,order.deliveredAt,settings.returnWindowDays,env.isProduction))throw json({error:"Return window closed or delivery date unavailable; contact support"},409);
+      if(await tx.returnRequest.findFirst({where:{orderId:order.id,status:{in:ACTIVE_RETURN_STATES}}}))throw json({error:"A request for this order is already open"},409);
       let allocations;
       try{allocations=allocateReturn(order.items,input.items);}catch(e){throw json({error:(e as Error).message},400);}
       const gross=sumPaise(allocations.map(x=>x.gross))/100;

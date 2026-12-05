@@ -91,3 +91,8 @@ tool-results/
 *.db-wal
 *.db-journal
 /.build-excluded/
+
+# Deterministically generated from the committed approved transparent masters.
+/public/brand/dhara-header-light.webp
+/public/brand/dhara-header-dark.webp
+/public/brand/dhara-header-*.webp.tmp

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toolbar, EmptyRow, Loading, api, rupees, fmtDay } from "./shared";
 import { Plus, TicketPercent, Trash2 } from "lucide-react";
+import {couponStatus, type CouponStatus} from "@/lib/coupon-status";
 
 type Coupon = {
   id: string;
@@ -35,6 +36,9 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
   const [categories,setCategories]=React.useState<string[]>([]);
   const [q, setQ] = React.useState("");
   const [loading, setLoading] = React.useState(true);
+  const [error,setError]=React.useState(false);
+  const [status,setStatus]=React.useState<CouponStatus|"all">("all");
+  const sequence=React.useRef(0);
   const [editing,setEditing]=React.useState<string|null>(null);
   const [open, setOpen] = React.useState(false);
   const [form, setForm] = React.useState({
@@ -55,20 +59,20 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
   React.useEffect(()=>{if(!open||!privateOffer||customerSearch.trim().length<2){setCustomerChoices([]);return;}let alive=true;const timer=window.setTimeout(()=>{void request<{customers?:{id:string;name:string;email:string}[]}>(`/api/admin/coupons?customerSearch=${encodeURIComponent(customerSearch.trim())}`).then(r=>{if(alive)setCustomerChoices(r.data.customers??[]);}).catch(()=>{if(alive)setCustomerChoices([]);});},250);return()=>{alive=false;window.clearTimeout(timer);};},[open,privateOffer,customerSearch,request]);
 
   const load = React.useCallback(async () => {
-    setLoading(true);
-    const { data } = await request<{ coupons: Coupon[];products:{id:string;name:string;category:string}[];categories:string[] }>(`/api/admin/coupons?q=${encodeURIComponent(q)}`);
-    setRows(data.coupons ?? []);setProducts(data.products??[]);setCategories(data.categories??[]);
-    setLoading(false);
+    const seq=++sequence.current;setLoading(true);setError(false);
+    try{const {ok,data}=await request<{ coupons: Coupon[];products:{id:string;name:string;category:string}[];categories:string[] }>(`/api/admin/coupons?q=${encodeURIComponent(q)}`);if(seq!==sequence.current)return;if(!ok||!Array.isArray(data.coupons))throw Error();setRows(data.coupons);setProducts(data.products??[]);setCategories(data.categories??[]);}catch{if(seq===sequence.current)setError(true);}finally{if(seq===sequence.current)setLoading(false);}
   }, [q,request]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
-    return () => window.clearTimeout(t);
+    return () => {window.clearTimeout(t);sequence.current++;};
   }, [load, q]);
 
   const create = async () => {
+    if(busy)return;
     if(privateOffer&&!eligibleIds.length){toast.error("Select at least one eligible customer");return;}
     setBusy(true);
+    try{
     const { ok, data } = await request<{ error?: string }>(editing?"/api/admin/coupons?id="+editing:"/api/admin/coupons", {
       method: editing?"PATCH":"POST",
       headers: { "content-type": "application/json" },
@@ -85,16 +89,18 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
         minDeliveredOrders:Number(minDeliveries||0),eligibleCustomerIds:privateOffer?eligibleIds:[],audience:form.audience,perCustomerLimit:form.perCustomerLimit?Number(form.perCustomerLimit):null,eligibleCategory:form.eligibleCategory||null,eligibleProductId:form.eligibleProductId||null,
       }),
     });
-    setBusy(false);
     if (ok) {
       toast.success(editing?"Coupon updated":"Coupon created");
       setOpen(false);
       void load();
-    } else toast.error(data.error ?? "Could not create the coupon");
+    } else toast.error(data.error ?? "Could not save the coupon");
+    }catch{toast.error("Connection interrupted. Refresh the coupon register before retrying.");}finally{setBusy(false);}
   };
+  const asOf=Date.now();const visible=rows.filter(c=>status==="all"||couponStatus(c,asOf)===status);
 
   return (
     <div className="space-y-3">
+      {!loading&&!error&&<div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{(["active","scheduled","expired","exhausted","paused"] as const).map(s=><button type="button" key={s} aria-pressed={status===s} onClick={()=>setStatus(v=>v===s?"all":s)} className="rd15-kpi rounded-lg border bg-card p-3 text-left capitalize"><p className="text-xs text-muted-foreground">{s}</p><p className="text-xl font-semibold tabular-nums">{rows.filter(c=>couponStatus(c,asOf)===s).length}</p></button>)}</div>}
       <Toolbar
         q={q}
         setQ={setQ}
@@ -106,10 +112,11 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
           </Button>
         }
       />
-      {loading ? (
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><label>Coupon status <select aria-label="Coupon status" className="rounded border bg-card p-2 capitalize" value={status} onChange={e=>setStatus(e.target.value as CouponStatus|"all")}>{["all","active","scheduled","expired","exhausted","paused"].map(s=><option key={s}>{s}</option>)}</select></label><Button size="sm" variant="outline" onClick={()=>void load()}>Refresh</Button></div>
+      {error?<div role="alert" className="rounded border p-4">Coupon data unavailable. Refresh before making changes.</div>:loading ? (
         <Loading />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+        <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -123,10 +130,10 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 ? (
-                <EmptyRow colSpan={7} text="No coupons yet." />
+              {visible.length === 0 ? (
+                <EmptyRow colSpan={7} text="No matching coupons." />
               ) : (
-                rows.map((c) => (
+                visible.map((c) => (
                   <tr key={c.id} className="border-b border-border/40 last:border-0">
                     <td className="px-4 py-2.5">
                       <span className="flex items-center gap-1.5 font-mono font-bold text-forest">
@@ -151,10 +158,10 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
                     <td className="px-4 py-2.5">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          c.active ? "bg-leaf/15 text-leaf-dark" : "bg-espresso/10 text-forest/60"
+                          couponStatus(c,asOf)==="active" ? "bg-leaf/15 text-leaf-dark" : "bg-espresso/10 text-forest/60"
                         }`}
                       >
-                        {c.active ? "active" : "off"}
+                        {couponStatus(c,asOf)}
                       </span>
                     </td>
                     <td className="px-4 py-2.5">
@@ -208,7 +215,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
 
       {open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
-          <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto rounded-2xl bg-background">
+          <DialogContent className="rd15-editor max-h-[90dvh] max-w-lg overflow-y-auto rounded-2xl bg-background">
             <DialogHeader>
               <DialogTitle className="font-display text-lg text-forest">{editing?"Edit coupon":"New coupon"}</DialogTitle>
             </DialogHeader>

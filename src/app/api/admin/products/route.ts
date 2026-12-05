@@ -1,25 +1,30 @@
 // Product management (Section 2): list with pagination/search + create.
 import { db } from "@/lib/db";
+import {canReadPackCost,publicPacks,savePackCosts} from "@/lib/server/pack-costs";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { z } from "zod";
 import {validPacks} from "@/lib/catalogue-admin";
 import {validMoney} from "@/lib/money";
 import type { Prisma } from "@prisma/client";
+import { packAvailability } from "@/lib/server/inventory";
+import { getSettings } from "@/lib/server/settings";
+import type {Pack} from "@/lib/types";
 import {catalogueLock,ensureCategory,validateCatalogueMedia,gallerySchema,imagePath} from "@/lib/server/catalogue-management";
 
 export async function GET(req: Request) {
   return guarded(async () => {
-    await requireRole("products", "view");
+    const actor=await requireRole("products", "view");
     const url = new URL(req.url);
     const q = url.searchParams.get("q")?.trim() ?? "";
     const category = url.searchParams.get("category") ?? "";
     const active = url.searchParams.get("active") ?? "";
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-    const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 50)));
+    const pagination=z.object({page:z.coerce.number().int().min(1).max(100000),pageSize:z.coerce.number().int().min(5).max(100)}).safeParse({page:url.searchParams.get("page")??1,pageSize:url.searchParams.get("pageSize")??50});
+    if(!pagination.success||q.length>120||category.length>80||!["","all","active","inactive"].includes(active))return json({error:"Invalid catalogue filters"},400);
+    const {page,pageSize}=pagination.data;
 
     const where: Prisma.ProductWhereInput = {
-      ...(q ? { name: { contains: q } } : {}),
+      ...(q ? { OR: [{name:{contains:q,mode:"insensitive"}},{slug:{contains:q,mode:"insensitive"}},{source:{contains:q,mode:"insensitive"}},{tagline:{contains:q,mode:"insensitive"}}] } : {}),
       ...(category && category !== "all" ? { category } : {}),
       ...(active === "active" ? { isActive: true } : active === "inactive" ? { isActive: false } : {}),
     };
@@ -35,8 +40,11 @@ export async function GET(req: Request) {
       db.product.groupBy({ by: ["category"], _count: { category: true } }),
     ]);
 
+    const settings=await getSettings();
+    const availability=await packAvailability(products.map(p=>p.id),settings.minShelfLifeDays);
+    const costs=canReadPackCost(actor)?await db.productPackCost.findMany({where:{productId:{in:products.map(p=>p.id)}}}):null;
     return json({
-      products: products.map((p) => ({ ...p, packs: JSON.parse(p.packs) })),
+      products: products.map((p) => ({ ...p, packs: JSON.parse(p.packs), ...(costs?{costByPack:Object.fromEntries(costs.filter(c=>c.productId===p.id).map(c=>[c.packId,c.unitCostPaise]))}:{}), stockByPack:Object.fromEntries((JSON.parse(p.packs) as Pack[]).map(pk=>[pk.id,p.isActive?(availability.get(p.id+":"+pk.id)??0):0])) })),
       total,
       page,
       pageSize,
@@ -53,6 +61,7 @@ const packSchema = z.object({
   perUnit: z.string().trim().max(40).optional(),
   sku: z.string().trim().max(40).optional(),
   mrp: z.number().min(1).max(100000).refine(validMoney,"Use at most two decimal places").optional(),
+  costPaise:z.number().int().min(0).max(10000000).nullable().optional(),
   stock: z.number().int().min(0).max(100000).optional(),
 });
 
@@ -107,7 +116,7 @@ export async function POST(req: Request) {
         isActive: input.isActive,
         taxRate: input.taxRate,
         sortOrder: input.sortOrder,
-        packs: JSON.stringify(input.packs),
+        packs: JSON.stringify(publicPacks(input.packs)),
         ingredients: input.ingredients || null,
         allergens: input.allergens || null,
         storageNote: input.storageNote || null,
@@ -116,8 +125,9 @@ export async function POST(req: Request) {
         fssaiLicence: input.fssaiLicence || null,
       },
     });
+    await savePackCosts(tx,actor,product.id,input.packs);
     await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"product.create",entity:"product",entityId:product.id,after:JSON.stringify({name:input.name,slug})}});
-    return json({ product: { ...product, packs: input.packs } }, 201);
+    return json({ product: { ...product, packs: publicPacks(input.packs),costByPack:Object.fromEntries(input.packs.filter(pk=>pk.costPaise!==undefined).map(pk=>[pk.id,pk.costPaise])) } }, 201);
     });
   });
 }

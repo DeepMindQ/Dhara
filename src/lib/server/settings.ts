@@ -2,6 +2,7 @@
 // Setting table as JSON. All values editable from the admin Settings module.
 import {DEFAULT_SEARCH} from "@/lib/search-settings";
 import { db } from "@/lib/db";
+import {STORE_IDENTITY,replaceLegacyContact} from "@/lib/store-identity";
 
 export type StoreSettings = {
   analyticsEnabled:boolean;
@@ -13,6 +14,7 @@ export type StoreSettings = {
   merchantFeedApproved: boolean;
   companyName: string;
   companyAddress: string;
+  storeHours: string;
   companyPhone: string;
   companyEmail: string;
   dispatchAddress: string;
@@ -47,14 +49,15 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   analyticsMeasurementId:"",
   merchantFeedApproved: false,
   companyName: "Dhara Naturals",
-  companyAddress: "Farm-direct · Andhra Pradesh & Telangana, India",
-  companyPhone: "+91 90000 00000",
+  companyAddress: STORE_IDENTITY.companyAddress,
+  storeHours: STORE_IDENTITY.storeHours,
+  companyPhone: STORE_IDENTITY.companyPhone,
   companyEmail: "care@dharanaturals.in",
   dispatchAddress: "",
   dispatchPhone: "",
-  gstin: "",
+  gstin: STORE_IDENTITY.gstin,
   cin: "",
-  fssai: "",
+  fssai: STORE_IDENTITY.fssai,
   freeShippingThreshold: 999,
   shippingFee: 59,
   codEnabled: true,
@@ -63,7 +66,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   returnWindowDays: 7,
   minShelfLifeDays: 14,
   supportEmail: "care@dharanatural.com",
-  whatsappNumber: "919000000000",
+  whatsappNumber: STORE_IDENTITY.whatsappNumber,
   policies: {
     returns:
       "Unopened, sealed products can be returned within 7 days of delivery. Because our oils, ghee, honey and jaggery are food items, opened packs cannot be accepted back. To start a return, open your account dashboard, choose the order and select Return or Replace — photographs of the sealed pack help us process requests faster. Once the courier collects the return, a replacement is dispatched or a refund is initiated to your original payment method.",
@@ -84,19 +87,23 @@ export async function getSettings(client:Pick<typeof db,"setting">=db): Promise<
   const row = await client.setting.findUnique({ where: { key: KEY } });
   if (!row) return DEFAULT_SETTINGS;
   try {
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(row.value) as Partial<StoreSettings>) };
+    const stored={ ...DEFAULT_SETTINGS, ...(JSON.parse(row.value) as Partial<StoreSettings>) };
+    return {...stored,...replaceLegacyContact(stored)};
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
 export async function saveSettings(patch: Partial<StoreSettings>): Promise<StoreSettings> {
-  const current = await getSettings();
-  const next = { ...current, ...patch };
-  await db.setting.upsert({
-    where: { key: KEY },
-    update: { value: JSON.stringify(next) },
-    create: { key: KEY, value: JSON.stringify(next) },
+  return db.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"dhara-store-settings"}))`;
+    const current = await getSettings(tx);
+    const next = { ...current, ...patch };
+    await tx.setting.upsert({
+      where: { key: KEY },
+      update: { value: JSON.stringify(next) },
+      create: { key: KEY, value: JSON.stringify(next) },
+    });
+    return next;
   });
-  return next;
 }
