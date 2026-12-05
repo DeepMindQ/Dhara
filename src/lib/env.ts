@@ -35,7 +35,12 @@ const envSchema = z.object({
   ALLOW_PAYMENT_SIMULATION: z.string().optional(),
 });
 
-const parsed = envSchema.safeParse(process.env);
+// GoDaddy injects secrets only when running the compiled application.
+// This marker is scoped to the next build subprocess, never a hosting secret.
+// Importing a module during compilation must not require production credentials.
+// Explicit use of a missing credential still throws, including during build.
+const compiling = process.env.DHARA_BUILD_PHASE === "1" && process.env.NEXT_PHASE === "phase-production-build";
+const parsed = (compiling ? envSchema.partial({DATABASE_URL:true}) : envSchema).safeParse(process.env);
 if (!parsed.success) {
   const issues = parsed.error.issues
     .map((i) => `${i.path.join(".") || "env"}: ${i.message}`)
@@ -50,12 +55,12 @@ const appEnv = e.APP_ENV ?? (isProduction ? "production" : "development");
 // dev fallback allowed outside production so local sessions survive restarts.
 const sessionSecret =
   e.SESSION_SECRET ?? (isProduction ? undefined : "dhara-local-dev-secret-not-for-deployment");
-if (!sessionSecret) {
+if (!compiling && !sessionSecret) {
   throw new Error(
     "SESSION_SECRET is required in production. Generate one with `openssl rand -base64 48` and set it in encrypted hosting environment variables."
   );
 }
-if (isProduction && sessionSecret.length < 32) {
+if (isProduction && sessionSecret && sessionSecret.length < 32) {
   throw new Error("SESSION_SECRET must be at least 32 characters in production.");
 }
 
@@ -63,7 +68,14 @@ export const env = {
   ...e,
   isProduction,
   appEnv,
-  sessionSecret,
+  get DATABASE_URL(): string {
+    if (!e.DATABASE_URL) throw new Error("DATABASE_URL is required at runtime — set the Neon connection string.");
+    return e.DATABASE_URL;
+  },
+  get sessionSecret(): string {
+    if (!sessionSecret) throw new Error("SESSION_SECRET is required at runtime.");
+    return sessionSecret;
+  },
   siteUrl: (e.SITE_URL ?? (isProduction ? "https://dharanatural.com" : "http://localhost:3000")).replace(
     /\/$/,
     ""
