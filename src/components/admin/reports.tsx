@@ -27,7 +27,7 @@ const REPORTS = [
   ["coupons", "Discount & coupon report"],
 ] as const;
 
-type Report = { columns: string[]; rows: Record<string, string | number>[]; summary: string; count: number };
+type Report = { columns: string[]; rows: Record<string, string | number>[]; summary: string; count: number;scope?:{asOf:string;dateBasis:string} };
 
 export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
   const [type, setType] = React.useState<string>("sales");
@@ -37,16 +37,17 @@ export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
   const [report, setReport] = React.useState<Report | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error,setError]=React.useState(false);
+  const sequence=React.useRef(0);
   const [sort, setSort] = React.useState<{ col: string; dir: 1 | -1 } | null>(null);
 
   const load = React.useCallback(async () => {
-    setLoading(true);
+    const seq=++sequence.current;setLoading(true);setError(false);setReport(null);
     const url = `/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}`;
-    try{const {ok,data}=await api<Report>(url);if(!ok)throw Error();setReport(data);setSort(null);setError(false);}catch{setError(true);setReport(null);}finally{setLoading(false);}
+    try{const {ok,data}=await api<Report>(url);if(seq!==sequence.current)return;if(!ok)throw Error();setReport(data);setSort(null);setError(false);}catch{if(seq===sequence.current){setError(true);setReport(null);}}finally{if(seq===sequence.current)setLoading(false);}
   }, [type, granularity, from, to]);
 
   React.useEffect(() => {
-    void load();
+    void load();return()=>{sequence.current++;};
   }, [load]);
 
   const rows = React.useMemo(() => {
@@ -117,6 +118,7 @@ export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
         <Button asChild size="sm" variant="outline"><a href={`/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}&format=xlsx`} download><Download className="mr-1 h-4 w-4"/>Export Excel (.xlsx)</a></Button>
       </div>
 
+      {report?.scope&&<p className="text-xs text-muted-foreground">{report.scope.dateBasis} · As of {new Date(report.scope.asOf).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}. Exports use a fresh snapshot.</p>}
       {report && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <FileBarChart className="h-3.5 w-3.5" aria-hidden />
@@ -143,7 +145,7 @@ export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
                   <tr key={i} className="border-b border-border/40 last:border-0">
                     {report.columns.map((c) => (
                       <td key={c} className="px-4 py-2 text-forest/85">
-                        {typeof r[c] === "number" && /amount|revenue|spent|total|value|price|charges|settlement|discount|net|refund|taxable|cgst|sgst|tax/.test(c)
+                        {typeof r[c] === "number" && !/unknown|count|orders|uses|date|kind/.test(c) && /amount|revenue|spent|total|value|price|charges|bank_credit|settlement|discount|net|refund|taxable|cgst|sgst|tax/.test(c)
                           ? `₹${(r[c] as number).toLocaleString("en-IN")}`
                           : String(r[c] ?? "")}
                       </td>
