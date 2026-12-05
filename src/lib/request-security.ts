@@ -30,3 +30,11 @@ export function requestOriginAllowed(input: {
   if (input.origin === new URL(input.siteUrl).origin || input.origin === input.previewOrigin) return true;
   return !input.production && Boolean(input.host) && input.origin === "http://" + input.host;
 }
+
+/** Enforce a byte limit while streaming, including chunked bodies without Content-Length. */
+export async function boundedRequestText(req:Request,maxBytes:number):Promise<string|null>{
+ const length=req.headers.get("content-length");if(length!==null&&(!/^\d+$/.test(length)||Number(length)>maxBytes))return null;
+ if(!req.body)return "";
+ const reader=req.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let size=0,text="";
+ try{for(;;){const {done,value}=await reader.read();if(done)return text+decoder.decode();size+=value.byteLength;if(size>maxBytes){void reader.cancel().catch(()=>{});return null;}text+=decoder.decode(value,{stream:true});}}catch{void reader.cancel().catch(()=>{});return null;}finally{reader.releaseLock();}
+}
