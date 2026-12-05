@@ -32,6 +32,7 @@ import {FinancialManagementTab} from "@/components/admin/financial-management";
 import {FinanceInsightsTab} from "@/components/admin/finance-insights";
 import {ProfitabilityTab} from "@/components/admin/profitability";
 import { PaymentsTab } from "@/components/admin/payments";
+import {MarketingIntelligenceTab} from "@/components/admin/marketing-intelligence";
 import {CampaignsTab} from "@/components/admin/campaigns";
 import {PromotionRulesTab} from "@/components/admin/promotion-rules";
 import {CouponIntelligenceTab} from "@/components/admin/coupon-intelligence";
@@ -175,6 +176,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     ...(["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)?[{id:"coupon-intelligence",label:"Coupon redemption intelligence",module:"coupons",group:"Growth",node:<CouponIntelligenceTab/>}]:[]),
     ...(["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)?[{id:"promotion-rules",label:"Promotion engine",module:"coupons",group:"Growth",node:<PromotionRulesTab/>}]:[]),
     {id:"campaigns",label:"Campaigns & marketing",module:"coupons",group:"Growth",node:<CampaignsTab canManage={manage.includes("coupons")}/>},
+    {id:"marketing-intelligence",label:"Marketing intelligence & SEO",module:"coupons",group:"Growth",node:<MarketingIntelligenceTab/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"sales-intelligence",label:"Sales & customer intelligence",module:"reports",group:"Growth",node:<SalesIntelligenceTab onOrder={no=>navigate("orders","all",no)}/>}]:[]),
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"sales-advanced",label:"Advanced sales & retention",module:"reports",group:"Growth",node:<AdvancedSalesTab/>}]:[]),
     {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab restricted={!manage.includes("reports")}/>},

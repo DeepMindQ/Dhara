@@ -2,7 +2,7 @@ import type {Product,Pack} from "@/lib/types";
 export const variantPath=(slug:string,id:string)=>"/products/"+encodeURIComponent(slug)+"?pack="+encodeURIComponent(id);
 export const variantSku=(p:Product,pk:Pack)=>p.id+":"+pk.id;
 const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]??c));
-export function feedIssues(p:Product,pk:Pack,base:string){const issues:string[]=[];if(!p.description?.trim()&&!p.tagline?.trim())issues.push("Missing product description");if(!p.name.trim()||!pk.label.trim())issues.push("Missing product or pack name");if(!Number.isFinite(pk.price)||pk.price<=0)issues.push("Invalid price");if(pk.stock===undefined)issues.push("Stock evidence unavailable");try{const image=new URL(p.image,base.replace(/\\/$/,"")+"/");if(image.protocol!=="https:"||!p.image.trim())issues.push("HTTPS product image required");}catch{issues.push("Invalid product image URL");}return issues;}
+export function feedIssues(p:Product,pk:Pack,base:string){const issues:string[]=[];if(!p.description?.trim()&&!p.tagline?.trim())issues.push("Missing product description");if(!p.name.trim()||!pk.label.trim())issues.push("Missing product or pack name");if(!Number.isFinite(pk.price)||pk.price<=0)issues.push("Invalid price");if(pk.stock===undefined)issues.push("Stock evidence unavailable");try{const image=new URL(p.image,(base.endsWith("/")?base.slice(0,-1):base)+"/");if(image.protocol!=="https:"||!p.image.trim())issues.push("HTTPS product image required");}catch{issues.push("Invalid product image URL");}return issues;}
 export function merchantFeed(products:Product[],base:string){
  const root=base.replace(/\/$/,"");
  const rows=products.flatMap(p=>p.packs.flatMap(pk=>{

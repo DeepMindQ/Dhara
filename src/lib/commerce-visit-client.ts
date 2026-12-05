@@ -1,7 +1,7 @@
 "use client";
 import {acquisitionChannel} from "./marketing-intelligence";
 import {analyticsConsent} from "./analytics-policy";
-const key="dhara-commerce-visit-v1",choiceKey="dhara-analytics-consent-v1";
+const key="dhara-commerce-visit-v1",choiceKey="dhara-analytics-consent-v2";
 let enabled=false;let queue:Promise<unknown>=Promise.resolve();
 type Token={token:string;created:number};
 function read():Token|null{try{const v=JSON.parse(sessionStorage.getItem(key)??"null");return v&&typeof v.token==="string"&&typeof v.created==="number"?v:null;}catch{return null;}}
