@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { commercialSecurityRequired, configuredPreviewOrigin, requestOriginAllowed } from "../src/lib/request-security";
+import { commercialSecurityRequired, configuredPreviewOrigin, requestOriginAllowed, boundedRequestText } from "../src/lib/request-security";
 
 describe("commercial host security", () => {
   test("APP_ENV production enforces production policy even in a development runtime", () => {
@@ -32,3 +32,5 @@ describe("commercial host security", () => {
     expect(requestOriginAllowed({...base,production:false,origin:"http://localhost:3000",host:"localhost:3000"})).toBe(true);
   });
 });
+
+test("bounded measurement request rejects oversized actual UTF-8 bytes, even without length header",async()=>{const request=(body:string)=>new Request("https://example.com/api",{method:"POST",body});expect(await boundedRequestText(request("abc"),3)).toBe("abc");expect(await boundedRequestText(request("éé"),3)).toBeNull();expect(await boundedRequestText(request("12345"),4)).toBeNull();expect(await boundedRequestText(new Request("https://example.com/api",{method:"POST",headers:{"content-length":"9"},body:"a"}),4)).toBeNull();});
