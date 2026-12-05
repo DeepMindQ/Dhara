@@ -12,6 +12,7 @@ import {paise,sumPaise} from "@/lib/money";
 import { planAndReserveBatches, InsufficientStockError, StockConflictError } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
 import { queueBusinessEmail } from "@/lib/server/outbox";
+import {fullyReturned} from "@/lib/return-policy";
 
 export async function GET(req: Request) {
   return guarded(async () => {
@@ -19,8 +20,9 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const status = url.searchParams.get("status") ?? "";
     const q = url.searchParams.get("q")?.trim() ?? "";
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-    const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 20)));
+    const page = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("pageSize") ?? 20);
+    if(!Number.isSafeInteger(page)||page<1||page>100000||!Number.isSafeInteger(pageSize)||pageSize<5||pageSize>100)return json({error:"Invalid pagination"},400);
 
     const where: Prisma.ReturnRequestWhereInput = {
       ...(status && status !== "all" ? { status } : {}),
@@ -136,9 +138,9 @@ export async function PATCH(req: Request) {
         refund=await tx.refund.create({data:{refundNo:"RFD-"+randomUUID(),paymentId:payment.id,returnId:current.id,orderId:current.orderId,amount:current.refundable,status:"pending",method:payment.gateway==="razorpay"?"original":"bank"}});
       }
       await tx.returnRequest.update({where:{id},data:{status:input.status,adminNote:input.adminNote??current.adminNote,processedAt:new Date(),...(shipment?{replacementShipment:shipment}:{}),...(current.type==="replacement"&&input.status==="completed"?{replacementDeliveredAt:new Date()}: {})}});
-      if(input.status==="completed"&&current.type==="return"&&current.order.items.every(i=>i.qtyReturned+i.qtyCancelled>=i.qty)){
-        // All remaining units have been returned; partial returns keep delivered status.
-        await tx.order.update({where:{id:current.orderId},data:{status:"returned"}});
+      if(input.status==="completed"&&current.type==="return"){
+        const completed=await tx.returnRequest.findMany({where:{orderId:current.orderId,status:"completed"},select:{type:true,allocationSnapshot:true}});
+        if(fullyReturned(current.order.items,completed))await tx.order.update({where:{id:current.orderId},data:{status:"returned"}});
       }
       await queueBusinessEmail(tx,"return:"+id+":"+input.status,current.order.email,"return_update",{name:current.order.customerName,type:current.type,returnNo:current.returnNo,status:input.status,note:shipment?`Courier ${input.courier}; tracking ${input.trackingNumber}`:input.adminNote??""});
       return refund;

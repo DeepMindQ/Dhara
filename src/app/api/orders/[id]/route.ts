@@ -8,6 +8,9 @@ import { cancelUnpaidOrder } from "@/lib/server/cancellation";
 import { notify } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
+import {getSettings} from "@/lib/server/settings";
+import {env} from "@/lib/env";
+import {canRequestReturn} from "@/lib/return-policy";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return guarded(async () => {
@@ -33,7 +36,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       order: {
         ...publicOrder,
         canCancel: buyerCancelEligible(order.status)&&!order.payments.some(p=>["success","refunded","partially_refunded"].includes(p.status)),
-        canReturn: order.status === "delivered",
+        canReturn: canRequestReturn(order,(await getSettings()).returnWindowDays,env.isProduction),
       },
     });
   });

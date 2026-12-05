@@ -69,3 +69,10 @@ For each of the 37 administration workspaces and eight customer workspaces in F0
 - QA-OBS-009: shipping fee, threshold, COD, delivery areas, ETA and shelf-life use a single policy snapshot, checked under shared transaction lock; settings saves use exclusive lock. Checkout sends expected shipping and rejects changed charge before mutation. Regression covers stale charge rejection and valid order; deterministic live concurrent settings edit test remains outstanding.
 - QA-OBS-007: older seven-day return helper remains under review; active return API uses configured window. No unverified return behavior changed.
 All corrections require CI and hosted evidence. Merchant values are unchanged.
+
+## QA04 return and refund integrity
+- QA04-DEF-010: detail endpoint previously exposed canReturn for every delivered order. Shared policy now reconciles window, delivered timestamp, remaining quantities and active requests with purchase overview; mutation uses the same date rule.
+- QA04-DEF-011: completed replacement quantities previously counted toward fully refunded-return order status. Only completed return allocations now qualify; malformed/legacy evidence cannot assert full return.
+- QA04-DEF-012: returns/refunds list pagination could pass NaN or fractional inputs to Prisma. Invalid pagination now returns 400.
+- QA04-DEF-013: manual completion reference rechecked under order lock, with blank reference rejected; repeat completion remains guarded.
+- Added unit and isolated lifecycle regression with configured return window, replacement reservation and tracking, partial refund and duplicate rejection. No live payout. Physical returned-goods inspection, replacement repeat entitlement, statutory credit documents and merchant reconciliation still require separate acceptance.

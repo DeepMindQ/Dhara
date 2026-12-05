@@ -852,6 +852,37 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
    assert.equal((await cp.request.patch(detail,{data:{action:"cancel",reason:"QA duplicate cancellation"}})).status(),409);assert.equal(await stock(),qty);
   }finally{assert.equal((await api.patch(root,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}})).status(),200);}
  },cp);
+ await step("QA04 return eligibility, mixed replacement refund and payout reference integrity",async()=>{
+  const root=base+"/api/admin/settings",prior=(await p.request.get(root).then(r=>r.json())).settings.returnWindowDays;
+  for(const route of ["returns","refunds"]){assert.equal((await p.request.get(base+"/api/admin/"+route+"?page=NaN")).status(),400);assert.equal((await p.request.get(base+"/api/admin/"+route+"?pageSize=101")).status(),400);}
+  const prod=await db.product.create({data:{name:"QA Return Policy Oil",slug:"qa-return-policy-oil",category:"oils",image:"/logo.png",packs:JSON.stringify([{id:"qa4",label:"1 L",price:100}])}});
+  const stock=await db.productBatch.create({data:{productId:prod.id,packId:"qa4",packLabel:"1 L",sku:"QA04-1L",batchCode:"QA04-RETURN",qty:10,bestBefore:new Date(Date.now()+180*86400000),mfgDate:new Date(Date.now()-86400000)}});
+  const order=await db.order.create({data:{userId:buyer.id,orderNo:"QA04-MIXED-RETURN",customerName:"QA buyer",phone:"9999999999",address:"QA return fixture",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",subtotal:200,shipping:0,total:200,status:"delivered",deliveredAt:new Date(Date.now()-10*86400000),items:{create:{name:prod.name,packLabel:"1 L",qty:2,unitPrice:100,lineTotal:200,productId:prod.id,batchId:stock.id}},payments:{create:{method:"cod",amount:200,status:"success"}}}});
+  const detail=base+"/api/orders/"+order.id,overview=base+"/api/account/purchases?mode=overview",returnApi=base+"/api/returns";
+  const eligible=async expected=>{assert.equal((await cp.request.get(detail).then(r=>r.json())).order.canReturn,expected);assert.equal((await cp.request.get(overview).then(r=>r.json())).returnEligible.includes(order.id),expected);};
+  const req=type=>cp.request.post(returnApi,{data:{orderId:order.id,type,reason:"damaged",items:[{name:prod.name,packLabel:"1 L",qty:1}]}});
+  const act=(id,data)=>p.request.patch(base+"/api/admin/returns?id="+id,{data});
+  try{
+   assert.equal((await p.request.patch(root,{data:{returnWindowDays:7}})).status(),200);await eligible(false);assert.equal((await req("return")).status(),409);
+   assert.equal((await p.request.patch(root,{data:{returnWindowDays:14}})).status(),200);await eligible(true);
+   const rep=await req("replacement");assert.equal(rep.status(),201,await rep.text());const replacement=(await rep.json()).request;await eligible(false);
+   for(const status of ["approved","picked_up"])assert.equal((await act(replacement.id,{status})).status(),200);
+   assert.equal((await act(replacement.id,{status:"replacement_shipped"})).status(),400);
+   assert.equal((await act(replacement.id,{status:"replacement_shipped",courier:"QA courier",trackingNumber:"QA04-TRACK"})).status(),200);
+   assert.equal((await act(replacement.id,{status:"completed"})).status(),200);
+   assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:stock.id}})).qty,9);await eligible(true);
+   const ret=await req("return");assert.equal(ret.status(),201,await ret.text());const returned=(await ret.json()).request;assert.equal(returned.refundable,100);
+   for(const status of ["approved","picked_up","completed"])assert.equal((await act(returned.id,{status})).status(),200);
+   assert.equal((await db.order.findUniqueOrThrow({where:{id:order.id}})).status,"delivered");await eligible(false);
+   assert.equal((await act(returned.id,{status:"completed"})).status(),409);
+   const refund=await db.refund.findFirstOrThrow({where:{returnId:returned.id}}),refundApi=base+"/api/admin/refunds?id="+refund.id;
+   for(const status of ["approved","processing"])assert.equal((await p.request.patch(refundApi,{data:{status}})).status(),200);
+   assert.equal((await p.request.patch(refundApi,{data:{status:"completed",reference:" "}})).status(),400);
+   assert.equal((await p.request.patch(refundApi,{data:{status:"completed",reference:"QA04-MANUAL-REF"}})).status(),200);
+   assert.equal((await p.request.patch(refundApi,{data:{status:"completed",reference:"QA04-MANUAL-REF"}})).status(),409);
+   assert.equal(await db.refund.count({where:{returnId:returned.id}}),1);
+  }finally{assert.equal((await p.request.patch(root,{data:{returnWindowDays:prior}})).status(),200);await db.product.update({where:{id:prod.id},data:{isActive:false}});}
+ },cp);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
