@@ -50,7 +50,7 @@ export function Storefront({ products,analyticsId="",firstParty=false,info=PREVI
   const navigation=website?.navigation.filter(n=>n.id!=="bundles"||bundles.length>0).map(n=>({href:"#"+n.id,label:n.label}));
   const sectionEnabled=(id:string)=>!website||website.sections.some(s=>s.id===id&&s.enabled);
   const banners=website?.banners.filter(b=>b.href!=="#bundles"||bundles.length>0||!b.buttonLabel)??[];
-  const sectionNodes:Record<string,React.ReactNode>={bundles:PREVIEW?<Bundles/>:<CommercialBundles bundles={bundles}/>,trust:<TrustStrip deliveryNote={info.deliveryNote}/>,shop:<>{!products.length&&<p className="mx-auto max-w-4xl px-6 py-8 text-center">Our catalogue is currently unavailable. Please check again later.</p>}<Shop products={products}/></>,method:<Method/>,compare:<Compare/>,story:<Story/>,purity:<Purity info={info}/>,sources:<Sources products={products}/>,faq:<Faq info={info}/>,ticker:<Ticker/>,editorial:null};
+  const sectionNodes:Record<string,React.ReactNode>={bundles:PREVIEW?<Bundles/>:<CommercialBundles bundles={bundles}/>,trust:<TrustStrip deliveryNote={info.deliveryNote}/>,shop:<>{!products.length&&<p className="mx-auto max-w-4xl px-6 py-8 text-center">Our catalogue is currently unavailable. Please check again later.</p>}<Shop products={products}/></>,method:<Method/>,compare:<Compare/>,story:<Story products={products}/>,purity:<Purity info={info}/>,sources:<Sources products={products}/>,faq:<Faq info={info}/>,ticker:<Ticker/>,editorial:null};
   return (
     <div className="flex min-h-screen flex-col">
       <Header announcement={content?.announcement} hasBundles={bundles.length>0} navigation={navigation} deliveryNote={info.deliveryNote}/>

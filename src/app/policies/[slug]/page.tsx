@@ -68,7 +68,7 @@ export default async function PolicyPage({
           {meta.title}
         </h1>
         <p className="mt-1 text-[0.72rem] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-          Dhara Naturals · Last updated {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+          Dhara Naturals · Store policy
         </p>
         <div className="mt-6 rounded-2xl border border-border bg-card p-5 text-[0.85rem] leading-relaxed text-foreground/90 sm:p-7">
           {preview && <p className="mb-4 font-semibold">Draft policy for development preview only. Not approved for commercial use.</p>}
@@ -89,12 +89,12 @@ export default async function PolicyPage({
             </Link>
           ))}
         </nav>
-        <p className="mt-6 text-[0.72rem] leading-relaxed text-muted-foreground">
+        {info.email&&<p className="mt-6 text-sm leading-relaxed text-muted-foreground">
           Questions? Write to{" "}
-          <a className="font-semibold text-forest underline underline-offset-2" href={`mailto:${settings.supportEmail}`}>
-            {settings.supportEmail}
+          <a className="font-semibold text-forest underline underline-offset-2" href={`mailto:${info.email}`}>
+            {info.email}
           </a>
-        </p>
+        </p>}
       </div>
     </main><Footer info={info} navigation={[{href:"/#shop",label:"Shop"},{href:"/#faq",label:"FAQ"}]}/><WhatsAppFab number={info.whatsapp}/></>
   );
