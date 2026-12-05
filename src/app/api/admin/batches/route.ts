@@ -94,15 +94,14 @@ export async function POST(req: Request) {
     if (bestBefore && bestBefore.getTime() < Date.now())
       return json({ error: "Best-before date is already in the past — this batch cannot be sold" }, 400);
 
-    if(input.receipt&&input.qty<=0)return json({error:"Receipt requires positive received quantity"},400);
+    if(input.receipt)return json({error:"Supplier receipts are outside the online store scope. Add online stock directly."},403);
     const batch = await db.$transaction(async tx=>{
       await catalogueLock(tx);
       const current=await tx.product.findUnique({where:{id:input.productId}});
       const currentPack=current&&packsOf(current).find(pk=>pk.id===input.packId);
       if(!current||!currentPack)throw json({error:"Product or pack changed; refresh"},409);
       if(await tx.productBatch.findUnique({where:{batchCode:input.batchCode}}))throw json({error:"Batch code already exists"},409);
-      if(input.receipt&&!await tx.supplier.findFirst({where:{id:input.receipt.supplierId,active:true}}))throw json({error:"Active supplier required"},400);
-      await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${input.receipt?.reference??actor.id},true)`;
+      await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${actor.id},true)`;
       const created=await tx.productBatch.create({
       data: {
         productId: product.id,
@@ -116,7 +115,6 @@ export async function POST(req: Request) {
         note: input.note ?? null,
       },
     });
-      if(input.receipt)await tx.stockReceipt.create({data:{batchId:created.id,supplierId:input.receipt.supplierId,reference:input.receipt.reference,unitCostPaise:input.receipt.unitCostPaise,receivedQty:input.qty,receivedAt:new Date(),createdBy:actor.id}});
       await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"batch.create",entity:"productBatch",entityId:created.id,after:JSON.stringify({batchCode:created.batchCode,qty:created.qty,bestBefore:created.bestBefore})}});
       return created;
     });

@@ -26,7 +26,6 @@ const BundlePlans=dynamic(()=>import("@/components/admin/bundle-plans").then(m=>
 const BulkPrices=dynamic(()=>import("@/components/admin/bulk-prices").then(m=>m.BulkPrices),{loading:WorkspaceLoading});
 const CatalogueAdministration=dynamic(()=>import("@/components/admin/catalogue-administration").then(m=>m.CatalogueAdministration),{loading:WorkspaceLoading});
 const ProductsTab=dynamic(()=>import("@/components/admin/products").then(m=>m.ProductsTab),{loading:WorkspaceLoading});
-const SupplyChainTab=dynamic(()=>import("@/components/admin/supply-chain").then(m=>m.SupplyChainTab),{loading:WorkspaceLoading});
 const InventoryIntelligence=dynamic(()=>import("@/components/admin/inventory-intelligence").then(m=>m.InventoryIntelligence),{loading:WorkspaceLoading});
 const InventoryTab=dynamic(()=>import("@/components/admin/inventory").then(m=>m.InventoryTab),{loading:WorkspaceLoading});
 const CrmIntelligenceTab=dynamic(()=>import("@/components/admin/crm-intelligence").then(m=>m.CrmIntelligenceTab),{loading:WorkspaceLoading});
@@ -171,7 +170,6 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bundle-plans",label:"Bundle management",module:"products",group:"Growth",node:<BundlePlans/>}]:[]),
     {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab/>},
     {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={manage.includes("inventory")}/>},
-    ...(["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)?[{id:"supply-chain",label:"Supply chain & procurement",module:"inventory",group:"Commerce",node:<SupplyChainTab/>}]:[]),
     {id:"customers",label:"Customer 360 & CRM",module:"customers",group:"Customer experience",node:<CustomersTab canManage={manage.includes("customers")} onOrder={no=>navigate("orders","all",no)}/>},
     {id:"crm-intelligence",label:"Customer intelligence & retention",module:"customers",group:"Customer experience",node:<CrmIntelligenceTab onOrder={no=>navigate("orders","all",no)} onService={()=>navigate("tickets")}/>},
     {id:"returns",label:"Returns & replacements",module:"returns",group:"Customer experience",node:<ReturnsTab/>},

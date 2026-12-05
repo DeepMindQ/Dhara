@@ -258,7 +258,9 @@
         "test": "16u-RD08 purchase order, concurrent goods receipts, supplier and stock planning",
         "result": "pass",
         "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
-      }
+      },
+      "launchScope": "excluded",
+      "scopeReason": "Single-store retail scope; supplier and procurement operations are expressly excluded. Historical records retained."
     },
     {
       "id": "admin-customers",
@@ -1064,7 +1066,7 @@
     },
     {
       "id": "F05",
-      "name": "Inventory and procurement",
+      "name": "Online inventory and batch safety",
       "nature": "merchant-qa",
       "status": "review-required",
       "requiredEvidence": [

@@ -493,9 +493,6 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
   const [packId, setPackId] = React.useState("");
   const [batchCode, setBatchCode] = React.useState("");
   const [qty, setQty] = React.useState("0");
-  const [suppliers,setSuppliers]=React.useState<{id:string;name:string}[]>([]);
-  const [supplier,setSupplier]=React.useState("");const [cost,setCost]=React.useState("");const [reference,setReference]=React.useState("");
-  React.useEffect(()=>{void api<{suppliers:{id:string;name:string}[]}>("/api/admin/inventory-intelligence").then(({ok,data})=>{if(ok)setSuppliers(data.suppliers)}).catch(()=>{});},[]);
   const [mfgDate, setMfgDate] = React.useState("");
   const [bestBefore, setBestBefore] = React.useState("");
   const [note, setNote] = React.useState("");
@@ -530,7 +527,6 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
         mfgDate,
         bestBefore,
         qty: Number(qty || 0),
-        ...(supplier?{receipt:{supplierId:supplier,reference,unitCostPaise:Math.round(Number(cost)*100)}}:{}),
         note: note.trim() || undefined,
       }),
     });
@@ -635,10 +631,9 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
               />
             </div>
           </div>
-          <div className="space-y-2 rounded-xl border p-3"><Label>Purchase receipt (optional for legacy stock)</Label><select aria-label="Supplier" className="w-full rounded border bg-background p-2 text-sm" value={supplier} onChange={e=>setSupplier(e.target.value)}><option value="">No verified purchase receipt</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>{supplier&&<><Label>Invoice / production reference</Label><Input value={reference} onChange={e=>setReference(e.target.value)}/><Label>Actual acquisition or production cost per unit (₹, excluding recoverable tax)</Label><Input type="number" min="0" step="0.01" value={cost} onChange={e=>setCost(e.target.value)}/></>}</div>
           <Button
             className="w-full rounded-full bg-leaf-dark text-cream"
-            disabled={busy || !productId || !packId || batchCode.trim().length < 2 || (!!supplier&&(!cost.trim()||reference.trim().length<2||!/^\d+(\.\d{1,2})?$/.test(cost)))}
+            disabled={busy || !productId || !packId || batchCode.trim().length < 2}
             onClick={() => void save()}
           >
             {busy ? "Creating…" : "Create batch"}

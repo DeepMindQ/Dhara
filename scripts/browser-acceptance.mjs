@@ -45,7 +45,8 @@ const permissionRoutes=[
  ["products",["SUPER_ADMIN","OPERATIONS","FINANCE","SUPPORT"],"POST",["SUPER_ADMIN","OPERATIONS"]],
  ["inventory-intelligence",["SUPER_ADMIN","OPERATIONS","FINANCE","SUPPORT"],"POST",["SUPER_ADMIN","OPERATIONS"]],
  ["catalogue-prices?view=history",["SUPER_ADMIN","OPERATIONS"],"POST",["SUPER_ADMIN","OPERATIONS"]],
- ["procurement",["SUPER_ADMIN","OPERATIONS","FINANCE"],"POST",["SUPER_ADMIN","OPERATIONS"]],
+ ["procurement",[],"POST",[]],
+ ["supply-chain",[]],
  ["marketing-intelligence",["SUPER_ADMIN","OPERATIONS","FINANCE","SUPPORT"]],
  ["financial-management",["SUPER_ADMIN","FINANCE"]],
  ["profitability",["SUPER_ADMIN","FINANCE"],"POST",["SUPER_ADMIN","FINANCE"]],
@@ -559,39 +560,24 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  await go(p,"Advanced sales & retention");await p.getByText("Category → Product → Pack",{exact:true}).waitFor();const table=p.getByRole("table");await table.getByRole("button",{name:"oils",exact:true}).click();await p.getByText("Comparative net merchandise by product",{exact:true}).waitFor();await table.getByRole("button",{name:"Browser QA Groundnut Oil",exact:true}).click();await p.getByText("Comparative net merchandise by pack",{exact:true}).waitFor();await fit(p);await shot(p,"rd07-sales-drilldown");
  await p.getByRole("button",{name:"Retention cohorts",exact:true}).click();await p.getByText("Monthly first-purchase retention",{exact:true}).waitFor();await fit(p);await shot(p,"rd07-retention-cohorts");
  },p);
- await step("16u-RD08 purchase order, concurrent goods receipts, supplier and stock planning",async()=>{
- const url=base+"/api/admin/procurement",reportUrl=base+"/api/admin/supply-chain",api=p.request;
- assert.equal((await cp.request.get(url)).status(),401);assert.equal((await cp.request.get(reportUrl)).status(),401);
- const supplierResponse=await api.post(base+"/api/admin/inventory-intelligence",{data:{action:"supplier",name:"QA RD08 Supplier"}});assert.equal(supplierResponse.status(),201);const supplier=(await supplierResponse.json()).supplier;
+ await step("Retail scope: procurement blocked and direct online stock allocation",async()=>{
+ const api=p.request,root=base+"/api/admin/",before=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});
+ const counts=async()=>Promise.all([db.supplier.count(),db.purchaseOrder.count(),db.procurementReceipt.count()]);
+ const baseline=await counts();
+ assert.equal(await nav(p).getByRole("button",{name:"Supply chain & procurement",exact:true}).count(),0);
+ assert.equal((await api.get(root+"procurement")).status(),403);
+ assert.equal((await api.post(root+"procurement",{data:{action:"create"}})).status(),403);
+ assert.equal((await api.get(root+"supply-chain")).status(),403);
+ assert.equal((await api.post(root+"inventory-intelligence",{data:{action:"supplier",name:"Not a retail feature"}})).status(),400);
  const day=n=>new Date(Date.now()+n*86400000+19800000).toISOString().slice(0,10);
- const draft={action:"create",supplierId:supplier.id,expectedDay:day(5),note:"QA replenishment commitment",lines:[{productId:product.id,packId:"p1",orderedQty:10,unitCostPaise:6543}]};
- assert.equal((await api.post(url,{data:{...draft,lines:[draft.lines[0],draft.lines[0]]}})).status(),400);
- const create=await api.post(url,{data:draft});assert.equal(create.status(),201);let po=(await create.json()).order;assert.equal(po.status,"draft");const line=po.lines[0],before=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});
- const command=(data)=>api.post(url,{data:{id:po.id,revision:po.revision,...data}});
- const receipt=(acceptedQty,rejectedQty,batchCode)=>({action:"receive",lineId:line.id,requestKey:randomUUID(),reference:"QA delivery note "+batchCode,acceptedQty,rejectedQty,batchCode,mfgDay:day(-1),expiryDay:day(90),reason:rejectedQty?"QA damaged packaging":undefined});
- assert.equal((await command(receipt(4,2,"QA-PO-FIRST"))).status(),409);
- const opsContext=await context();try{await loginStaff(opsContext.page,await actor("OPERATIONS","-procurement"));assert.equal((await opsContext.page.request.post(url,{data:{action:"approve",id:po.id,revision:po.revision}})).status(),403);}finally{await opsContext.ctx.close();}
- const approval=await command({action:"approve"});assert.equal(approval.status(),200);po=(await approval.json()).order;assert.equal(po.status,"approved");
- const planBefore=(await api.get(reportUrl+"?lead=7&cover=30&safety=2").then(r=>r.json())).plan.find(x=>x.productId===product.id&&x.packId==="p1");assert.equal(planBefore.open,10);
- assert.equal((await command(receipt(11,0,"QA-PO-OVER"))).status(),409);
- const first=receipt(4,2,"QA-PO-FIRST"),received=await command(first);assert.equal(received.status(),200);po=(await received.json()).order;assert.equal(po.status,"partial");assert.equal(po.lines[0].receipts[0].rejectedQty,2);
- assert.equal((await command(first)).status(),409);assert.equal(await db.procurementReceipt.count({where:{lineId:line.id}}),1);
- const stockAfterFirst=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});assert.equal(stockAfterFirst._sum.qty,before._sum.qty+4);
- const second=receipt(6,0,"QA-PO-SECOND"),competing=receipt(6,0,"QA-PO-COMPETING"),attempts=await Promise.all([command(second),command(competing)]);assert.equal(attempts.filter(r=>r.status()===200).length,1);assert.equal(attempts.filter(r=>r.status()===409).length,1);po=(await attempts.find(r=>r.status()===200).json()).order;assert.equal(po.status,"received");
- const saved=await db.procurementReceipt.findMany({where:{lineId:line.id}});assert.equal(saved.reduce((n,r)=>n+r.acceptedQty,0),10);assert.equal(saved.reduce((n,r)=>n+r.rejectedQty,0),2);
- const receipts=await db.stockReceipt.findMany({where:{batchId:{in:saved.flatMap(r=>r.batchId?[r.batchId]:[])}}});assert.equal(receipts.length,2);assert.ok(receipts.every(r=>r.unitCostPaise===6543));assert.equal(receipts.reduce((n,r)=>n+r.receivedQty,0),10);
- const stockAfter=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});assert.equal(stockAfter._sum.qty,before._sum.qty+10);
- assert.equal((await command(receipt(1,0,"QA-PO-CLOSED"))).status(),409);
- const r=await api.get(reportUrl+"?lead=7&cover=30&safety=2");assert.equal(r.status(),200);const report=await r.json(),metric=report.performance.find(x=>x.id===supplier.id),plan=report.plan.find(x=>x.productId===product.id&&x.packId==="p1");
- assert.equal(metric.accepted,10);assert.equal(metric.rejected,2);assert.equal(metric.open,0);assert.equal(metric.onTimePercent,100);assert.equal(metric.acceptedCost,654.3);assert.ok(Math.abs(metric.acceptancePercent-100*10/12)<1e-8);assert.equal(plan.open,0);assert.equal(plan.proposed,Math.max(0,plan.target-plan.available-plan.open));assert.equal(plan.forecast30,Math.ceil((2*plan.recent30+plan.prior30)/3));
- assert.ok(report.ageing.some(a=>a.batchCode==="QA-PO-FIRST"&&a.ageBasis==="Recorded receipt"&&a.qty===4));
- const draft2=await api.post(url,{data:draft});assert.equal(draft2.status(),201);const other=(await draft2.json()).order;const close=await api.post(url,{data:{action:"close",id:other.id,revision:other.revision,reason:"QA cancelled commitment"}});assert.equal(close.status(),200);assert.equal((await close.json()).order.status,"cancelled");
- for(const format of ["replenishment","suppliers","ageing"]){const x=await api.get(reportUrl+"?format="+format);assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");}
- await go(p,"Supply chain & procurement");await p.getByRole("heading",{name:"Replenishment priorities",exact:true}).waitFor();await fit(p);await shot(p,"rd08-replenishment");
- await p.getByRole("button",{name:"Purchase orders",exact:true}).click();await p.getByRole("heading",{name:"Purchase order register",exact:true}).waitFor();await p.getByText(/QA RD08 Supplier · received/).click();await p.getByText("QA replenishment commitment",{exact:true}).last().waitFor();await fit(p);await shot(p,"rd08-procurement");
- await p.getByRole("button",{name:"Supplier performance",exact:true}).click();await p.getByRole("heading",{name:"Supplier performance",exact:true}).waitFor();await p.getByRole("cell",{name:"QA RD08 Supplier",exact:true}).waitFor();await fit(p);await shot(p,"rd08-supplier-performance");
+ const payload={productId:product.id,packId:"p1",batchCode:"QA-ONLINE-ALLOCATION",qty:10,mfgDate:day(-1),bestBefore:day(90)};
+ assert.equal((await api.post(root+"batches",{data:{...payload,receipt:{supplierId:"blocked",reference:"QA",unitCostPaise:10}}})).status(),403);
+ assert.equal((await api.post(root+"batches",{data:payload})).status(),201);
+ assert.deepEqual(await counts(),baseline);
+ const after=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});assert.equal(after._sum.qty,(before._sum.qty??0)+10);
+ await go(p,"Inventory intelligence");await p.getByRole("button",{name:"Stock levels",exact:true}).waitFor();assert.equal(await p.getByRole("button",{name:"Suppliers",exact:true}).count(),0);assert.equal(await p.getByRole("button",{name:"Purchase receipts",exact:true}).count(),0);assert.equal(await p.getByRole("heading",{name:/Supplier receipt activity/}).count(),0);await shot(p,"retail-online-stock");
  },p);
- await step("16v-RD09 cash journal, expense payments, procurement exposure and financial reconciliation",async()=>{
+ await step("16v-RD09 cash journal, expense payments and financial reconciliation",async()=>{
  const url=base+"/api/admin/cash-journal",reportUrl=base+"/api/admin/financial-management",expenseUrl=base+"/api/admin/profitability",api=p.request,day=new Date(Date.now()+19800000).toISOString().slice(0,10),scope="?from="+day+"&to="+day+"&account=qa-bank";
  assert.equal((await cp.request.get(url)).status(),401);assert.equal((await cp.request.get(reportUrl+scope)).status(),401);
  const opsContext=await context();try{await loginStaff(opsContext.page,await actor("OPERATIONS","-cashbook"));assert.equal((await opsContext.page.request.get(url)).status(),403);}finally{await opsContext.ctx.close();}
@@ -601,13 +587,8 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  const attempts=await Promise.all([entry("expense",expense.id,"70","QA-EXP-A"),entry("expense",expense.id,"70","QA-EXP-B")]);assert.equal(attempts.filter(r=>r.status()===201).length,1);assert.equal(attempts.filter(r=>r.status()===409).length,1);const expPay=(await attempts.find(r=>r.status()===201).json()).entry;
  assert.equal((await api.post(expenseUrl,{data:{action:"reverse",id:expense.id,reason:"QA expense correction"}})).status(),409);
  assert.equal((await entry("expense",expense.id,"30","QA-EXP-C")).status(),201);assert.equal((await entry("expense",expense.id,"1","QA-EXP-D")).status(),409);
- const po=await db.purchaseOrder.findFirstOrThrow({where:{status:"received",supplier:{name:"QA RD08 Supplier"}},include:{lines:true}});
- assert.equal((await entry("supplier",po.id,"200","QA-PO-PAY")).status(),201);assert.equal((await entry("supplier",po.id,"500","QA-PO-OVER")).status(),409);
- const supplier=await db.supplier.findUniqueOrThrow({where:{name:"QA RD08 Supplier"}}),poUrl=base+"/api/admin/procurement";
- const draft=await api.post(poUrl,{data:{action:"create",supplierId:supplier.id,expectedDay:day,note:"QA advance exposure",lines:[{productId:product.id,packId:"p1",orderedQty:5,unitCostPaise:2000}]}});assert.equal(draft.status(),201);let advance=(await draft.json()).order;
- const approval=await api.post(poUrl,{data:{action:"approve",id:advance.id,revision:advance.revision}});assert.equal(approval.status(),200);advance=(await approval.json()).order;
- assert.equal((await entry("supplier",advance.id,"25","QA-PO-ADVANCE")).status(),201);
- const closure=await api.post(poUrl,{data:{action:"close",id:advance.id,revision:advance.revision,reason:"QA advance recoverable after cancellation"}});assert.equal(closure.status(),200);
+ assert.equal((await entry("supplier","blocked","200","QA-PO-BLOCKED")).status(),403);
+ assert.equal((await api.get(reportUrl+scope+"&format=procurement")).status(),400);
  // Explicit isolated fixture: reconciled bank credit already recorded, no provider transfer.
  const fixture=await makeOrder(buyer.id,"QA-RD09-BANK","placed"),payment=await db.payment.findFirstOrThrow({where:{orderId:fixture.id}});
  await db.payment.update({where:{id:payment.id},data:{status:"success",collectedAt:new Date(),feePaise:17,feeTaxPaise:0,expectedNetPaise:10000,bankNetPaise:10000,reconciled:true,settlementDate:new Date(day+"T00:00:00+05:30"),settlementRef:"QA-SETTLED"}});
@@ -616,10 +597,8 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  assert.equal((await entry("other_credit",undefined,"5","qa-set-credit")).status(),409);
  const other=await entry("other_credit",undefined,"500","QA-CAPITAL");assert.equal(other.status(),201);
  const fetchReport=async()=>{const r=await api.get(reportUrl+scope);assert.equal(r.status(),200,await r.text());return r.json();};
- let report=await fetchReport();assert.equal(report.cash.credit,60000);assert.equal(report.cash.debit,32500);assert.equal(report.cash.net,27500);assert.equal(report.cash.trend.reduce((n,r)=>n+r.net,0),report.cash.net);
+ let report=await fetchReport();assert.equal(report.cash.credit,60000);assert.equal(report.cash.debit,10000);assert.equal(report.cash.net,50000);assert.equal(report.cash.trend.reduce((n,r)=>n+r.net,0),report.cash.net);
  const ex=report.expenses.find(e=>e.reference==="QA-RD09-EXP");assert.equal(ex.paid,10000);assert.equal(ex.outstanding,0);
- const commitment=report.procurement.find(o=>o.number===po.number);assert.equal(commitment.received,65430);assert.equal(commitment.paid,20000);assert.equal(commitment.receivedUnpaid,45430);assert.equal(commitment.remainingCommitment,45430);
- assert.equal(report.procurement.find(o=>o.number===advance.number).excessAdvance,2500);
  assert.ok(!report.reconciliation.some(r=>r.orderNo===fixture.orderNo));
  // Deliberately inconsistent historical payment metadata in disposable QA only.
  await db.payment.update({where:{id:payment.id},data:{bankNetPaise:9500}});
@@ -629,12 +608,11 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  await db.payment.update({where:{id:payment.id},data:{bankNetPaise:10000}});
  
  const month=await api.get(expenseUrl+"?month="+day.slice(0,7));assert.equal(month.status(),200);
- for(const format of ["cash","procurement","expenses","contribution","reconciliation"]){const x=await api.get(reportUrl+scope+"&format="+format);assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");}
+ for(const format of ["cash","expenses","contribution","reconciliation"]){const x=await api.get(reportUrl+scope+"&format="+format);assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");}
  await go(p,"Management finance & cashbook");await p.getByRole("heading",{name:"Daily bank cash movement",exact:true}).waitFor();await fit(p);await shot(p,"rd09-cashbook");
- await p.getByRole("button",{name:"Procurement commitments",exact:true}).click();await p.getByRole("heading",{name:"Purchase commitments & supplier payments",exact:true}).waitFor();await fit(p);await shot(p,"rd09-commitments");
  await p.getByRole("button",{name:"Reconciliation",exact:true}).click();await p.getByText("Journal excess",{exact:true}).waitFor();await p.setViewportSize({width:768,height:1024});await fit(p);await shot(p,"f06-reconciliation-tablet");await p.setViewportSize({width:390,height:844});await fit(p);await p.setViewportSize({width:1440,height:1000});
  await p.getByRole("button",{name:"Management contribution",exact:true}).click();await p.getByRole("heading",{name:"Delivered-order management contribution",exact:true}).waitFor();await fit(p);await shot(p,"rd09-contribution");
- assert.equal((await reverse(expPay.id)).status(),200);assert.equal((await reverse(expPay.id)).status(),409);report=await fetchReport();assert.equal(report.cash.debit,25500);assert.equal(report.cash.net,34500);assert.equal(report.expenses.find(e=>e.reference==="QA-RD09-EXP").outstanding,7000);
+ assert.equal((await reverse(expPay.id)).status(),200);assert.equal((await reverse(expPay.id)).status(),409);report=await fetchReport();assert.equal(report.cash.debit,3000);assert.equal(report.cash.net,57000);assert.equal(report.expenses.find(e=>e.reference==="QA-RD09-EXP").outstanding,7000);
  assert.equal((await entry("other_debit",undefined,"1",expPay.reference)).status(),409);
  },p);
  await step("16w-RD10 CRM lifetime evidence, segmentation, consent and follow-up concurrency",async()=>{
@@ -828,7 +806,6 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  await p.getByLabel("Heatmap period").selectOption("previous");assert.equal(await p.getByLabel("Heatmap period").inputValue(),"previous");await fit(p);await shot(p,"rd15-financial-heatmap");
  await p.setViewportSize({width:390,height:844});await fit(p);await shot(p,"rd15-financial-heatmap-mobile");await p.setViewportSize({width:1440,height:1000});
  await go(p,"Advanced sales & retention");await p.getByRole("button",{name:"Retention cohorts",exact:true}).click();await p.getByLabel("Cohort measure").selectOption("customers");assert.equal(await p.getByLabel("Cohort measure").inputValue(),"customers");await fit(p);await shot(p,"rd15-cohort-accounts");
- await go(p,"Supply chain & procurement");await p.getByRole("heading",{name:"Replenishment priorities"}).waitFor();await p.getByLabel("Filter replenishment products").fill("rd15-nonexistent-product");await p.getByText("Show replenishment chart data",{exact:true}).click();await p.getByText("No recorded data in this view.",{exact:true}).waitFor();await p.getByLabel("Filter replenishment products").fill("");
  await p.getByRole("button",{name:"Inventory ageing",exact:true}).click();await p.getByRole("heading",{name:"Batch ageing & expiry"}).waitFor();const age=p.getByRole("button",{name:/^90\+ days/});await age.click();assert.equal(await age.getAttribute("aria-pressed"),"true");await p.getByRole("button",{name:"All ages",exact:true}).click();await fit(p);await shot(p,"rd15-ageing-distribution");
  },p);
  await step("QA03 stale shipping, invalid PIN and pre-dispatch cancellation",async()=>{
@@ -962,7 +939,7 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
  await step("F12 navigation and resource measurement evidence",async()=>{assert.equal(labPerformance.length,labRoutes.size);for(const sample of labPerformance){for(const [k,v] of Object.entries(sample))if(k!=="name")assert.ok(Number.isFinite(v)&&v>=0,"Invalid measurement "+k);assert.ok(sample.resourceCount>0&&sample.scriptCount>0);}},p);
- await step("F17 all registered administration and customer workspaces have browser navigation evidence",async()=>{assert.deepEqual([...workspaceEvidence.admin].sort(),acceptanceRegister.adminWorkspaces.map(w=>w.name).sort());assert.deepEqual([...workspaceEvidence.customer].sort(),acceptanceRegister.customerWorkspaces.map(w=>w.name).sort());assert.equal(new Set(permissionEvidence.map(e=>e.role)).size,6);assert.ok(permissionEvidence.every(e=>e.actual===e.expected));},p);
+ await step("F17 all registered administration and customer workspaces have browser navigation evidence",async()=>{assert.deepEqual([...workspaceEvidence.admin].sort(),acceptanceRegister.adminWorkspaces.filter(w=>w.launchScope!=="excluded").map(w=>w.name).sort());assert.deepEqual([...workspaceEvidence.customer].sort(),acceptanceRegister.customerWorkspaces.map(w=>w.name).sort());assert.equal(new Set(permissionEvidence.map(e=>e.role)).size,6);assert.ok(permissionEvidence.every(e=>e.actual===e.expected));},p);
  await step("19-no browser exceptions or API 5xx",async()=>assert.deepEqual(errors,[]),p);
  await admin.ctx.close();await customer.ctx.close();
 }finally{
