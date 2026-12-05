@@ -288,6 +288,38 @@ try{
  await go(p,"Advanced sales & retention");await p.getByText("Category → Product → Pack",{exact:true}).waitFor();const table=p.getByRole("table");await table.getByRole("button",{name:"oils",exact:true}).click();await p.getByText("Comparative net merchandise by product",{exact:true}).waitFor();await table.getByRole("button",{name:"Browser QA Groundnut Oil",exact:true}).click();await p.getByText("Comparative net merchandise by pack",{exact:true}).waitFor();await fit(p);await shot(p,"rd07-sales-drilldown");
  await p.getByRole("button",{name:"Retention cohorts",exact:true}).click();await p.getByText("Monthly first-purchase retention",{exact:true}).waitFor();await fit(p);await shot(p,"rd07-retention-cohorts");
  },p);
+ await step("16u-RD08 purchase order, concurrent goods receipts, supplier and stock planning",async()=>{
+ const url=base+"/api/admin/procurement",reportUrl=base+"/api/admin/supply-chain",api=p.request;
+ assert.equal((await cp.request.get(url)).status(),401);assert.equal((await cp.request.get(reportUrl)).status(),401);
+ const supplierResponse=await api.post(base+"/api/admin/inventory-intelligence",{data:{action:"supplier",name:"QA RD08 Supplier"}});assert.equal(supplierResponse.status(),201);const supplier=(await supplierResponse.json()).supplier;
+ const day=n=>new Date(Date.now()+n*86400000+19800000).toISOString().slice(0,10);
+ const draft={action:"create",supplierId:supplier.id,expectedDay:day(5),note:"QA replenishment commitment",lines:[{productId:product.id,packId:"p1",orderedQty:10,unitCostPaise:6543}]};
+ assert.equal((await api.post(url,{data:{...draft,lines:[draft.lines[0],draft.lines[0]]}})).status(),400);
+ const create=await api.post(url,{data:draft});assert.equal(create.status(),201);let po=(await create.json()).order;assert.equal(po.status,"draft");const line=po.lines[0],before=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});
+ const command=(data)=>api.post(url,{data:{id:po.id,revision:po.revision,...data}});
+ const receipt=(acceptedQty,rejectedQty,batchCode)=>({action:"receive",lineId:line.id,requestKey:randomUUID(),reference:"QA delivery note "+batchCode,acceptedQty,rejectedQty,batchCode,mfgDay:day(-1),expiryDay:day(90),reason:rejectedQty?"QA damaged packaging":undefined});
+ assert.equal((await command(receipt(4,2,"QA-PO-FIRST"))).status(),409);
+ const opsContext=await context();try{await loginStaff(opsContext.page,ops);assert.equal((await opsContext.page.request.post(url,{data:{action:"approve",id:po.id,revision:po.revision}})).status(),403);}finally{await opsContext.ctx.close();}
+ const approval=await command({action:"approve"});assert.equal(approval.status(),200);po=(await approval.json()).order;assert.equal(po.status,"approved");
+ const planBefore=(await api.get(reportUrl+"?lead=7&cover=30&safety=2").then(r=>r.json())).plan.find(x=>x.productId===product.id&&x.packId==="p1");assert.equal(planBefore.open,10);
+ assert.equal((await command(receipt(11,0,"QA-PO-OVER"))).status(),409);
+ const first=receipt(4,2,"QA-PO-FIRST"),received=await command(first);assert.equal(received.status(),200);po=(await received.json()).order;assert.equal(po.status,"partial");assert.equal(po.lines[0].receipts[0].rejectedQty,2);
+ assert.equal((await command(first)).status(),409);assert.equal(await db.procurementReceipt.count({where:{lineId:line.id}}),1);
+ const stockAfterFirst=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});assert.equal(stockAfterFirst._sum.qty,before._sum.qty+4);
+ const second=receipt(6,0,"QA-PO-SECOND"),competing=receipt(6,0,"QA-PO-COMPETING"),attempts=await Promise.all([command(second),command(competing)]);assert.equal(attempts.filter(r=>r.status()===200).length,1);assert.equal(attempts.filter(r=>r.status()===409).length,1);po=(await attempts.find(r=>r.status()===200).json()).order;assert.equal(po.status,"received");
+ const saved=await db.procurementReceipt.findMany({where:{lineId:line.id}});assert.equal(saved.reduce((n,r)=>n+r.acceptedQty,0),10);assert.equal(saved.reduce((n,r)=>n+r.rejectedQty,0),2);
+ const receipts=await db.stockReceipt.findMany({where:{batchId:{in:saved.flatMap(r=>r.batchId?[r.batchId]:[])}}});assert.equal(receipts.length,2);assert.ok(receipts.every(r=>r.unitCostPaise===6543));assert.equal(receipts.reduce((n,r)=>n+r.receivedQty,0),10);
+ const stockAfter=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});assert.equal(stockAfter._sum.qty,before._sum.qty+10);
+ assert.equal((await command(receipt(1,0,"QA-PO-CLOSED"))).status(),409);
+ const r=await api.get(reportUrl+"?lead=7&cover=30&safety=2");assert.equal(r.status(),200);const report=await r.json(),metric=report.performance.find(x=>x.id===supplier.id),plan=report.plan.find(x=>x.productId===product.id&&x.packId==="p1");
+ assert.equal(metric.accepted,10);assert.equal(metric.rejected,2);assert.equal(metric.open,0);assert.equal(metric.onTimePercent,100);assert.equal(metric.acceptedCost,654.3);assert.ok(Math.abs(metric.acceptancePercent-100*10/12)<1e-8);assert.equal(plan.open,0);assert.equal(plan.proposed,Math.max(0,plan.target-plan.available-plan.open));assert.equal(plan.forecast30,Math.ceil((2*plan.recent30+plan.prior30)/3));
+ assert.ok(report.ageing.some(a=>a.batchCode==="QA-PO-FIRST"&&a.ageBasis==="Recorded receipt"&&a.qty===4));
+ const draft2=await api.post(url,{data:draft});assert.equal(draft2.status(),201);const other=(await draft2.json()).order;const close=await api.post(url,{data:{action:"close",id:other.id,revision:other.revision,reason:"QA cancelled commitment"}});assert.equal(close.status(),200);assert.equal((await close.json()).order.status,"cancelled");
+ for(const format of ["replenishment","suppliers","ageing"]){const x=await api.get(reportUrl+"?format="+format);assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");}
+ await go(p,"Supply chain & procurement");await p.getByRole("heading",{name:"Replenishment priorities",exact:true}).waitFor();await fit(p);await shot(p,"rd08-replenishment");
+ await p.getByRole("button",{name:"Purchase orders",exact:true}).click();await p.getByRole("heading",{name:"Purchase order register",exact:true}).waitFor();await p.getByText(/QA RD08 Supplier · received/).click();await p.getByText("QA replenishment commitment",{exact:true}).last().waitFor();await fit(p);await shot(p,"rd08-procurement");
+ await p.getByRole("button",{name:"Supplier performance",exact:true}).click();await p.getByRole("heading",{name:"Supplier performance",exact:true}).waitFor();await p.getByRole("cell",{name:"QA RD08 Supplier",exact:true}).waitFor();await fit(p);await shot(p,"rd08-supplier-performance");
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
