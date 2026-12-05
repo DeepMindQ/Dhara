@@ -8,6 +8,7 @@ import { env } from "@/lib/env";
 import { notify } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -38,6 +39,9 @@ export async function POST(req: Request) {
         role: "CUSTOMER",
         isVerified: false,
       },
+    }).catch(e=>{
+      if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==="P2002")throw json({error:"An account with this email already exists — please log in"},409);
+      throw e;
     });
 
     const otp = await issueOtp(cleanEmail, "signup", user.id);

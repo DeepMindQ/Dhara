@@ -3,11 +3,14 @@
 // transactional cancellation email.
 import { db } from "@/lib/db";
 import { json, guarded, requireUser } from "@/lib/server/auth";
-import { buyerCancelEligible } from "@/lib/server/orders";
+import { buyerCancelEligible, BUYER_CANCEL_STATUSES } from "@/lib/checkout-policy";
 import { cancelUnpaidOrder } from "@/lib/server/cancellation";
 import { notify } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
+import {getSettings} from "@/lib/server/settings";
+import {env} from "@/lib/env";
+import {canRequestReturn} from "@/lib/return-policy";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return guarded(async () => {
@@ -32,8 +35,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return json({
       order: {
         ...publicOrder,
-        canCancel: buyerCancelEligible(order.status),
-        canReturn: order.status === "delivered",
+        canCancel: buyerCancelEligible(order.status)&&!order.payments.some(p=>["success","refunded","partially_refunded"].includes(p.status)),
+        canReturn: canRequestReturn(order,(await getSettings()).returnWindowDays,env.isProduction),
       },
     });
   });
@@ -60,7 +63,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         409
       );
 
-    if (!await cancelUnpaidOrder(order.id,parsed.data.reason)) return json({error:"Order changed or payment requires support-assisted cancellation"},409);
+    if (!await cancelUnpaidOrder(order.id,parsed.data.reason,BUYER_CANCEL_STATUSES)) return json({error:"Order changed or payment requires support-assisted cancellation"},409);
 
     await notify(
       user.id,

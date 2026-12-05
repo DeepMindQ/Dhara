@@ -11,7 +11,7 @@ const patchSchema = z.object({
   line2: z.string().trim().max(200).optional(),
   city: z.string().trim().min(2).max(60).optional(),
   state: z.string().trim().max(60).optional(),
-  pincode: z.string().trim().regex(/^\d{6}$/).optional(),
+  pincode: z.string().trim().regex(/^[1-9]\d{5}$/).optional(),
   isDefault: z.boolean().optional(),
 });
 

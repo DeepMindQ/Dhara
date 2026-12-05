@@ -6,48 +6,51 @@
 // In static export mode it explains that a server is required.
 import * as React from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ConsoleWorkspace } from "@/components/admin/console-workspace";
 import { Leaf, Store, Lock, Loader2 } from "lucide-react";
-import {AdvancedSalesTab} from "@/components/admin/sales-advanced";
-import {SalesIntelligenceTab} from "@/components/admin/sales-intelligence";
-import { Overview } from "@/components/admin/overview";
-import {LogisticsInsightsTab} from "@/components/admin/logistics-insights";
-import { OrdersTab } from "@/components/admin/orders";
-import {WebsitePublishingStudio} from "@/components/admin/website-publishing-studio";
-import {BundlePlans} from "@/components/admin/bundle-plans";
-import {BulkPrices} from "@/components/admin/bulk-prices";
-import {CatalogueAdministration} from "@/components/admin/catalogue-administration";
-import { ProductsTab } from "@/components/admin/products";
-import {SupplyChainTab} from "@/components/admin/supply-chain";
-import {InventoryIntelligence} from "@/components/admin/inventory-intelligence";
-import { InventoryTab } from "@/components/admin/inventory";
-import {CrmIntelligenceTab} from "@/components/admin/crm-intelligence";
-import { CustomersTab } from "@/components/admin/customers";
-import { ReturnsTab, RefundsTab } from "@/components/admin/returns";
-import {FinancialManagementTab} from "@/components/admin/financial-management";
-import {FinanceInsightsTab} from "@/components/admin/finance-insights";
-import {ProfitabilityTab} from "@/components/admin/profitability";
-import { PaymentsTab } from "@/components/admin/payments";
-import {MarketingIntelligenceTab} from "@/components/admin/marketing-intelligence";
-import {CampaignsTab} from "@/components/admin/campaigns";
-import {PromotionRulesTab} from "@/components/admin/promotion-rules";
-import {CouponIntelligenceTab} from "@/components/admin/coupon-intelligence";
-import { CouponsTab } from "@/components/admin/coupons";
-import { TicketsTab } from "@/components/admin/tickets";
-import {ExecutiveReportTab} from "@/components/admin/executive-report";
-import { ReportsTab } from "@/components/admin/reports";
-import {StaffGovernanceTab} from "@/components/admin/staff-governance";
-import { StaffTab } from "@/components/admin/staff";
-import { AuditTab } from "@/components/admin/audit";
-import { SettingsTab } from "@/components/admin/settings";
-import { ReviewsTab } from "@/components/admin/reviews";
-import { EmailOutboxTab } from "@/components/admin/email-outbox";
-import {TaxDocumentsTab} from "@/components/admin/tax-documents";
 import { api } from "@/components/admin/shared";
+
+function WorkspaceLoading(){return <div role="status" className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">Loading workspace…</div>;}
+const AdvancedSalesTab=dynamic(()=>import("@/components/admin/sales-advanced").then(m=>m.AdvancedSalesTab),{loading:WorkspaceLoading});
+const SalesIntelligenceTab=dynamic(()=>import("@/components/admin/sales-intelligence").then(m=>m.SalesIntelligenceTab),{loading:WorkspaceLoading});
+const Overview=dynamic(()=>import("@/components/admin/overview").then(m=>m.Overview),{loading:WorkspaceLoading});
+const LogisticsInsightsTab=dynamic(()=>import("@/components/admin/logistics-insights").then(m=>m.LogisticsInsightsTab),{loading:WorkspaceLoading});
+const OrdersTab=dynamic(()=>import("@/components/admin/orders").then(m=>m.OrdersTab),{loading:WorkspaceLoading});
+const WebsitePublishingStudio=dynamic(()=>import("@/components/admin/website-publishing-studio").then(m=>m.WebsitePublishingStudio),{loading:WorkspaceLoading});
+const BundlePlans=dynamic(()=>import("@/components/admin/bundle-plans").then(m=>m.BundlePlans),{loading:WorkspaceLoading});
+const BulkPrices=dynamic(()=>import("@/components/admin/bulk-prices").then(m=>m.BulkPrices),{loading:WorkspaceLoading});
+const CatalogueAdministration=dynamic(()=>import("@/components/admin/catalogue-administration").then(m=>m.CatalogueAdministration),{loading:WorkspaceLoading});
+const ProductsTab=dynamic(()=>import("@/components/admin/products").then(m=>m.ProductsTab),{loading:WorkspaceLoading});
+const InventoryIntelligence=dynamic(()=>import("@/components/admin/inventory-intelligence").then(m=>m.InventoryIntelligence),{loading:WorkspaceLoading});
+const InventoryTab=dynamic(()=>import("@/components/admin/inventory").then(m=>m.InventoryTab),{loading:WorkspaceLoading});
+const CrmIntelligenceTab=dynamic(()=>import("@/components/admin/crm-intelligence").then(m=>m.CrmIntelligenceTab),{loading:WorkspaceLoading});
+const CustomersTab=dynamic(()=>import("@/components/admin/customers").then(m=>m.CustomersTab),{loading:WorkspaceLoading});
+const ReturnsTab=dynamic(()=>import("@/components/admin/returns").then(m=>m.ReturnsTab),{loading:WorkspaceLoading});
+const RefundsTab=dynamic(()=>import("@/components/admin/returns").then(m=>m.RefundsTab),{loading:WorkspaceLoading});
+const FinancialManagementTab=dynamic(()=>import("@/components/admin/financial-management").then(m=>m.FinancialManagementTab),{loading:WorkspaceLoading});
+const FinanceInsightsTab=dynamic(()=>import("@/components/admin/finance-insights").then(m=>m.FinanceInsightsTab),{loading:WorkspaceLoading});
+const ProfitabilityTab=dynamic(()=>import("@/components/admin/profitability").then(m=>m.ProfitabilityTab),{loading:WorkspaceLoading});
+const PaymentsTab=dynamic(()=>import("@/components/admin/payments").then(m=>m.PaymentsTab),{loading:WorkspaceLoading});
+const MarketingIntelligenceTab=dynamic(()=>import("@/components/admin/marketing-intelligence").then(m=>m.MarketingIntelligenceTab),{loading:WorkspaceLoading});
+const CampaignsTab=dynamic(()=>import("@/components/admin/campaigns").then(m=>m.CampaignsTab),{loading:WorkspaceLoading});
+const PromotionRulesTab=dynamic(()=>import("@/components/admin/promotion-rules").then(m=>m.PromotionRulesTab),{loading:WorkspaceLoading});
+const CouponIntelligenceTab=dynamic(()=>import("@/components/admin/coupon-intelligence").then(m=>m.CouponIntelligenceTab),{loading:WorkspaceLoading});
+const CouponsTab=dynamic(()=>import("@/components/admin/coupons").then(m=>m.CouponsTab),{loading:WorkspaceLoading});
+const TicketsTab=dynamic(()=>import("@/components/admin/tickets").then(m=>m.TicketsTab),{loading:WorkspaceLoading});
+const ExecutiveReportTab=dynamic(()=>import("@/components/admin/executive-report").then(m=>m.ExecutiveReportTab),{loading:WorkspaceLoading});
+const ReportsTab=dynamic(()=>import("@/components/admin/reports").then(m=>m.ReportsTab),{loading:WorkspaceLoading});
+const StaffGovernanceTab=dynamic(()=>import("@/components/admin/staff-governance").then(m=>m.StaffGovernanceTab),{loading:WorkspaceLoading});
+const StaffTab=dynamic(()=>import("@/components/admin/staff").then(m=>m.StaffTab),{loading:WorkspaceLoading});
+const AuditTab=dynamic(()=>import("@/components/admin/audit").then(m=>m.AuditTab),{loading:WorkspaceLoading});
+const SettingsTab=dynamic(()=>import("@/components/admin/settings").then(m=>m.SettingsTab),{loading:WorkspaceLoading});
+const ReviewsTab=dynamic(()=>import("@/components/admin/reviews").then(m=>m.ReviewsTab),{loading:WorkspaceLoading});
+const EmailOutboxTab=dynamic(()=>import("@/components/admin/email-outbox").then(m=>m.EmailOutboxTab),{loading:WorkspaceLoading});
+const TaxDocumentsTab=dynamic(()=>import("@/components/admin/tax-documents").then(m=>m.TaxDocumentsTab),{loading:WorkspaceLoading});
 
 type Me = {
   id: string;
@@ -167,7 +170,6 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bundle-plans",label:"Bundle management",module:"products",group:"Growth",node:<BundlePlans/>}]:[]),
     {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab/>},
     {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={manage.includes("inventory")}/>},
-    ...(["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)?[{id:"supply-chain",label:"Supply chain & procurement",module:"inventory",group:"Commerce",node:<SupplyChainTab/>}]:[]),
     {id:"customers",label:"Customer 360 & CRM",module:"customers",group:"Customer experience",node:<CustomersTab canManage={manage.includes("customers")} onOrder={no=>navigate("orders","all",no)}/>},
     {id:"crm-intelligence",label:"Customer intelligence & retention",module:"customers",group:"Customer experience",node:<CrmIntelligenceTab onOrder={no=>navigate("orders","all",no)} onService={()=>navigate("tickets")}/>},
     {id:"returns",label:"Returns & replacements",module:"returns",group:"Customer experience",node:<ReturnsTab/>},

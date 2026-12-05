@@ -1,8 +1,12 @@
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {publicUrl,seoRobots} from "@/lib/seo";
 import { DEFAULT_SETTINGS, getSettings } from "@/lib/server/settings";
+import {Footer} from "@/components/store/footer";
+import {WhatsAppFab} from "@/components/store/whatsapp-fab";
+import {PREVIEW_STORE,publicStore} from "@/lib/public-store";
 
 export const revalidate = 300;
 
@@ -42,13 +46,17 @@ export default async function PolicyPage({
   if (!meta) notFound();
 
   const preview = process.env.PAGES_EXPORT === "1";
+  // Commercial policy content is editable in administration and must be
+  // resolved only at request time, not from a database during compilation.
+  if (!preview) await connection();
   const settings = preview ? DEFAULT_SETTINGS : await getSettings();
   const body =
     (settings.policies as Record<string, string>)[meta.key] ??
     "This policy is being updated. Please contact support for details.";
 
+  const info=preview?PREVIEW_STORE:publicStore(settings);
   return (
-    <main className="min-h-screen bg-cream text-forest">
+    <><main className="min-h-screen bg-cream text-forest">
       <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
         <Link
           href="/"
@@ -60,7 +68,7 @@ export default async function PolicyPage({
           {meta.title}
         </h1>
         <p className="mt-1 text-[0.72rem] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-          Dhara Naturals · Last updated {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+          Dhara Naturals · Store policy
         </p>
         <div className="mt-6 rounded-2xl border border-border bg-card p-5 text-[0.85rem] leading-relaxed text-foreground/90 sm:p-7">
           {preview && <p className="mb-4 font-semibold">Draft policy for development preview only. Not approved for commercial use.</p>}
@@ -81,13 +89,13 @@ export default async function PolicyPage({
             </Link>
           ))}
         </nav>
-        <p className="mt-6 text-[0.72rem] leading-relaxed text-muted-foreground">
+        {info.email&&<p className="mt-6 text-sm leading-relaxed text-muted-foreground">
           Questions? Write to{" "}
-          <a className="font-semibold text-forest underline underline-offset-2" href={`mailto:${settings.supportEmail}`}>
-            {settings.supportEmail}
+          <a className="font-semibold text-forest underline underline-offset-2" href={`mailto:${info.email}`}>
+            {info.email}
           </a>
-        </p>
+        </p>}
       </div>
-    </main>
+    </main><Footer info={info} navigation={[{href:"/#shop",label:"Shop"},{href:"/#faq",label:"FAQ"}]}/><WhatsAppFab number={info.whatsapp}/></>
   );
 }

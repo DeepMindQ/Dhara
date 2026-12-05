@@ -5,6 +5,7 @@ import {packAvailability} from "@/lib/server/inventory";
 import {packsOf} from "@/lib/server/orders";
 import {repeatPurchase} from "@/lib/customer-purchases";
 import {env} from "@/lib/env";
+import {canRequestReturn} from "@/lib/return-policy";
 const itemSelect={productId:true,name:true,packLabel:true,sku:true,qty:true,qtyCancelled:true,qtyReturned:true,batch:{select:{packId:true}}} as const;
 export async function GET(req:Request){return guarded(async()=>{
  const user=await requireUser();if(user.role!=="CUSTOMER")return json({error:"Customer account required"},403);
@@ -14,7 +15,7 @@ export async function GET(req:Request){return guarded(async()=>{
  if(mode==="overview"){
  const [orders,unread]=await db.$transaction([db.order.findMany({where:{userId:user.id},select:{id:true,orderNo:true,status:true,total:true,createdAt:true,deliveredAt:true,invoiceNo:true,payments:{select:{status:true,amount:true}},items:{select:{qty:true,qtyCancelled:true,qtyReturned:true}},refunds:{select:{id:true,refundNo:true,amount:true,status:true,reference:true,processedAt:true}},returnRequests:{select:{status:true}}},orderBy:{createdAt:"desc"},take:5001}),db.notification.count({where:{userId:user.id,read:false}})]);
  if(orders.length>5000)return json({error:"Purchase history exceeds supported dashboard volume; contact support"},422);
- const eligible=orders.filter(o=>o.status==="delivered"&&(!env.isProduction||o.deliveredAt)&&(!o.deliveredAt||+now-+o.deliveredAt<=settings.returnWindowDays*86400000)&&o.items.some(i=>i.qty>i.qtyCancelled+i.qtyReturned)&&!o.returnRequests.some(r=>["requested","approved","picked_up","replacement_shipped"].includes(r.status))).map(o=>o.id);
+ const eligible=orders.filter(o=>canRequestReturn(o,settings.returnWindowDays,env.isProduction,+now)).map(o=>o.id);
  const refunds=orders.flatMap(o=>o.refunds.map(r=>({...r,orderNo:o.orderNo,orderId:o.id}))).sort((a,b)=>+(b.processedAt??new Date(0))-+(a.processedAt??new Date(0)));
  return json({returnEligible:eligible,returnWindowDays:settings.returnWindowDays,refunds,unread,asOf:now.toISOString()});
  }
