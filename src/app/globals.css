@@ -612,3 +612,8 @@ body { --font-inter: "Inter", Arial, sans-serif; --font-fraunces: "Fraunces", Ge
 :root:not(:has(.dhara-admin)) :is([data-slot="dialog-content"],[data-slot="sheet-content"]){background-color:var(--card);color:var(--card-foreground)}
 [data-customer-auth="true"] [data-slot="input"]{background-color:var(--background);color:var(--foreground);min-height:48px}
 [data-customer-auth="true"] [data-slot="dialog-close"]{min-width:44px;min-height:44px;background-color:var(--secondary);border:1px solid var(--border);border-radius:50%;opacity:1}
+
+/* M11.11: finite, compositor-friendly artwork movement. No looping distraction. */
+@keyframes dhara-hero-settle {0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media(prefers-reduced-motion:no-preference){[data-storefront-hero] .dhara-hero-float{animation:dhara-hero-settle 3.8s ease-in-out 1}}
+@media(prefers-reduced-motion:reduce){[data-storefront-hero] .dhara-hero-float{animation:none!important;transform:none}}
