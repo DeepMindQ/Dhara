@@ -8,9 +8,7 @@ import { json, type SessionUser } from "@/lib/server/auth";
 import {
   orderNo,
   packsOf,
-  shippingFor,
   validateCoupon,
-  expectedDelivery,
   nextInvoiceNo,
 } from "@/lib/server/orders";
 import {
@@ -21,6 +19,7 @@ import {
 import { notify } from "@/lib/server/notify";
 import { queueBusinessEmail } from "@/lib/server/outbox";
 import { getSettings } from "@/lib/server/settings";
+import {shippingForPolicy,sameCheckoutPolicy} from "@/lib/checkout-policy";
 import { env } from "@/lib/env";
 import { z } from "zod";
 import { createHash,randomUUID } from "node:crypto";
@@ -44,11 +43,12 @@ const orderSchema = z.object({
   email: z.string().trim().email().optional().or(z.literal("")),
   address: z.string().trim().min(10).max(300),
   city: z.string().trim().min(2).max(60),
-  pincode: z.string().trim().regex(/^\d{6}$/),
+  pincode: z.string().trim().regex(/^[1-9]\d{5}$/),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
   paymentMethod: z.enum(["cod", "upi", "razorpay"]),
   couponCode: z.string().trim().uppercase().optional().or(z.literal("")),
   expectedCouponDiscount:z.number().optional(),
+  expectedShipping:z.number().nonnegative().optional(),
   expectedPromotionQuote:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   items: z.array(itemSchema).min(1).max(30),
 });
@@ -152,7 +152,9 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       for(const line of mixed.lines){const original=resolvedGroups.flatMap(g=>g.lines).find(l=>l.productId===line.productId&&l.packId===line.packId)!;lines.push({...original,qty:line.qty,lineTotal:line.lineTotal});}
     }else lines.push(...resolvedGroups.flatMap(g=>g.lines));
     subtotal=sumPaise(lines.map(l=>l.lineTotal))/100;
-    const shipping = await shippingFor(mixed?mixed.money.totalPaise/100:subtotal);
+    const settings = await getSettings();
+    const shipping = shippingForPolicy(mixed?mixed.money.totalPaise/100:subtotal,settings);
+    if(input.expectedShipping!==undefined&&(!validMoney(input.expectedShipping)||paise(input.expectedShipping)!==paise(shipping)))return json({error:"Delivery charges changed. Reopen checkout and review the updated total before ordering."},409);
     let discount=mixed?mixed.money.discountPaise/100:0;
     let couponCode: string | null = null;
     let couponId: string | undefined;
@@ -180,8 +182,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
     const total = money.totalPaise/100;
     if(total<=0 || money.totalPaise>2147483647) return json({error:"Order amount outside supported range"},400);
     const status = input.paymentMethod === "razorpay" ? "payment_pending" : "placed";
-    const eta = await expectedDelivery();
-    const settings = await getSettings();
+    const eta = new Date(Date.now()+settings.deliverySlaDays*86400000);
     if (!isServiceablePin(input.pincode,settings.deliveryPinPrefixes,env.isProduction)) return json({error:"Delivery is not available for this PIN code"},400);
     if (input.paymentMethod === "cod" && !settings.codEnabled) return json({error:"Cash on delivery is unavailable"},400);
     let replayed = false;
@@ -204,6 +205,10 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
               replayed = true; return prior;
             }
           }
+          // The store policy is read once for pricing and rechecked before any stock or order mutation.
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock_shared(hashtext(${"dhara-store-settings"}))`;
+          await tx.$queryRaw`SELECT "key" FROM "Setting" WHERE "key" = ${"store"} FOR SHARE`;
+          if(!sameCheckoutPolicy(settings,await getSettings(tx)))throw json({error:"Store delivery settings changed. Reopen checkout and review the updated details."},409);
           if(user?.id)await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"customer-commerce:"+user.id}))`;
           if(quoted)await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock_shared(hashtext(${PROMOTION_PREFIX}))`;
           if(bundleRows.length){

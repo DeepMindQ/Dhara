@@ -3,7 +3,7 @@
 // transactional cancellation email.
 import { db } from "@/lib/db";
 import { json, guarded, requireUser } from "@/lib/server/auth";
-import { buyerCancelEligible } from "@/lib/server/orders";
+import { buyerCancelEligible, BUYER_CANCEL_STATUSES } from "@/lib/checkout-policy";
 import { cancelUnpaidOrder } from "@/lib/server/cancellation";
 import { notify } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
@@ -60,7 +60,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         409
       );
 
-    if (!await cancelUnpaidOrder(order.id,parsed.data.reason)) return json({error:"Order changed or payment requires support-assisted cancellation"},409);
+    if (!await cancelUnpaidOrder(order.id,parsed.data.reason,BUYER_CANCEL_STATUSES)) return json({error:"Order changed or payment requires support-assisted cancellation"},409);
 
     await notify(
       user.id,

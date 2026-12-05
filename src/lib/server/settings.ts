@@ -95,12 +95,15 @@ export async function getSettings(client:Pick<typeof db,"setting">=db): Promise<
 }
 
 export async function saveSettings(patch: Partial<StoreSettings>): Promise<StoreSettings> {
-  const current = await getSettings();
-  const next = { ...current, ...patch };
-  await db.setting.upsert({
-    where: { key: KEY },
-    update: { value: JSON.stringify(next) },
-    create: { key: KEY, value: JSON.stringify(next) },
+  return db.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"dhara-store-settings"}))`;
+    const current = await getSettings(tx);
+    const next = { ...current, ...patch };
+    await tx.setting.upsert({
+      where: { key: KEY },
+      update: { value: JSON.stringify(next) },
+      create: { key: KEY, value: JSON.stringify(next) },
+    });
+    return next;
   });
-  return next;
 }

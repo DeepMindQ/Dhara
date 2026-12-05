@@ -63,7 +63,7 @@ const formSchema = z.object({
   email: z.string().trim().email("Enter a valid email").optional().or(z.literal("")),
   address: z.string().trim().min(10, "Please enter your full address"),
   city: z.string().trim().min(2, "Please enter your city"),
-  pincode: z.string().trim().regex(/^\d{6}$/, "Enter a valid 6-digit pincode"),
+  pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a valid 6-digit PIN code"),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
   paymentMethod: z.enum(["cod", "upi", "razorpay"]),
   saveAddress: z.boolean().optional(),
@@ -390,6 +390,7 @@ export function CheckoutDialog({
             pincode: values.pincode,
             notes: values.notes || "",
             paymentMethod: values.paymentMethod,
+            expectedShipping:shipping,
             couponCode: coupon?.code ?? "",
             ...(coupon?{expectedCouponDiscount:couponDiscount}:{}),
             ...(activeQuote?{expectedPromotionQuote:activeQuote.fingerprint}:{}),
@@ -910,7 +911,7 @@ export function CheckoutDialog({
                   />
                 </div>
 
-                {BACKEND_ON&&/^[1-9]\d{5}$/.test(pin)&&<p role="status" className={"text-sm "+(pinState==="unavailable"||pinState==="error"?"text-destructive":"text-leaf-dark")}>{pinState==="available"?"Delivery available for this PIN code":pinState==="unavailable"?"Delivery is not available for this PIN code":pinState==="error"?"Delivery check unavailable. Please retry.":"Checking delivery availability…"}</p>}
+                {BACKEND_ON&&/^[1-9]\d{5}$/.test(pin)&&<p role="status" className={"text-sm "+(pinState==="unavailable"||pinState==="error"?"text-destructive":"text-leaf-dark")}>{pinState==="available"?"PIN code eligible under our delivery policy; courier coverage confirmed before dispatch.":pinState==="unavailable"?"Delivery is not available for this PIN code":pinState==="error"?"Delivery check unavailable. Please retry.":"Checking delivery availability…"}</p>}
                 {BACKEND_ON&&pinState==="error"&&<Button type="button" variant="outline" className="min-h-11" onClick={()=>{setPinResult(null);setPinRetry(v=>v+1);}}>Retry delivery check</Button>}
                 {BACKEND_ON&&user&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={saveAddress} onChange={e=>setSaveAddress(e.target.checked)} className="size-4 accent-primary"/>Save delivery address for next time</label>}
                 <FormField

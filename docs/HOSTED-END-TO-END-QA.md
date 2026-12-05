@@ -62,3 +62,10 @@ For each of the 37 administration workspaces and eight customer workspaces in F0
 | HA02-OBS-003 | Dependency | Groundnut Oil/Cow Ghee unavailable | Inventory evidence required | Reconcile actual eligible batches; never fabricate stock |
 | HA03-OBS-004 | Dependency | Owner registration reached required MFA screen | Client enrolment pending | Owner independently signs in and authorises QA staff |
 | HA01-OBS-005 | P2 | Preview origin initially rejected until runtime update | Retest after secret redeploy | Fresh session and same-origin operations pass; setup hash removed after provisioning |
+
+## QA03 additional source findings and correction candidates
+- QA-OBS-006: unpaid ready-for-dispatch cancellation was excluded in both customer UI and API; now uses shared permitted states and transactional cancellation; paid orders still require support. Browser regression verifies cancellation, stock restoration and duplicate rejection.
+- QA-OBS-008: checkout now distinguishes PIN policy eligibility from real courier coverage; invalid leading-zero PIN rejected at form and order API.
+- QA-OBS-009: shipping fee, threshold, COD, delivery areas, ETA and shelf-life use a single policy snapshot, checked under shared transaction lock; settings saves use exclusive lock. Checkout sends expected shipping and rejects changed charge before mutation. Regression covers stale charge rejection and valid order; deterministic live concurrent settings edit test remains outstanding.
+- QA-OBS-007: older seven-day return helper remains under review; active return API uses configured window. No unverified return behavior changed.
+All corrections require CI and hosted evidence. Merchant values are unchanged.

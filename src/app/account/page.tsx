@@ -9,6 +9,7 @@ import Link from "next/link";
 import {OfficialLogo} from "@/components/store/logo";
 import {asset} from "@/lib/asset";
 import {formatINR} from "@/lib/format";
+import {buyerCancelEligible} from "@/lib/checkout-policy";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
@@ -821,7 +822,7 @@ function OrderDialog({
                 </a>
               </Button>
             )}
-            {["placed", "confirmed", "processing", "payment_pending"].includes(order.status) && !paid && (
+            {buyerCancelEligible(order.status) && !paid && (
               <Button
                 variant="outline"
                 className="border-red-900/30 text-red-800"
