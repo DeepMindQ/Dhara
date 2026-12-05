@@ -714,12 +714,20 @@
       ],
       "sources": [
         "prisma/schema.prisma",
-        "src/app/admin/page.tsx"
+        "src/app/admin/page.tsx",
+        "src/app/api/admin/inventory-intelligence/route.ts",
+        "src/components/admin/inventory-intelligence.tsx",
+        "scripts/browser-acceptance.mjs"
       ],
       "baselineEvidence": [
         "Baseline browser RD08 goods receipt concurrency and stock planning"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Read-only stock journal reconciliation, matched/review counts, full Excel export and mobile browser regression. Physical stock remains merchant-dependent.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      }
     },
     {
       "id": "F06",
@@ -814,7 +822,8 @@
         "next.config.ts",
         "src/lib/request-security.ts",
         "src/app/api/store/commerce-visit/route.ts",
-        "tests/request-security.test.ts"
+        "tests/request-security.test.ts",
+        "src/app/api/admin/email-outbox/route.ts"
       ],
       "baselineEvidence": [
         "Baseline tests for concurrent OTP/TOTP, staff roles, session revocation and customer isolation"
@@ -824,6 +833,11 @@
         "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
         "summary": "Private cache and indexing headers, authorization-aware customer recovery, streaming telemetry body limit and tests; independent assessment and full permission audit outstanding.",
         "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      },
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Email review and audit evidence are atomic; no security certification.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
       }
     },
     {
@@ -838,12 +852,19 @@
       ],
       "sources": [
         "src/lib/server/maintenance.ts",
-        "docs/GODADDY-MAINTENANCE.md"
+        "docs/GODADDY-MAINTENANCE.md",
+        "src/components/admin/email-outbox.tsx",
+        "src/app/api/admin/email-outbox/route.ts"
       ],
       "baselineEvidence": [
         "Email infrastructure exists; real provider delivery unverified"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Email queue filters, pending retry timing, guarded review controls; actual provider delivery unverified.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      }
     },
     {
       "id": "F11",
@@ -857,12 +878,18 @@
       ],
       "sources": [
         "src/app/api/cron/maintenance/route.ts",
-        "docs/GODADDY-MAINTENANCE.md"
+        "docs/GODADDY-MAINTENANCE.md",
+        "src/lib/server/maintenance.ts"
       ],
       "baselineEvidence": [
         "Existing scheduler code and isolated tests; hosted scheduler not activated"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Expired/already completed maintenance lease cannot report successful completion. Hosted scheduler activation outstanding.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      }
     },
     {
       "id": "F12",
@@ -927,7 +954,12 @@
       "baselineEvidence": [
         "Baseline browser axe checks for owner overview and mobile customer reported no violations; not full WCAG certification"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Added 320px inventory reconciliation browser regression; full device acceptance remains open.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      }
     },
     {
       "id": "F15",
@@ -942,12 +974,18 @@
       "sources": [
         "next.config.ts",
         "src/app/api/health/route.ts",
-        ".github/workflows/ci.yml"
+        ".github/workflows/ci.yml",
+        "docs/GODADDY-MAINTENANCE.md"
       ],
       "baselineEvidence": [
         "New fingerprint candidate; hosted match not yet verified"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Managed TLS and CSR/private-key safety guidance; no certificate installation or DNS changes.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      }
     },
     {
       "id": "F16",
