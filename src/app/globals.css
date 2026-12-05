@@ -589,3 +589,8 @@ body { --font-inter: "Inter", Arial, sans-serif; --font-fraunces: "Fraunces", Ge
 .dhara-admin .rd15-register th {vertical-align:middle}
 .dhara-admin .rd15-variant-grid>* {min-width:0}
 @media(max-width:639px){:root:has(.dhara-admin) .rd15-editor {max-width:calc(100vw - 24px);padding:1rem}.dhara-admin .rd15-filter-panel>*{min-width:0}}
+
+/* RD15: native selects and implicit grid tracks must not impose intrinsic viewport width. */
+.dhara-admin .rd15-editor-panel {min-width:0;max-width:100%}
+.dhara-admin .rd15-editor-panel select {min-width:0;max-width:100%}
+.dhara-admin .rd15-heat-cell {white-space:nowrap;color:#18352e}
