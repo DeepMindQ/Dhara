@@ -935,6 +935,30 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
    assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:batchId}})).qty,5);
   }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});}
  },p);
+ await step("Retail direct pack cost: private inputs and immutable order cost snapshots",async()=>{
+ const api=p.request,root=base+"/api/admin/products",settings=base+"/api/admin/settings",prior=(await api.get(settings).then(r=>r.json())).settings;
+ const made=await api.post(root,{data:{name:"QA Retail Cost",slug:"qa-retail-cost",category:"oils",image:"/logo.png",packs:[{id:"p1",label:"1 L",price:100,costPaise:6500}]}});
+ assert.equal(made.status(),201);const prod=(await made.json()).product,path=root+"/"+prod.id;
+ assert.equal(prod.costByPack.p1,6500);assert.equal(prod.packs[0].costPaise,undefined);
+ const day=n=>new Date(Date.now()+n*86400000+19800000).toISOString().slice(0,10);
+ const order=async()=>{
+  const r=await cp.request.post(base+"/api/orders",{headers:{"idempotency-key":randomUUID()},data:{customerName:"QA Retail cost",phone:"9999999999",address:"QA Retail cost snapshot",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items:[{productId:prod.id,packId:"p1",qty:1,expectedUnitPrice:100}],expectedShipping:59}});
+  assert.equal(r.status(),201,await r.text());const {orderId}=await r.json();const item=await db.orderItem.findFirstOrThrow({where:{orderId,productId:prod.id}});return {orderId,itemId:item.id};
+ };
+ try{
+  assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:"ALL_INDIA",codEnabled:true,shippingFee:59,freeShippingThreshold:999}})).status(),200);
+  assert.equal((await api.patch(path,{data:{packs:[{id:"p1",label:"1 L",price:100,costPaise:-1}]}})).status(),400);
+  const added=await api.post(base+"/api/admin/batches",{data:{productId:prod.id,packId:"p1",batchCode:"QA-RETAIL-COST",qty:10,mfgDate:day(-1),bestBefore:day(90)}});assert.equal(added.status(),201);
+  const first=await order();assert.equal((await db.orderItemCost.findUniqueOrThrow({where:{itemId:first.itemId}})).unitCostPaise,6500);
+  assert.equal((await api.patch(path,{data:{packs:[{id:"p1",label:"1 L",price:100,costPaise:7000}]}})).status(),200);
+  const next=await order();assert.equal((await db.orderItemCost.findUniqueOrThrow({where:{itemId:next.itemId}})).unitCostPaise,7000);
+  assert.equal((await db.orderItemCost.findUniqueOrThrow({where:{itemId:first.itemId}})).unitCostPaise,6500);
+  assert.equal(JSON.parse((await db.product.findUniqueOrThrow({where:{id:prod.id}})).packs)[0].costPaise,undefined);
+  const support=await context();try{await loginStaff(support.page,await actor("SUPPORT","-retail-cost"));const data=await support.page.request.get(path).then(r=>r.json());assert.equal(data.product.costByPack,undefined);}finally{await support.ctx.close();}
+  assert.equal((await cp.request.get(path)).status(),401);
+  await go(p,"Product catalogue");await shot(p,"retail-product-cost-catalogue");
+ }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});await api.patch(settings,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}});}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);

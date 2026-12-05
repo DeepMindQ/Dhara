@@ -23,6 +23,7 @@ type Pack = {
   perUnit?: string;
   sku?: string;
   mrp?: number;
+  costText?:string;
 };
 
 type AdminProduct = {
@@ -43,6 +44,7 @@ type AdminProduct = {
   sortOrder: number;
   packs: Pack[];
   stockByPack?:Record<string,number>;
+  costByPack?:Record<string,number|null>;
   ingredients?: string | null;
   allergens?: string | null;
   storageNote?: string | null;
@@ -246,7 +248,7 @@ function ProductEditor({
     netQty: product?.netQty ?? "",
     hsnCode: product?.hsnCode ?? "",
     fssaiLicence: product?.fssaiLicence ?? "",
-    packs: (product?.packs ?? [{ id: "1l", label: "1 Litre", sub: "1 L", price: 400 }]) as Pack[],
+    packs: (product?.packs ?? [{ id: "1l", label: "1 Litre", sub: "1 L", price: 400 }]).map(pk=>({...pk,costText:product?.costByPack?.[pk.id]!=null?(product.costByPack[pk.id]!/100).toFixed(2):undefined})) as Pack[],
   });
   const [busy, setBusy] = React.useState(false);
   // Auto-expand the compliance section when the product already carries label data.
@@ -274,6 +276,7 @@ function ProductEditor({
 
   const save = async () => {
     if(busy||uploading)return;
+    if(form.packs.some(p=>p.costText!==undefined&&p.costText!==""&&(!/^\d+(\.\d{1,2})?$/.test(p.costText)||Number(p.costText)>100000))){toast.error("Enter a valid pack cost with at most two decimal places");return;}
     setBusy(true);
     try{
     const url = editing ? `/api/admin/products/${product!.id}` : "/api/admin/products";
@@ -285,6 +288,7 @@ function ProductEditor({
         slug: form.slug || undefined,
         packs: form.packs.map((p) => ({
           ...p,
+          ...(p.costText!==undefined?{costPaise:p.costText===""?null:Math.round(Number(p.costText)*100)}:{}),
           price: Number(p.price),
           mrp: p.mrp ? Number(p.mrp) : undefined,
         })),
@@ -357,7 +361,7 @@ function ProductEditor({
           {/* variants / packs */}
           <div className="sm:col-span-2">
             <div className="mb-1.5 flex items-center justify-between">
-              <Label className="text-xs text-muted-foreground">Variants (SKU · price · MRP)</Label>
+              <Label className="text-xs text-muted-foreground">Packs (SKU · selling price · MRP · cost)</Label>
               <Button
                 size="sm"
                 variant="outline"
@@ -375,13 +379,14 @@ function ProductEditor({
             </div>
             <div className="space-y-2">
               {form.packs.map((pk, i) => (
-                <div key={i} className="rd15-variant-grid grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-secondary/30 p-2.5 sm:grid-cols-5">
+                <div key={i} className="rd15-variant-grid grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-secondary/30 p-2.5 sm:grid-cols-3">
                   <div className="col-span-2 sm:col-span-1">
                     <Input className="h-8 bg-card" placeholder="Label" value={pk.label} onChange={(e) => setPack(i, { label: e.target.value })} aria-label="Variant label" />
                   </div>
                   <Input className="h-8 bg-card" placeholder="SKU" value={pk.sku ?? ""} onChange={(e) => setPack(i, { sku: e.target.value })} aria-label="SKU" />
                   <Input className="h-8 bg-card" type="number" step="0.01" min="0.01" placeholder="₹" value={pk.price} onChange={(e) => setPack(i, { price: Number(e.target.value) })} aria-label="Selling price" />
                   <Input className="h-8 bg-card" type="number" placeholder="MRP" value={pk.mrp ?? ""} onChange={(e) => setPack(i, { mrp: e.target.value ? Number(e.target.value) : undefined })} aria-label="MRP" />
+                  <Input className="h-8 bg-card" inputMode="decimal" placeholder="Cost ₹" value={pk.costText??""} onChange={e=>setPack(i,{costText:e.target.value})} aria-label="Cost per pack (₹)" />
                   <Button
                     size="icon"
                     variant="ghost"

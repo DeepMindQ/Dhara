@@ -1,5 +1,6 @@
 // Product update (variants/SKU/MRP/stock/pricing/tax), activation, delete.
 import { db } from "@/lib/db";
+import {canReadPackCost,publicPacks,savePackCosts} from "@/lib/server/pack-costs";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { snap } from "@/lib/server/audit";
@@ -16,6 +17,7 @@ const packSchema = z.object({
   perUnit: z.string().trim().max(40).optional(),
   sku: z.string().trim().max(40).optional(),
   mrp: z.number().min(1).max(100000).refine(validMoney,"Use at most two decimal places").optional(),
+  costPaise:z.number().int().min(0).max(10000000).nullable().optional(),
   stock: z.number().int().min(0).max(100000).optional(),
 });
 
@@ -45,11 +47,12 @@ const patchSchema = z.object({
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return guarded(async () => {
-    await requireRole("products", "view");
+    const actor=await requireRole("products", "view");
     const { id } = await params;
     const product = await db.product.findFirst({ where: { OR: [{ id }, { slug: id }] } });
     if (!product) return json({ error: "Product not found" }, 404);
-    return json({ product: { ...product, packs: JSON.parse(product.packs) } });
+    const costs=canReadPackCost(actor)?await db.productPackCost.findMany({where:{productId:product.id}}):null;
+    return json({ product: { ...product, packs: JSON.parse(product.packs),...(costs?{costByPack:Object.fromEntries(costs.map(c=>[c.packId,c.unitCostPaise]))}:{}) } });
   });
 }
 
@@ -84,7 +87,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(input.taxRate !== undefined ? { taxRate: input.taxRate } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
-        ...(input.packs !== undefined ? { packs: JSON.stringify(input.packs) } : {}),
+        ...(input.packs !== undefined ? { packs: JSON.stringify(publicPacks(input.packs)) } : {}),
         ...(input.ingredients !== undefined ? { ingredients: input.ingredients || null } : {}),
         ...(input.allergens !== undefined ? { allergens: input.allergens || null } : {}),
         ...(input.storageNote !== undefined ? { storageNote: input.storageNote || null } : {}),
@@ -94,8 +97,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       },
     });
 
+    if(input.packs)await savePackCosts(tx,actor,product.id,input.packs);
+    const costs=await tx.productPackCost.findMany({where:{productId:product.id}});
     await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"product.update",entity:"product",entityId:product.id,before:JSON.stringify(snap(product as unknown as Record<string,unknown>)),after:JSON.stringify(snap(updated as unknown as Record<string,unknown>))}});
-    return json({ product: { ...updated, packs: JSON.parse(updated.packs) } });
+    return json({ product: { ...updated, packs: JSON.parse(updated.packs),costByPack:Object.fromEntries(costs.map(c=>[c.packId,c.unitCostPaise])) } });
     });
   });
 }

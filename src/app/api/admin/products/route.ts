@@ -1,5 +1,6 @@
 // Product management (Section 2): list with pagination/search + create.
 import { db } from "@/lib/db";
+import {canReadPackCost,publicPacks,savePackCosts} from "@/lib/server/pack-costs";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { z } from "zod";
@@ -13,7 +14,7 @@ import {catalogueLock,ensureCategory,validateCatalogueMedia,gallerySchema,imageP
 
 export async function GET(req: Request) {
   return guarded(async () => {
-    await requireRole("products", "view");
+    const actor=await requireRole("products", "view");
     const url = new URL(req.url);
     const q = url.searchParams.get("q")?.trim() ?? "";
     const category = url.searchParams.get("category") ?? "";
@@ -41,8 +42,9 @@ export async function GET(req: Request) {
 
     const settings=await getSettings();
     const availability=await packAvailability(products.map(p=>p.id),settings.minShelfLifeDays);
+    const costs=canReadPackCost(actor)?await db.productPackCost.findMany({where:{productId:{in:products.map(p=>p.id)}}}):null;
     return json({
-      products: products.map((p) => ({ ...p, packs: JSON.parse(p.packs), stockByPack:Object.fromEntries((JSON.parse(p.packs) as Pack[]).map(pk=>[pk.id,p.isActive?(availability.get(p.id+":"+pk.id)??0):0])) })),
+      products: products.map((p) => ({ ...p, packs: JSON.parse(p.packs), ...(costs?{costByPack:Object.fromEntries(costs.filter(c=>c.productId===p.id).map(c=>[c.packId,c.unitCostPaise]))}:{}), stockByPack:Object.fromEntries((JSON.parse(p.packs) as Pack[]).map(pk=>[pk.id,p.isActive?(availability.get(p.id+":"+pk.id)??0):0])) })),
       total,
       page,
       pageSize,
@@ -59,6 +61,7 @@ const packSchema = z.object({
   perUnit: z.string().trim().max(40).optional(),
   sku: z.string().trim().max(40).optional(),
   mrp: z.number().min(1).max(100000).refine(validMoney,"Use at most two decimal places").optional(),
+  costPaise:z.number().int().min(0).max(10000000).nullable().optional(),
   stock: z.number().int().min(0).max(100000).optional(),
 });
 
@@ -113,7 +116,7 @@ export async function POST(req: Request) {
         isActive: input.isActive,
         taxRate: input.taxRate,
         sortOrder: input.sortOrder,
-        packs: JSON.stringify(input.packs),
+        packs: JSON.stringify(publicPacks(input.packs)),
         ingredients: input.ingredients || null,
         allergens: input.allergens || null,
         storageNote: input.storageNote || null,
@@ -122,8 +125,9 @@ export async function POST(req: Request) {
         fssaiLicence: input.fssaiLicence || null,
       },
     });
+    await savePackCosts(tx,actor,product.id,input.packs);
     await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"product.create",entity:"product",entityId:product.id,after:JSON.stringify({name:input.name,slug})}});
-    return json({ product: { ...product, packs: input.packs } }, 201);
+    return json({ product: { ...product, packs: publicPacks(input.packs),costByPack:Object.fromEntries(input.packs.filter(pk=>pk.costPaise!==undefined).map(pk=>[pk.id,pk.costPaise])) } }, 201);
     });
   });
 }

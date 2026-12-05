@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import {paise,sumPaise} from "@/lib/money";
+import {batchUnitCost} from "@/lib/server/pack-costs";
 import { planAndReserveBatches, InsufficientStockError, StockConflictError } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
 import { queueBusinessEmail } from "@/lib/server/outbox";
@@ -119,10 +120,11 @@ export async function PATCH(req: Request) {
         }
         try{
           await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${current.returnNo},true)`;
+          for(const pid of [...new Set([...grouped.values()].map(v=>v.productId))].sort())await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${pid} FOR SHARE`;
           const allocations=await planAndReserveBatches(tx,[...grouped.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,v])=>v),settings.minShelfLifeDays);
-          for(const slice of allocations.flatMap(a=>a.slices)){
-            const receipt=await tx.stockReceipt.findUnique({where:{batchId:slice.batchId}});
-            await tx.replacementCost.create({data:{returnId:current.id,orderId:current.orderId,batchId:slice.batchId,qty:slice.qty,unitCostPaise:receipt?.unitCostPaise??null}});
+          for(const allocation of allocations)for(const slice of allocation.slices){
+            const cost=await batchUnitCost(tx,allocation.productId,allocation.packId,slice.batchId);
+            await tx.replacementCost.create({data:{returnId:current.id,orderId:current.orderId,batchId:slice.batchId,qty:slice.qty,unitCostPaise:cost}});
           }
           shipment=JSON.stringify({courier:input.courier,trackingNumber:input.trackingNumber,dispatchedAt:new Date(),allocations});
         }catch(e){if(e instanceof InsufficientStockError||e instanceof StockConflictError)throw json({error:"Replacement stock unavailable; refresh inventory"},409);throw e;}
