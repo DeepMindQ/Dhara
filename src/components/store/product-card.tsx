@@ -12,7 +12,7 @@ import { useCart } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
 import { useUI } from "@/lib/ui";
 import type { Pack, Product } from "@/lib/types";
-import {packPurchasable} from "@/lib/catalogue-discovery";
+import {packPurchasable,packVolumeSavings} from "@/lib/catalogue-discovery";
 import {remainingPackQuantity} from "@/lib/purchase-quantity";
 import {QuantityControl} from "./quantity-control";
 import {ProductActions} from "./product-actions";
@@ -36,6 +36,7 @@ function ProductCard({ product, preferredPackId,compact=false,whatsapp="" }: { p
   const maxQty=remainingPackQuantity(product.id,pack,cartItems,commercial),qty=maxQty>0?Math.min(quantity,maxQty):0;
 
   if (!pack) return null;
+  const saving=packVolumeSavings(pack,product.packs,commercial);
 
   const handleAdd = () => {
     if (soldOut||addLock.current||qty<1||qty>remainingPackQuantity(product.id,pack,useCart.getState().items,commercial)) return;
@@ -118,6 +119,7 @@ function ProductCard({ product, preferredPackId,compact=false,whatsapp="" }: { p
               <span className="mt-1 text-[0.66rem] font-semibold text-muted-foreground">
                 {pack.perUnit}
               </span>
+              {saving&&<span className="mt-1 text-xs font-semibold text-leaf-dark">Save {formatINR(saving.savings)} vs {saving.count} × {saving.label}</span>}
               {qty>1&&<span className="mt-1 text-xs font-medium text-forest">Total {formatINR(Math.round(pack.price*100)*qty/100)}</span>}
             </div>
             <Button
