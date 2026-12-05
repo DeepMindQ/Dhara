@@ -564,10 +564,18 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  const commitment=report.procurement.find(o=>o.number===po.number);assert.equal(commitment.received,65430);assert.equal(commitment.paid,20000);assert.equal(commitment.receivedUnpaid,45430);assert.equal(commitment.remainingCommitment,45430);
  assert.equal(report.procurement.find(o=>o.number===advance.number).excessAdvance,2500);
  assert.ok(!report.reconciliation.some(r=>r.orderNo===fixture.orderNo));
+ // Deliberately inconsistent historical payment metadata in disposable QA only.
+ await db.payment.update({where:{id:payment.id},data:{bankNetPaise:9500}});
+ report=await fetchReport();const excess=report.reconciliation.find(r=>r.orderNo===fixture.orderNo);assert.equal(excess.status,"unmatched");assert.equal(excess.differencePaise,-500);assert.equal(excess.journalCount,1);assert.ok(report.summary.excessJournal>=500);
+ await db.payment.update({where:{id:payment.id},data:{bankNetPaise:10500}});
+ report=await fetchReport();assert.equal(report.reconciliation.find(r=>r.orderNo===fixture.orderNo).differencePaise,500);assert.ok(report.summary.unmatchedBank>=500);
+ await db.payment.update({where:{id:payment.id},data:{bankNetPaise:10000}});
+ 
  const month=await api.get(expenseUrl+"?month="+day.slice(0,7));assert.equal(month.status(),200);
  for(const format of ["cash","procurement","expenses","contribution","reconciliation"]){const x=await api.get(reportUrl+scope+"&format="+format);assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");}
  await go(p,"Management finance & cashbook");await p.getByRole("heading",{name:"Daily bank cash movement",exact:true}).waitFor();await fit(p);await shot(p,"rd09-cashbook");
  await p.getByRole("button",{name:"Procurement commitments",exact:true}).click();await p.getByRole("heading",{name:"Purchase commitments & supplier payments",exact:true}).waitFor();await fit(p);await shot(p,"rd09-commitments");
+ await p.getByRole("button",{name:"Reconciliation",exact:true}).click();await p.getByText("Journal excess",{exact:true}).waitFor();await p.setViewportSize({width:768,height:1024});await fit(p);await shot(p,"f06-reconciliation-tablet");await p.setViewportSize({width:390,height:844});await fit(p);await p.setViewportSize({width:1440,height:1000});
  await p.getByRole("button",{name:"Management contribution",exact:true}).click();await p.getByRole("heading",{name:"Delivered-order management contribution",exact:true}).waitFor();await fit(p);await shot(p,"rd09-contribution");
  assert.equal((await reverse(expPay.id)).status(),200);assert.equal((await reverse(expPay.id)).status(),409);report=await fetchReport();assert.equal(report.cash.debit,25500);assert.equal(report.cash.net,34500);assert.equal(report.expenses.find(e=>e.reference==="QA-RD09-EXP").outstanding,7000);
  assert.equal((await entry("other_debit",undefined,"1",expPay.reference)).status(),409);
