@@ -883,6 +883,53 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
    assert.equal(await db.refund.count({where:{returnId:returned.id}}),1);
   }finally{assert.equal((await p.request.patch(root,{data:{returnWindowDays:prior}})).status(),200);await db.product.update({where:{id:prod.id},data:{isActive:false}});}
  },cp);
+ await step("QA05 customer verification, password recovery, addresses and privacy lifecycle",async()=>{
+  const a=await context(false),b=await context(false),x=a.page.request,y=b.page.request;
+  const account=await db.user.create({data:{name:"QA05 customer",email:"qa05-"+randomUUID()+"@example.invalid",role:"CUSTOMER",isVerified:false,passwordHash:hash(),loginAttempts:3}});
+  const email=account.email,verify=base+"/api/auth/verify",login=base+"/api/auth/login",me=base+"/api/auth/me";
+  const code="719203",replacement="QA05-New-Password-2026!";
+  const issue=async(purpose,expiresAt=new Date(Date.now()+600000))=>db.otpCode.create({data:{email,userId:account.id,purpose,codeHash:createHmac("sha256",process.env.SESSION_SECRET).update(JSON.stringify([email,purpose,code])).digest("hex"),expiresAt}});
+  try{
+   assert.equal((await x.post(login,{data:{email,password}})).status(),403);
+   assert.equal((await x.get(me)).status(),401);
+   await issue("signup",new Date(Date.now()-1000));
+   assert.equal((await x.post(verify,{data:{email,code}})).status(),400);
+   await issue("signup");
+   assert.equal((await x.post(verify,{data:{email,code:"000000"}})).status(),400);
+   assert.equal((await x.post(verify,{data:{email,code}})).status(),200);
+   assert.equal((await x.get(me)).status(),200);
+   assert.equal((await y.post(verify,{data:{email,code}})).status(),400);
+   assert.equal((await y.post(login,{data:{email,password}})).status(),200);
+   await db.user.update({where:{id:account.id},data:{lockedUntil:new Date(Date.now()+900000),loginAttempts:4}});
+   assert.equal((await x.post(login,{data:{email,password}})).status(),423);
+   await issue("reset");
+   const reset=await x.post(verify+"?action=reset",{data:{email,code,password:replacement}});
+   assert.equal(reset.status(),200,await reset.text());
+   const row=await db.user.findUniqueOrThrow({where:{id:account.id}});assert.equal(row.lockedUntil,null);assert.equal(row.loginAttempts,0);
+   assert.equal((await y.get(me)).status(),401);
+   assert.equal((await y.post(verify+"?action=reset",{data:{email,code,password}})).status(),400);
+   assert.equal((await y.post(login,{data:{email,password}})).status(),401);
+   assert.equal((await y.post(login,{data:{email,password:replacement}})).status(),200);
+   const addressApi=base+"/api/account/addresses",data={name:"QA customer",phone:"9999999999",line1:"QA address fixture",city:"Hyderabad",pincode:"500001"};
+   assert.equal((await x.post(addressApi,{data:{...data,pincode:"000000"}})).status(),400);
+   const created=await x.post(addressApi,{data});assert.equal(created.status(),201);const address=(await created.json()).address;
+   assert.equal((await x.patch(addressApi+"/"+address.id,{data:{pincode:"000000"}})).status(),400);
+   assert.equal((await x.patch(addressApi+"/"+address.id,{data:{pincode:"560001"}})).status(),200);
+   assert.equal((await cp.request.delete(addressApi+"/"+address.id)).status(),404);
+   assert.equal((await x.delete(addressApi+"/"+address.id)).status(),200);
+   const profile=base+"/api/account/profile",request=profile+"?action=delete-request",cancel=profile+"?action=delete-cancel";
+   await db.user.update({where:{id:account.id},data:{marketingOptIn:true}});
+   assert.equal((await p.request.post(request,{data:{reason:"QA staff must not delete account"}})).status(),403);
+   const first=await x.post(request,{data:{reason:"QA privacy request"}});assert.equal(first.status(),200);const firstAt=(await first.json()).requestedAt;
+   const repeat=await x.post(request,{data:{reason:"QA duplicate privacy request"}});assert.equal(repeat.status(),200);assert.equal((await repeat.json()).requestedAt,firstAt);
+   assert.equal(await db.auditLog.count({where:{entityId:account.id,action:"user.delete.request"}}),1);
+   assert.equal((await db.user.findUniqueOrThrow({where:{id:account.id}})).marketingOptIn,false);
+   assert.equal((await x.post(cancel)).status(),200);assert.equal((await x.post(cancel)).status(),200);
+   assert.equal((await db.user.findUniqueOrThrow({where:{id:account.id}})).deleteRequestAt,null);
+   assert.equal(await db.auditLog.count({where:{entityId:account.id,action:"user.delete.cancel"}}),1);
+   assert.equal((await db.user.findUniqueOrThrow({where:{id:account.id}})).marketingOptIn,false);
+  }finally{await a.ctx.close();await b.ctx.close();}
+ },cp);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);

@@ -76,3 +76,10 @@ All corrections require CI and hosted evidence. Merchant values are unchanged.
 - QA04-DEF-012: returns/refunds list pagination could pass NaN or fractional inputs to Prisma. Invalid pagination now returns 400.
 - QA04-DEF-013: manual completion reference rechecked under order lock, with blank reference rejected; repeat completion remains guarded.
 - Added unit and isolated lifecycle regression with configured return window, replacement reservation and tracking, partial refund and duplicate rejection. No live payout. Physical returned-goods inspection, replacement repeat entitlement, statutory credit documents and merchant reconciliation still require separate acceptance.
+
+## QA05 customer lifecycle correction candidates
+- QA05-DEF-014: address creation and editing now reject leading-zero PINs consistently with checkout.
+- QA05-DEF-015: registration handles concurrent unique-email conflicts as HTTP 409 rather than an unhandled database error. Live email and concurrent registration issuance require provider-enabled acceptance.
+- QA05-DEF-016: successful customer verification/password recovery clears failed-login lockouts; guarded compare-and-set account update prevents stale recovery overwriting a changed account. OTP consumption still precedes account update; failure requires a fresh code.
+- QA05-DEF-017: deletion requests preserve original timestamp on retries; initial request and cancellation audit evidence is atomic, duplicate cancellations are idempotent, marketing consent remains withdrawn and staff deletion requests are rejected.
+- Added isolated OTP fixture lifecycle tests for expired, wrong and reused codes, verified login, locked-account reset, prior session revocation, address validation/ownership and deletion request retries. No actual email sent; delivery provider integration, complete data export/deletion fulfillment and UI acceptance remain open.

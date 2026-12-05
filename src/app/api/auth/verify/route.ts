@@ -35,9 +35,10 @@ export async function POST(req: Request) {
       if (!candidate || !candidate.isActive || candidate.role !== "CUSTOMER" || candidate.isVerified) return json({ error: "Invalid verification request" }, 400);
       const result = await verifyOtp(parsed.data.email, "signup", parsed.data.code);
       if (!result.ok) return json({ error: result.error ?? "That code is wrong or has expired" }, 400);
-      const user = await db.user.update({
-        where: { email: parsed.data.email.toLowerCase() },
-        data: { isVerified: true, lastLoginAt: new Date() },
+      const user = await db.$transaction(async tx=>{
+        const changed=await tx.user.updateMany({where:{id:candidate.id,role:"CUSTOMER",isActive:true,isVerified:false,sessionEpoch:candidate.sessionEpoch},data:{isVerified:true,lastLoginAt:new Date(),loginAttempts:0,lockedUntil:null}});
+        if(changed.count!==1)throw json({error:"Account changed; sign in or request a new code"},409);
+        return tx.user.findUniqueOrThrow({where:{id:candidate.id}});
       });
       const res = json({
         ok: true,
@@ -83,7 +84,9 @@ export async function POST(req: Request) {
       if (!result.ok) return json({ error: result.error ?? "That code is wrong or has expired" }, 400);
       const settings=await getSettings();
       const user=await db.$transaction(async tx=>{
-        const changed=await tx.user.update({where:{id:candidate.id},data:{passwordHash:hashPassword(body.data.password),sessionEpoch:{increment:1}}});
+        const updated=await tx.user.updateMany({where:{id:candidate.id,role:"CUSTOMER",isActive:true,isVerified:true,sessionEpoch:candidate.sessionEpoch,passwordHash:candidate.passwordHash},data:{passwordHash:hashPassword(body.data.password),sessionEpoch:{increment:1},loginAttempts:0,lockedUntil:null}});
+        if(updated.count!==1)throw json({error:"Account changed; request a new password reset code"},409);
+        const changed=await tx.user.findUniqueOrThrow({where:{id:candidate.id}});
         await queueBusinessEmail(tx,"security:"+changed.id+":"+changed.sessionEpoch,changed.email,"account_security",{name:changed.name,event:"Your password was reset. If this wasn't you, contact support immediately.",supportEmail:settings.supportEmail});
         return changed;
       });
