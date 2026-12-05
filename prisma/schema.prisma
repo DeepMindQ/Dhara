@@ -30,6 +30,10 @@ model User {
   totpLastStep    Int       @default(-1)
   totpEnabled     Boolean   @default(false)
   totpSecret      String? // encrypted with key derived from SESSION_SECRET
+  department      String    @default("")
+  jobTitle        String    @default("")
+  staffAccess     String    @default("{}")
+  staffRevision   Int       @default(1)
   sessionEpoch    Int       @default(0) // bump = revoke all existing sessions
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt

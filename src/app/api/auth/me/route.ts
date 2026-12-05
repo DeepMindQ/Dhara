@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getSessionUser, json, guarded, staffMfaRequired } from "@/lib/server/auth";
-import { allowedModules } from "@/lib/server/roles";
+import { allowedModules, MODULES, can } from "@/lib/server/roles";
 
 export async function GET() {
   return guarded(async () => {
@@ -20,7 +20,8 @@ export async function GET() {
         deleteRequestedAt: row?.deleteRequestAt ?? null,
       },
       requiresMfaEnrollment: Boolean(isStaff && staffMfaRequired && !row?.totpEnabled),
-      modules: isStaff && (!staffMfaRequired || row?.totpEnabled) ? allowedModules(session.role) : [],
+      modules: isStaff && (!staffMfaRequired || row?.totpEnabled) ? allowedModules(session.role,session.staffAccess) : [],
+      manageableModules:isStaff&&(!staffMfaRequired||row?.totpEnabled)?MODULES.filter(m=>can(session.role,m,"manage",session.staffAccess)):[],
     });
   });
 }
