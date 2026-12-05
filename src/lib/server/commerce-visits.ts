@@ -7,6 +7,6 @@ export const visitLifetime=86400000;
 export const visitRetention=30*visitLifetime;
 export async function attachVisit(tx:Prisma.TransactionClient,token:string|null,orderId:string){
  if(!visitEnabled()||!token||!visitToken.test(token))return;
- const visit=await tx.commerceVisit.findFirst({where:{id:visitId(token),startedAt:{gte:new Date(Date.now()-visitLifetime)},checkoutAt:{not:null}},select:{id:true}});
- if(visit)await tx.commerceVisitOrder.create({data:{orderId,visitId:visit.id}});
+ const visits=await tx.$queryRaw<{id:string}[]>`SELECT "id" FROM "CommerceVisit" WHERE "id"=${visitId(token)} AND "startedAt">=${new Date(Date.now()-visitLifetime)} AND "checkoutAt" IS NOT NULL FOR KEY SHARE`;
+ if(visits[0])await tx.commerceVisitOrder.create({data:{orderId,visitId:visits[0].id}});
 }

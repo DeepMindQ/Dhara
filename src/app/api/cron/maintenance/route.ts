@@ -5,6 +5,7 @@
 //     never be allocated (belt-and-braces; the FEFO query already excludes them)
 //   • expires stale OTP codes (housekeeping)
 // Production requires Authorization: Bearer <CRON_SECRET>. Query secrets are development-only.
+import {visitRetention} from "@/lib/server/commerce-visits";
 import { db } from "@/lib/db";
 import { sweepAbandonedPayments } from "@/lib/server/payments";
 import { env } from "@/lib/env";
@@ -36,6 +37,7 @@ export async function GET(req: Request) {
     where: { expiresAt: { lt: new Date(Date.now() - 86400 * 1000) } },
   });
 
+  const expiredVisits=await db.commerceVisit.deleteMany({where:{startedAt:{lt:new Date(Date.now()-visitRetention)}}});
   const priceRevisions=await processDuePriceRevisions();
   const websitePublication=await processDueWebsitePublication();
   const email=await processEmailOutbox();
@@ -43,6 +45,7 @@ export async function GET(req: Request) {
     ok: true,
     email,
     priceRevisions,
+    expiredCommerceVisits:expiredVisits.count,
     websitePublication,
     abandonedOrders: abandoned,
     batchesMarkedDepleted: expiredBatches.count,
