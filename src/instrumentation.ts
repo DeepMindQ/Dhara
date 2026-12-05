@@ -67,6 +67,23 @@ async function probeHttps(connection: string, host: string) {
   }
 }
 
+async function probeAdapter() {
+  const start = Date.now();
+  try {
+    const { db } = await import("./lib/db");
+    const result = await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+      const first = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      const second = await tx.$queryRaw<{ pid: number; ready: boolean }[]>`SELECT pg_backend_pid() AS pid, (to_regclass('public."Product"') IS NOT NULL AND to_regclass('public."Setting"') IS NOT NULL) AS ready`;
+      if (!first[0] || !second[0] || first[0].pid !== second[0].pid) throw new Error("Transaction session changed");
+      return second[0].ready;
+    }, { maxWait: 15000, timeout: 15000 });
+    log("PRISMA_WSS_TRANSACTION_OK", { elapsedMs: Date.now() - start, schemaReady: result });
+  } catch {
+    log("PRISMA_WSS_TRANSACTION_FAILED", { elapsedMs: Date.now() - start });
+  }
+}
+
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" ||
       process.env.DHARA_BUILD_PHASE === "1" ||
@@ -83,7 +100,7 @@ export async function register() {
     }
     log("START");
     // Do not hold up the hosting health check. Both probes have bounded timeouts.
-    void Promise.allSettled([probeWebSocket(url.hostname), probeHttps(connection, url.hostname)])
+    void Promise.allSettled([probeWebSocket(url.hostname), probeHttps(connection, url.hostname), probeAdapter()])
       .then(() => log("COMPLETE"));
   } catch { log("INVALID_NEON_CONFIGURATION"); }
 }
