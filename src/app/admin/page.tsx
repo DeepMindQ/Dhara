@@ -25,6 +25,7 @@ import { ProductsTab } from "@/components/admin/products";
 import {SupplyChainTab} from "@/components/admin/supply-chain";
 import {InventoryIntelligence} from "@/components/admin/inventory-intelligence";
 import { InventoryTab } from "@/components/admin/inventory";
+import {CrmIntelligenceTab} from "@/components/admin/crm-intelligence";
 import { CustomersTab } from "@/components/admin/customers";
 import { ReturnsTab, RefundsTab } from "@/components/admin/returns";
 import {FinancialManagementTab} from "@/components/admin/financial-management";
@@ -164,6 +165,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)}/>},
     ...(["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)?[{id:"supply-chain",label:"Supply chain & procurement",module:"inventory",group:"Commerce",node:<SupplyChainTab/>}]:[]),
     {id:"customers",label:"Customer 360 & CRM",module:"customers",group:"Customer experience",node:<CustomersTab canManage={["SUPER_ADMIN","OPERATIONS"].includes(me.role)} onOrder={no=>navigate("orders","all",no)}/>},
+    {id:"crm-intelligence",label:"Customer intelligence & retention",module:"customers",group:"Customer experience",node:<CrmIntelligenceTab onOrder={no=>navigate("orders","all",no)} onService={()=>navigate("tickets")}/>},
     {id:"returns",label:"Returns & replacements",module:"returns",group:"Customer experience",node:<ReturnsTab/>},
     {id:"tickets",label:"Support tickets",module:"support",group:"Customer experience",node:<TicketsTab/>},
     {id:"reviews",label:"Reviews",module:"reviews",group:"Customer experience",node:<ReviewsTab/>},
