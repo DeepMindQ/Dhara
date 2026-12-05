@@ -1272,7 +1272,16 @@
       "group": "Premium Product Cards",
       "requirement": "Secondary product photographs where available",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E095",
@@ -1351,7 +1360,32 @@
       "group": "Premium Product Cards",
       "requirement": "Genuine volume-based savings",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "tests/catalogue-discovery.test.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-pack-buy.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
     },
     {
       "id": "E102",
@@ -1370,7 +1404,16 @@
       "group": "Premium Product Cards",
       "requirement": "Quantity increase and decrease controls",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E104",
@@ -1381,6 +1424,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/product-card.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -1389,7 +1436,28 @@
       "group": "Premium Product Cards",
       "requirement": "Wishlist shortcut",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-actions.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-page-shell.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/ui.ts"
+        }
+      ]
     },
     {
       "id": "E106",
@@ -1426,6 +1494,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/product-card.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -1450,6 +1522,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/product-card.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -1482,14 +1558,44 @@
       "group": "Premium Product Cards",
       "requirement": "Product comparison shortcut",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-actions.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-page-shell.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/ui.ts"
+        }
+      ]
     },
     {
       "id": "E115",
       "group": "Premium Product Cards",
       "requirement": "Product-specific WhatsApp enquiry",
       "status": "review-required",
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
+        }
+      ]
     },
     {
       "id": "E116",
@@ -1569,6 +1675,18 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/product-dialog.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/catalogue-discovery.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "tests/catalogue-discovery.test.ts"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-pack-buy.tsx"
         }
       ]
     },
@@ -1911,6 +2029,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/cart-drawer.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -1923,6 +2045,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/cart-drawer.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -2016,6 +2142,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/cart-drawer.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -2052,6 +2182,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/cart-drawer.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -2124,6 +2258,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/checkout.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
@@ -2196,6 +2334,10 @@
         {
           "kind": "source-candidate",
           "path": "src/components/store/checkout.tsx"
+        },
+        {
+          "kind": "source-candidate",
+          "path": "scripts/browser-acceptance.mjs"
         }
       ]
     },
