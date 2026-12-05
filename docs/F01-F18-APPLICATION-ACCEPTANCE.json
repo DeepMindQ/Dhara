@@ -40,7 +40,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "02-owner password and authenticator login",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-orders",
@@ -53,7 +61,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Orders",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-logistics-insights",
@@ -66,7 +82,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16l-logistics command centre reconciliation and export",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-fulfilment",
@@ -79,7 +103,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Fulfilment & dispatch",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-products",
@@ -92,7 +124,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Product catalogue",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-catalogue-management",
@@ -105,7 +145,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16s-RD06 category, product gallery, workbook import and lifecycle acceptance",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-bulk-prices",
@@ -118,7 +166,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16o-RD02 price revision approval, Excel import, schedule and conflict protection",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-bundle-plans",
@@ -131,7 +187,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16n-commercial bundle checkout, exact pricing, idempotency and stock release",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-inventory",
@@ -144,7 +208,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Inventory & batches",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-inventory-intelligence",
@@ -157,7 +229,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Inventory intelligence",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-supply-chain",
@@ -170,7 +250,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16u-RD08 purchase order, concurrent goods receipts, supplier and stock planning",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-customers",
@@ -183,7 +271,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Customer 360 & CRM",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-crm-intelligence",
@@ -196,7 +292,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16w-RD10 CRM lifetime evidence, segmentation, consent and follow-up concurrency",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-returns",
@@ -209,7 +313,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Returns & replacements",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-tickets",
@@ -222,7 +334,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Support tickets",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-reviews",
@@ -235,7 +355,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Reviews",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-coupons",
@@ -248,7 +376,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Coupons & offers",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-coupon-intelligence",
@@ -261,7 +397,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16q-RD04 private coupon eligibility, concurrent account and global caps, redemption report",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-promotion-rules",
@@ -274,7 +418,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16p-RD03 automatic targeted BOGO, tiered and coupon stacking acceptance",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-campaigns",
@@ -287,7 +439,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Campaigns & marketing",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-marketing-intelligence",
@@ -300,7 +460,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16z-RD13 consent, actual checkout attribution, campaign reports and SEO readiness",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-sales-intelligence",
@@ -313,7 +481,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16i-sales intelligence scoped reconciliation and export",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-sales-advanced",
@@ -326,7 +502,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16t-RD07 advanced sales attribution, hierarchy and retention acceptance",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-executive-report",
@@ -339,7 +523,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16za-RD14 executive comparisons, linked workbook and scheduled snapshot concurrency",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-reports",
@@ -352,7 +544,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Business intelligence",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-finance-insights",
@@ -365,7 +565,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16k-finance command centre reconciliation and export",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-financial-management",
@@ -378,7 +586,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16v-RD09 cash journal, expense payments, procurement exposure and financial reconciliation",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-payments",
@@ -391,7 +607,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Payments & collections",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-profitability",
@@ -404,7 +628,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Finance & profitability",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-refunds",
@@ -417,7 +649,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Refunds",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-tax-docs",
@@ -430,7 +670,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-GST documents",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-users",
@@ -443,7 +691,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Employees & access",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-staff-governance",
@@ -456,7 +712,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16x-RD11 employee governance, role restrictions, session revocation and accountability",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-audit",
@@ -469,7 +733,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Audit history",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-website-content",
@@ -482,7 +754,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16r-RD05 zero-code website publication, private media, scheduled snapshot and rollback",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-settings",
@@ -495,7 +775,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Store settings",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "admin-email-outbox",
@@ -508,7 +796,15 @@
         "Data/metric reconciliation where applicable",
         "Responsive UI and error states"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Email delivery",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     }
   ],
   "customerWorkspaces": [
@@ -522,7 +818,15 @@
         "Customer data isolation",
         "Responsive and error recovery"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "09-customer storefront login on mobile",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "customer-orders",
@@ -534,7 +838,15 @@
         "Customer data isolation",
         "Responsive and error recovery"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "10-customer order tracking and isolation",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "customer-addresses",
@@ -546,7 +858,15 @@
         "Customer data isolation",
         "Responsive and error recovery"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Addresses",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "customer-wishlist",
@@ -558,7 +878,15 @@
         "Customer data isolation",
         "Responsive and error recovery"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Wishlist",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "customer-returns",
@@ -570,7 +898,15 @@
         "Customer data isolation",
         "Responsive and error recovery"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Returns & Refunds",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "customer-support",
@@ -582,7 +918,15 @@
         "Customer data isolation",
         "Responsive and error recovery"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Support",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "customer-profile",
@@ -594,7 +938,15 @@
         "Customer data isolation",
         "Responsive and error recovery"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Profile & Security",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     },
     {
       "id": "customer-notifications",
@@ -606,7 +958,15 @@
         "Customer data isolation",
         "Responsive and error recovery"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Notifications",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
     }
   ],
   "workstreams": [
@@ -847,6 +1207,11 @@
         "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
         "summary": "Email review and audit evidence are atomic; no security certification.",
         "qualification": "New source candidates; latest CI and hosted acceptance required."
+      },
+      "latestClosureEvidence": {
+        "sourceRevision": "e170190bd33940372bc1020634d944c9517ffc9a",
+        "summary": "Independent expected status matrix for 12 admin endpoints across anonymous, customer and four staff roles, including denied write requests; new test execution pending.",
+        "qualification": "Selected route matrix, not exhaustive API audit or independent penetration test."
       }
     },
     {
@@ -1046,9 +1411,9 @@
       ],
       "acceptance": null,
       "latestClosureEvidence": {
-        "sourceRevision": "2700502469838cd52bbd898568b301363796d04f",
-        "summary": "Recorded verified baseline of 140 unit/integration and 107 browser tests, all three workflows passed; final candidate testing remains required.",
-        "qualification": "Implementation evidence; current revision CI, hosted or owner acceptance still open."
+        "sourceRevision": "3b33e871a6cd534cf981f083acbc3f4122a52b78",
+        "summary": "All 37 registered administration and eight customer workspaces mapped to actual passed historical browser scenarios. Storefront register now contains 38 criterion-specific tested entries. Explicit six-persona route permission matrix and workspace navigation coverage guard committed; new execution pending.",
+        "qualification": "No final acceptance recorded; source evidence and historical fixture tests only."
       }
     },
     {
