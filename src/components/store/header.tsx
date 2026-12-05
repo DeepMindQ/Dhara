@@ -8,11 +8,10 @@ import {
   Sun,
   ShoppingCart,
   Menu,
-  BadgeCheck,
   UserRound,
   Sparkles,
 } from "lucide-react";
-import { Logo } from "./logo";
+import { OfficialLogo } from "./logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -36,7 +35,7 @@ const NAV = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export function Header({announcement="Explore our farm staples",hasBundles=false,navigation}:{announcement?:string;hasBundles?:boolean;navigation?:{href:string;label:string}[]}) {
+export function Header({announcement="Explore our farm staples",hasBundles=false,navigation,deliveryNote="Delivery options confirmed at checkout"}:{announcement?:string;hasBundles?:boolean;navigation?:{href:string;label:string}[];deliveryNote?:string}) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -50,56 +49,34 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
   React.useEffect(() => setMounted(true), []);
 
   return (
-    <div className="sticky top-0 z-40 w-full">
+    <>
       {/* walnut announcement band — the first wood anchor */}
-      <div className="relative overflow-hidden bg-espresso-deep px-4 py-2 text-center wood-grain">
+      <div className="relative bg-espresso-deep px-4 py-1.5 text-center">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/70 to-transparent"
           aria-hidden="true"
         />
-        <p className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[0.72rem] font-bold tracking-wide text-cream sm:text-xs">
+        <p className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-cream">
           <span className="inline-flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
             {announcement||"Explore our farm staples"}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/10 px-2.5 py-0.5 text-[0.66rem] font-bold uppercase tracking-widest text-gold">
-            See available offers at checkout
-          </span>
-          <span className="hidden items-center gap-1.5 sm:inline-flex">
-            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-            Delivery options confirmed at checkout
-          </span>
+          <span className="hidden text-cream/90 sm:inline">{deliveryNote}</span>
         </p>
       </div>
 
       {/* main bar — linen glass over the mill */}
-      <header className="border-b border-border bg-background/92 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 border-b border-border bg-background shadow-sm">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 sm:px-6 lg:px-8">
           <Link href="#top" className="shrink-0" aria-label="Dhara Naturals home">
-            <Logo />
+            <OfficialLogo priority className="w-[112px] sm:w-[156px] lg:w-[168px]"/>
           </Link>
 
-          <div className="hidden flex-1 justify-center px-4 lg:flex">
+          <div className="order-3 flex w-full min-w-0 lg:order-none lg:w-auto lg:flex-1 lg:justify-center lg:px-4">
             <SearchBox />
           </div>
 
-          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 2xl:flex" aria-label="Main">
-            {(navigation??NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles))).map((n) => (
-              <a
-                key={n.href}
-                href={n.href}
-                className="group relative max-w-[115px] truncate rounded-full px-2 py-2 text-sm font-semibold text-forest/75 transition-colors hover:text-leaf-dark"
-              >
-                {n.label}
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-3.5 -bottom-px h-0.5 origin-left scale-x-0 rounded-full bg-gradient-to-r from-leaf-dark to-leaf transition-transform duration-300 group-hover:scale-x-100"
-                />
-              </a>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
             {mounted && (
               <Button
                 variant="ghost"
@@ -139,7 +116,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
                 variant="ghost"
                 size="sm"
                 onClick={() => setAuthOpen(true)}
-                className="h-10 gap-1.5 rounded-full px-3 text-sm font-semibold text-forest/75 hover:text-leaf-dark"
+                className="h-10 gap-1.5 rounded-full px-2.5 text-sm font-semibold text-forest/75 hover:text-leaf-dark"
                 aria-label="Log in or create account"
               >
                 <UserRound className="h-4 w-4" aria-hidden="true" />
@@ -149,7 +126,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
 
             <Button
               size="sm"
-              className="btn-sheen relative h-10 gap-2 rounded-full bg-primary px-3.5 text-sm font-bold text-primary-foreground shadow-[0_8px_22px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_12px_28px_-8px_rgba(46,91,60,0.7),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.25)] sm:px-4"
+              className="relative h-10 gap-2 rounded-full bg-primary px-3 text-sm font-bold text-primary-foreground shadow-[0_8px_22px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_12px_28px_-8px_rgba(46,91,60,0.7),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.25)] sm:px-4"
               onClick={() => setCartOpen(true)}
               aria-label={`Open basket, ${count} items`}
             >
@@ -162,7 +139,7 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
               )}
             </Button>
 
-            <div className="2xl:hidden">
+            <div className="lg:hidden">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -187,7 +164,23 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
             </div>
           </div>
         </div>
+          <nav className="mx-auto hidden max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-border/70 px-4 py-1 lg:flex" aria-label="Main">
+            {(navigation??NAV.filter(n=>!BACKEND_ON||n.href!=="#reviews"&&(n.href!=="#bundles"||hasBundles))).map((n) => (
+              <a
+                key={n.href}
+                href={n.href}
+                className="group relative rounded-md px-2 py-2 text-sm font-semibold text-forest/75 transition-colors hover:text-leaf-dark"
+              >
+                {n.label}
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-3.5 -bottom-px h-0.5 origin-left scale-x-0 rounded-full bg-gradient-to-r from-leaf-dark to-leaf transition-transform duration-300 group-hover:scale-x-100"
+                />
+              </a>
+            ))}
+          </nav>
+
       </header>
-    </div>
+    </>
   );
 }

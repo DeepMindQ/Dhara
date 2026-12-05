@@ -28,7 +28,7 @@ export function SearchBox() {
   };
 
   return (
-    <div ref={wrapRef} className="relative hidden flex-1 max-w-xs lg:block">
+    <div ref={wrapRef} className="relative w-full min-w-0 lg:max-w-xl">
       <div className="relative">
         <Search
           className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -48,7 +48,7 @@ export function SearchBox() {
             if (e.key === "Escape") setOpen(false);
             if (e.key === "Enter" && results[0]) pick(results[0].slug);
           }}
-          className="h-10 w-full rounded-full border border-border bg-card pl-10 pr-9 text-[0.8rem] text-foreground placeholder:text-muted-foreground/70 focus:border-gold/60 focus:outline-none focus:ring-2 focus:ring-ring/20"
+          className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-gold/60 focus:outline-none focus:ring-2 focus:ring-ring/20"
         />
         {q && (
           <button
@@ -74,7 +74,7 @@ export function SearchBox() {
             className="fixed inset-0 z-40 cursor-default"
             onClick={() => setOpen(false)}
           />
-          <ul className="absolute left-0 right-0 top-12 z-50 overflow-hidden rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
+          <ul className="absolute left-0 right-0 top-12 z-50 max-h-[min(65vh,28rem)] overflow-y-auto rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
             {!results.length && <li className="px-4 py-3 text-sm text-muted-foreground">No matching products</li>}
             {results.map((c) => {
               return (
@@ -87,7 +87,7 @@ export function SearchBox() {
                     <img
                       src={asset(c.image)}
                       alt=""
-                      className="h-10 w-10 rounded-lg object-cover"
+                      className="h-12 w-12 rounded-lg bg-sand object-contain"
                       loading="lazy"
                     />
                     <span className="min-w-0 flex-1">

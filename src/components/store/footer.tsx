@@ -1,5 +1,5 @@
 import {PREVIEW_STORE,whatsappLink,type PublicStore} from "@/lib/public-store";
-import { Logo } from "./logo";
+import { OfficialLogo } from "./logo";
 import { asset } from "@/lib/asset";
 import { Sun, Droplets, Leaf, Phone, Mail, MapPin, Heart, Clock } from "lucide-react";
 import Link from "next/link";
@@ -42,7 +42,7 @@ export function Footer({info=PREVIEW_STORE,navigation}:{info?:PublicStore;naviga
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 border-b border-gold/15 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.2fr] lg:gap-16">
           <div>
-            <Logo tagline />
+            <OfficialLogo className="w-[216px]"/>
             <p className="mt-3 text-[0.78rem] font-semibold tracking-wide text-gold/80">
               <span className="font-telugu" lang="te">గానుగ నూనె</span> · Ganuga
               Nune — wood-pressed the old way
@@ -117,19 +117,6 @@ export function Footer({info=PREVIEW_STORE,navigation}:{info?:PublicStore;naviga
         </div>
 
         {(info.gstin||info.fssai)&&<section aria-label="Business registration details" className="flex flex-wrap items-center justify-center gap-6 border-b border-gold/15 py-6"><div>{info.gstin&&<p className="text-sm text-cream/90"><span className="font-semibold">GSTIN:</span> <span className="font-mono">{info.gstin}</span></p>}</div>{info.fssai&&<div className="flex flex-wrap items-center justify-center gap-3"><img src={asset("/brand/fssai-mark.webp")} alt="FSSAI logo" width={90} height={45} className="h-[45px] w-[90px] rounded bg-white p-1 object-contain"/><div><p className="text-xs font-semibold text-cream/70">FSSAI Licence Number</p><p className="font-mono text-sm text-cream/95">{info.fssai}</p></div></div>}</section>}
-        {/* engraved centre crest */}
-        <div className="flex flex-col items-center gap-3 border-b border-gold/12 py-7">
-          <img
-            src={asset("/brand/emblem-eagle.png")}
-            alt="The Dhara Naturals crest — an eagle with spread wings over a golden oil drop, ringed in laurels"
-            className="h-16 w-auto opacity-90 drop-shadow-[0_6px_16px_rgba(217,161,59,0.25)]"
-            loading="lazy"
-          />
-          <p className="font-cinzel text-[0.72rem] font-bold uppercase tracking-[0.4em] text-gold/75">
-            A unit of Eaglefleet Exim
-          </p>
-        </div>
-
         <div className="flex flex-col items-center justify-between gap-3 py-6 sm:flex-row">
           <p className="text-[0.74rem] text-cream/50">
             © {new Date().getFullYear()} Dhara Naturals. Nourished by the sun.

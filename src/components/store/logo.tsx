@@ -46,3 +46,9 @@ export function Logo({
     </span>
   );
 }
+
+/** The original merchant PDF artwork, rasterised and cropped only to remove page whitespace.
+ * Keep the white artwork background for correct contrast in both existing themes. */
+export function OfficialLogo({className,priority=false}:{className?:string;priority?:boolean}){
+ return <img src={asset("/brand/dhara-official-logo.webp")} alt="Dhara Naturals — A Unit of Eaglefleet Exim — Rooted In Purity" width={360} height={188} className={cn("block h-auto max-w-full rounded-sm bg-white object-contain",className)} loading={priority?"eager":"lazy"} fetchPriority={priority?"high":"auto"} decoding="async" data-brand-artwork="official"/>;
+}
