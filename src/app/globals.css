@@ -552,3 +552,14 @@ body { --font-inter: "Inter", Arial, sans-serif; --font-fraunces: "Fraunces", Ge
  .dhara-admin .rd15-heading {padding-block:.5rem}
  .dhara-admin .rd15-chart-panel {padding:.75rem}
 }
+
+/* RD15 module-level workspaces */
+.dhara-admin .rd15-register {max-width:100%;overscroll-behavior-x:contain;scrollbar-gutter:stable}
+.dhara-admin .rd15-register th {white-space:normal;vertical-align:middle}
+.dhara-admin .rd15-register td {vertical-align:top}
+.dhara-admin .rd15-evidence summary:hover {background:var(--secondary)}
+.dhara-admin .rd15-evidence table {font-variant-numeric:tabular-nums}
+.dhara-admin .rd15-evidence thead th {position:sticky;top:0;z-index:1}
+.dhara-admin .rd15-content select,.dhara-admin .rd15-content input {max-width:100%;min-width:0}
+.dhara-admin .rd15-content .recharts-default-tooltip {max-width:min(280px,75vw);white-space:normal!important;border-radius:8px!important}
+@media(max-width:640px){.dhara-admin .rd15-register table{min-width:max(100%,520px)}.dhara-admin .rd15-evidence table{min-width:340px}}
