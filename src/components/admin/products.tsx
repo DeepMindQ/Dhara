@@ -296,7 +296,7 @@ function ProductEditor({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl bg-background">
+      <DialogContent className="rd15-editor max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl bg-background">
         <DialogHeader>
           <DialogTitle className="font-display text-xl text-forest">
             {editing ? `Edit — ${product!.name}` : "New product"}
@@ -370,7 +370,7 @@ function ProductEditor({
             </div>
             <div className="space-y-2">
               {form.packs.map((pk, i) => (
-                <div key={i} className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-secondary/30 p-2.5 sm:grid-cols-5">
+                <div key={i} className="rd15-variant-grid grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-secondary/30 p-2.5 sm:grid-cols-5">
                   <div className="col-span-2 sm:col-span-1">
                     <Input className="h-8 bg-card" placeholder="Label" value={pk.label} onChange={(e) => setPack(i, { label: e.target.value })} aria-label="Variant label" />
                   </div>

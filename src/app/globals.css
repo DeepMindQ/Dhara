@@ -579,3 +579,13 @@ body { --font-inter: "Inter", Arial, sans-serif; --font-fraunces: "Fraunces", Ge
  .dhara-admin .rd15-toolbar>div:first-child {flex:1 1 55%}
  .dhara-admin .rd15-content .rd15-filter-panel input[type="date"] {min-width:0;width:100%}
 }
+
+/* RD15 operational editors: scoped to administration, including portalled dialogs. */
+:root:has(.dhara-admin) .rd15-editor {max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--card);overflow-wrap:anywhere}
+:root:has(.dhara-admin) .rd15-editor input,:root:has(.dhara-admin) .rd15-editor select,:root:has(.dhara-admin) .rd15-editor textarea {min-width:0;max-width:100%}
+:root:has(.dhara-admin) .rd15-editor [data-slot="dialog-title"] {font-family:var(--font-inter),Arial,sans-serif;font-weight:650}
+.dhara-admin .rd15-editor-panel {border-top:3px solid #176b62}
+.dhara-admin button.rd15-kpi[aria-pressed="true"] {background:#e5f2ed;border-color:#176b62}
+.dhara-admin .rd15-register th {vertical-align:middle}
+.dhara-admin .rd15-variant-grid>* {min-width:0}
+@media(max-width:639px){:root:has(.dhara-admin) .rd15-editor {max-width:calc(100vw - 24px);padding:1rem}.dhara-admin .rd15-filter-panel>*{min-width:0}}

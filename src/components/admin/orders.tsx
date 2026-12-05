@@ -122,7 +122,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
   return (
     <div className="space-y-4">
       {canManage&&!fulfilment&&<div className="flex justify-end"><OfflineOrder onCreated={()=>void load()}/></div>}
-      {fulfilment&&<div className="rounded-xl border bg-card p-4"><h2 className="text-lg font-semibold text-forest">Offline fulfilment workbench</h2><p className="mt-1 text-sm text-muted-foreground">Pick, pack, print and register the courier handover. Use Xpressbees for live movement.</p><div className="mt-3 flex flex-wrap gap-2">{[["confirmed","Pick"],["processing","Pack"],["ready","Ready to dispatch"],["shipped","Dispatched"],["out_for_delivery","Out for delivery"],["exceptions","Exceptions"],["delivered","Delivered"]].map(([id,label])=><Button key={id} size="sm" variant={status===id?"default":"outline"} onClick={()=>{setStatus(id);setPage(1);}}>{label}</Button>)}</div></div>}
+      {fulfilment&&<div className="rounded-xl border bg-card p-4"><h2 className="text-lg font-semibold text-forest">Offline fulfilment workbench</h2><p className="mt-1 text-sm text-muted-foreground">Pick, pack, print and register the courier handover. Use Xpressbees for live movement.</p><div className="mt-3 flex flex-wrap gap-2">{[["confirmed","Pick"],["processing","Pack"],["ready","Ready to dispatch"],["shipped","Dispatched"],["out_for_delivery","Out for delivery"],["exceptions","Exceptions"],["delivered","Delivered"]].map(([id,label])=><Button key={id} size="sm" variant={status===id?"default":"outline"} aria-pressed={status===id} onClick={()=>{setStatus(id);setPage(1);}}>{label}</Button>)}</div></div>}
       {fulfilment&&<form className="rd15-filter-panel flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3" onSubmit={e=>{e.preventDefault();if(scan.trim()){setQ(scan.trim());setStatus("all");setSource("");setPayment("");setFrom("");setTo("");setPage(1);setScan("");}}}><Input className="max-w-xs" aria-label="Scan internal order barcode" value={scan} onChange={e=>setScan(e.target.value)} placeholder="Scan or enter order reference"/><Button type="submit" disabled={!scan.trim()}>Find scanned order</Button><span className="text-xs text-muted-foreground">Keyboard-wedge barcode scanner or manual entry.</span></form>}
       <Toolbar
         q={q}
@@ -258,7 +258,7 @@ function OrderDetail({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl bg-background">
+      <DialogContent className="rd15-editor max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl bg-background">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2 font-display text-xl text-forest">
             {order.orderNo}
@@ -476,7 +476,7 @@ function OrderDetail({
 
         {cancelOpen && (
           <Dialog open onOpenChange={(o) => !o && setCancelOpen(false)}>
-            <DialogContent className="max-w-md rounded-2xl bg-background">
+            <DialogContent className="rd15-editor max-w-md rounded-2xl bg-background">
               <DialogHeader>
                 <DialogTitle className="text-lg text-forest">Cancel order {order.orderNo}?</DialogTitle>
               </DialogHeader>
