@@ -1,4 +1,4 @@
-// Small dependency-free OOXML writer. Strings use inlineStr, never formula nodes.
+// Small dependency-free OOXML writer. User strings use inlineStr; executive formulas are internally generated.
 type Cell=string|number|undefined|null;
 const xml=(s:unknown)=>String(s??"").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 const decl='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
