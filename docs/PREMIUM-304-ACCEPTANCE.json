@@ -1,0 +1,2985 @@
+{
+  "schemaVersion": 1,
+  "scope": "304-point premium storefront acceptance",
+  "baseline": "cd114479c039214feba81af1f8e8dc2fde79e486",
+  "baselineBrowserTests": {
+    "passed": 98,
+    "failed": 0,
+    "runId": 47532675540
+  },
+  "statusPolicy": "Source candidates are not proof of implementation or acceptance. Accepted requires exact criterion-specific evidence, tested revision, scope, and reviewer decision; hosted measurements must not be replaced by isolated CI results.",
+  "items": [
+    {
+      "id": "E001",
+      "group": "Top Announcement & Shopping Process",
+      "requirement": "Premium three-stage shopping journey with distinctive icons",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E002",
+      "group": "Top Announcement & Shopping Process",
+      "requirement": "Subtle animated transitions between shopping stages",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E003",
+      "group": "Top Announcement & Shopping Process",
+      "requirement": "Automatically display eligible promotional offers",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E004",
+      "group": "Top Announcement & Shopping Process",
+      "requirement": "Compact announcement strip for mobile screens",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E005",
+      "group": "Top Announcement & Shopping Process",
+      "requirement": "Improved typography, spacing and visual hierarchy",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E006",
+      "group": "Top Announcement & Shopping Process",
+      "requirement": "Clickable shopping stages leading to relevant sections",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E007",
+      "group": "Top Announcement & Shopping Process",
+      "requirement": "Seamless presentation in light and dark modes",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E008",
+      "group": "Top Announcement & Shopping Process",
+      "requirement": "Prevent layout shifts when promotional messages change",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E009",
+      "group": "Header & Navigation",
+      "requirement": "Intelligent sticky header that becomes compact while scrolling",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E010",
+      "group": "Header & Navigation",
+      "requirement": "Official background-sensitive logo with crisp rendering",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E011",
+      "group": "Header & Navigation",
+      "requirement": "Premium desktop navigation with subtle hover effects",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E012",
+      "group": "Header & Navigation",
+      "requirement": "Mobile navigation drawer with product-category photographs",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E013",
+      "group": "Header & Navigation",
+      "requirement": "One-touch access to search, account and basket",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E014",
+      "group": "Header & Navigation",
+      "requirement": "Clearly visible light and dark mode controls",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E015",
+      "group": "Header & Navigation",
+      "requirement": "Real-time basket quantity indicator",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E016",
+      "group": "Header & Navigation",
+      "requirement": "Recently viewed products in navigation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E017",
+      "group": "Header & Navigation",
+      "requirement": "Quick access to bundles and offers",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E018",
+      "group": "Header & Navigation",
+      "requirement": "Active-section navigation highlighting",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E019",
+      "group": "Header & Navigation",
+      "requirement": "Smooth navigation between landing-page sections",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/header.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E020",
+      "group": "Header & Navigation",
+      "requirement": "Thumb-friendly mobile navigation controls",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E021",
+      "group": "Premium Hero Banner",
+      "requirement": "Preserve the original golden hexagonal artwork",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E022",
+      "group": "Premium Hero Banner",
+      "requirement": "Enhance artwork depth, lighting and golden accents",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E023",
+      "group": "Premium Hero Banner",
+      "requirement": "Subtle floating animation with reduced-motion support",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E024",
+      "group": "Premium Hero Banner",
+      "requirement": "Sophisticated typography and headline presentation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E025",
+      "group": "Premium Hero Banner",
+      "requirement": "Premium floating product information cards",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E026",
+      "group": "Premium Hero Banner",
+      "requirement": "Dynamic product prices from the actual catalogue",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E027",
+      "group": "Premium Hero Banner",
+      "requirement": "Improved presentation of catalogue statistics",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E028",
+      "group": "Premium Hero Banner",
+      "requirement": "Refined green and gold background gradients",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E029",
+      "group": "Premium Hero Banner",
+      "requirement": "Premium decorative botanical accents",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E030",
+      "group": "Premium Hero Banner",
+      "requirement": "Responsive artwork composition for mobile devices",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E031",
+      "group": "Premium Hero Banner",
+      "requirement": "Prominent Shop the Harvest button",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E032",
+      "group": "Premium Hero Banner",
+      "requirement": "Faster access to bestselling products",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E033",
+      "group": "Premium Hero Banner",
+      "requirement": "Improved balance between artwork and content",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E034",
+      "group": "Premium Hero Banner",
+      "requirement": "Ensure the primary shopping action appears within the first mobile screen wherever practical",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E035",
+      "group": "Premium Hero Banner",
+      "requirement": "Prioritised hero image loading",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/hero.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E036",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Preserve all eight original curated collection definitions",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E037",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Smooth automatic horizontal scrolling",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E038",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Natural touch and swipe gestures",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E039",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Seamless horizontal looping without abrupt transitions",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E040",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Pause on hover, touch and keyboard interaction",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E041",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Premium previous, next and pause controls",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E042",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Elegant fading effects at carousel edges",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E043",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Original bundle photographs with enhanced presentation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E044",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Layered product thumbnails for collections without dedicated artwork",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E045",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Premium gold-accented bundle cards",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E046",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Actual savings indicators for approved discounted bundles",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E047",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Expandable bundle contents",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E048",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Quick View for published bundles",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E049",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "One-touch Add Bundle to Basket",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E050",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Real-time bundle availability",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E051",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Consistent card heights and pricing alignment",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E052",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Display a partial next card on mobile to encourage swiping",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E053",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Mobile carousel progress indicator",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/commercial-bundles.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E054",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Prevent horizontal page overflow",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E055",
+      "group": "Horizontal Bundle Showcase",
+      "requirement": "Optimised bundle photographs without visible quality degradation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E056",
+      "group": "Intelligent Product Search",
+      "requirement": "Instant search suggestions while typing",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E057",
+      "group": "Intelligent Product Search",
+      "requirement": "Product photographs within search results",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E058",
+      "group": "Intelligent Product Search",
+      "requirement": "Search by product name, category, ingredient and origin",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E059",
+      "group": "Intelligent Product Search",
+      "requirement": "Typographical error tolerance",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E060",
+      "group": "Intelligent Product Search",
+      "requirement": "Common alternative-name recognition",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E061",
+      "group": "Intelligent Product Search",
+      "requirement": "English and Telugu product-name search",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E062",
+      "group": "Intelligent Product Search",
+      "requirement": "Recent search history",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E063",
+      "group": "Intelligent Product Search",
+      "requirement": "Popular search suggestions based on genuine usage data",
+      "status": "dependency-review",
+      "evidence": [],
+      "note": "Requires genuine merchant content or sufficient actual usage data; do not fabricate."
+    },
+    {
+      "id": "E064",
+      "group": "Intelligent Product Search",
+      "requirement": "Quick View directly from search results",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E065",
+      "group": "Intelligent Product Search",
+      "requirement": "Direct Add to Basket from eligible search results",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E066",
+      "group": "Intelligent Product Search",
+      "requirement": "Clear product availability and starting prices",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E067",
+      "group": "Intelligent Product Search",
+      "requirement": "Full-screen mobile search experience",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E068",
+      "group": "Intelligent Product Search",
+      "requirement": "Instant search reset",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E069",
+      "group": "Intelligent Product Search",
+      "requirement": "Helpful no-results suggestions",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E070",
+      "group": "Intelligent Product Search",
+      "requirement": "Keyboard-friendly search navigation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/search.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E071",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Premium photographic category tiles",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E072",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Horizontally swipeable mobile category navigation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E073",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Sticky category filters during catalogue browsing",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E074",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Clear separation of oils, ghee, honey and farm staples",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E075",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Price-range filtering",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E076",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Pack-size filtering",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E077",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Product-origin filtering",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E078",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Availability filtering",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E079",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Sorting by price, featured products and genuine popularity",
+      "status": "dependency-review",
+      "evidence": [],
+      "note": "Requires genuine merchant content or sufficient actual usage data; do not fabricate."
+    },
+    {
+      "id": "E080",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Compact mobile filter drawer",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E081",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Active filter indicators",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E082",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "One-touch filter reset",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E083",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Preserve browsing position when returning from product details",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E084",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Recently viewed products",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/recently-viewed.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E085",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Relevant complementary product recommendations",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E086",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Responsive grid and compact browsing layouts",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E087",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Immediate filter updates without page reloads",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E088",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Accurate product result counts",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E089",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Shareable catalogue-filter selections",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E090",
+      "group": "Product Discovery & Catalogue",
+      "requirement": "Progressive product rendering for larger catalogues",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/shop.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E091",
+      "group": "Premium Product Cards",
+      "requirement": "Preserve original high-quality product photographs",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E092",
+      "group": "Premium Product Cards",
+      "requirement": "Consistent photographic aspect ratios",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E093",
+      "group": "Premium Product Cards",
+      "requirement": "Subtle image zoom on hover",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E094",
+      "group": "Premium Product Cards",
+      "requirement": "Secondary product photographs where available",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E095",
+      "group": "Premium Product Cards",
+      "requirement": "Premium card borders and shadows",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E096",
+      "group": "Premium Product Cards",
+      "requirement": "Refined product-name typography",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E097",
+      "group": "Premium Product Cards",
+      "requirement": "Clearly visible product-origin information",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E098",
+      "group": "Premium Product Cards",
+      "requirement": "Prominent pricing hierarchy",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E099",
+      "group": "Premium Product Cards",
+      "requirement": "Direct pack-size selection",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E100",
+      "group": "Premium Product Cards",
+      "requirement": "Instant price updates when pack sizes change",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E101",
+      "group": "Premium Product Cards",
+      "requirement": "Genuine volume-based savings",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E102",
+      "group": "Premium Product Cards",
+      "requirement": "Real-time stock availability",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E103",
+      "group": "Premium Product Cards",
+      "requirement": "Quantity increase and decrease controls",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E104",
+      "group": "Premium Product Cards",
+      "requirement": "One-touch Add to Basket",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E105",
+      "group": "Premium Product Cards",
+      "requirement": "Wishlist shortcut",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E106",
+      "group": "Premium Product Cards",
+      "requirement": "Quick View shortcut",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E107",
+      "group": "Premium Product Cards",
+      "requirement": "Verified customer ratings when available",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E108",
+      "group": "Premium Product Cards",
+      "requirement": "Accurate promotional badges",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E109",
+      "group": "Premium Product Cards",
+      "requirement": "Immediate basket-addition confirmation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E110",
+      "group": "Premium Product Cards",
+      "requirement": "Consistent product-card heights",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E111",
+      "group": "Premium Product Cards",
+      "requirement": "Thumb-friendly mobile purchase controls",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E112",
+      "group": "Premium Product Cards",
+      "requirement": "Two-column mobile product layout wherever screen size permits",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E113",
+      "group": "Premium Product Cards",
+      "requirement": "Graceful handling of unavailable product photographs",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-card.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E114",
+      "group": "Premium Product Cards",
+      "requirement": "Product comparison shortcut",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E115",
+      "group": "Premium Product Cards",
+      "requirement": "Product-specific WhatsApp enquiry",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E116",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Open Quick View without leaving the landing page",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E117",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Full-screen mobile Quick View",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E118",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Swipeable product image galleries",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E119",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Pinch-to-zoom product photographs",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E120",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Immediate pack-size and quantity selection",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E121",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Real-time price and savings calculations",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E122",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Expandable product information",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E123",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Ingredient and storage information where available",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E124",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Clear product availability",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E125",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Delivery PIN-code checking",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E126",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "One-touch Add to Basket",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E127",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Buy Now shortcut with stock validation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E128",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Quick access to product-specific enquiries",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E129",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Related product recommendations",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/product-dialog.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E130",
+      "group": "Quick View & Faster Purchasing",
+      "requirement": "Preserve landing-page scroll position after closing Quick View",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E131",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Premium fixed bottom navigation bar",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/mobile-shopping-nav.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E132",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Home shortcut",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/mobile-shopping-nav.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E133",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Shop shortcut",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/mobile-shopping-nav.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E134",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Search shortcut",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/mobile-shopping-nav.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E135",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Basket shortcut with live quantity",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/mobile-shopping-nav.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E136",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Customer account shortcut",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/mobile-shopping-nav.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E137",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Context-sensitive sticky purchase buttons",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E138",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Swipe gestures across product galleries and collections",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E139",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Mobile-friendly bottom-sheet filters",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E140",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Mobile-friendly basket drawer",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E141",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Single-handed shopping interactions",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/mobile-shopping-nav.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E142",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Minimum 44 × 44 pixel primary touch targets",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E143",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Safe-area support for modern smartphones",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/mobile-shopping-nav.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E144",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Optimised landscape orientation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E145",
+      "group": "Mobile Shopping Experience",
+      "requirement": "No overlapping floating controls",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E146",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Intelligent WhatsApp button positioning",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/mobile-shopping-nav.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E147",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Automatic adjustment when the mobile keyboard opens",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E148",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Preserve selections when switching between sections",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E149",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Prevent accidental duplicate purchase actions",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/cart.ts"
+        }
+      ]
+    },
+    {
+      "id": "E150",
+      "group": "Mobile Shopping Experience",
+      "requirement": "Comprehensive support for screen widths from 320px upwards",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E151",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Instant basket updates without page refresh",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E152",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Premium slide-out basket panel",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E153",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Actual product photographs within the basket",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E154",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Direct quantity adjustments",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E155",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Product removal with undo option",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E156",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Live subtotal calculations",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E157",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Accurate promotional savings",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E158",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Delivery-charge estimates based on configured rules",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E159",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Free-delivery progress indicator when applicable",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E160",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Relevant complementary product suggestions",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E161",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Automatic identification of unavailable products",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E162",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Clear notification of changed prices",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E163",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Preserve basket between visits",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/lib/cart.ts"
+        }
+      ]
+    },
+    {
+      "id": "E164",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Prominent checkout action",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E165",
+      "group": "Intelligent Basket Experience",
+      "requirement": "Continue Shopping without losing browsing position",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/cart-drawer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E166",
+      "group": "Quick Checkout Entry",
+      "requirement": "Guest checkout where supported by the commercial workflow",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E167",
+      "group": "Quick Checkout Entry",
+      "requirement": "Quick checkout directly from the landing-page basket",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E168",
+      "group": "Quick Checkout Entry",
+      "requirement": "Minimal customer-information entry",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E169",
+      "group": "Quick Checkout Entry",
+      "requirement": "Mobile number and email autofill",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E170",
+      "group": "Quick Checkout Entry",
+      "requirement": "Saved-address selection for returning customers",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E171",
+      "group": "Quick Checkout Entry",
+      "requirement": "Early delivery serviceability validation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E172",
+      "group": "Quick Checkout Entry",
+      "requirement": "Automatically display eligible payment methods",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E173",
+      "group": "Quick Checkout Entry",
+      "requirement": "Clear order-value breakdown",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E174",
+      "group": "Quick Checkout Entry",
+      "requirement": "Transparent delivery charges",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E175",
+      "group": "Quick Checkout Entry",
+      "requirement": "Coupon eligibility feedback",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E176",
+      "group": "Quick Checkout Entry",
+      "requirement": "Visual checkout progress indicator",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E177",
+      "group": "Quick Checkout Entry",
+      "requirement": "Preserve entered information after recoverable errors",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E178",
+      "group": "Quick Checkout Entry",
+      "requirement": "Prevent duplicate order submissions",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E179",
+      "group": "Quick Checkout Entry",
+      "requirement": "Easy return to the basket",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E180",
+      "group": "Quick Checkout Entry",
+      "requirement": "Clear order confirmation after successful placement",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/checkout.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E181",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Preserve the original six-stage manufacturing timeline",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/method.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E182",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Enhance golden process icons",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/method.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E183",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Premium wooden background texture",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/method.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E184",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Subtle scroll-triggered process animations",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E185",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Alternating desktop timeline presentation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/method.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E186",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Compact vertical mobile timeline",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/method.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E187",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Expandable manufacturing-stage explanations",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E188",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Authentic manufacturing photographs when supplied",
+      "status": "dependency-review",
+      "evidence": [],
+      "note": "Requires genuine merchant content or sufficient actual usage data; do not fabricate."
+    },
+    {
+      "id": "E189",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Educational illustrations clearly distinguished from actual facility photographs",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E190",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Interactive product-label reading guide",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/method.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E191",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Premium section transitions",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E192",
+      "group": "Ganuga Manufacturing Experience",
+      "requirement": "Direct navigation from manufacturing education to relevant products",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/method.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E193",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Preserve the original rural brand-story artwork",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/story.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E194",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Premium editorial layout",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/story.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E195",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Subtle photographic depth and layering",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/story.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E196",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Enhanced brand-story typography",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/story.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E197",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Authentic brand video when supplied",
+      "status": "dependency-review",
+      "evidence": [],
+      "note": "Requires genuine merchant content or sufficient actual usage data; do not fabricate."
+    },
+    {
+      "id": "E198",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Interactive product-origin presentation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/sources.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E199",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Product photographs alongside source-region information",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/sources.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E200",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Direct links from source regions to products",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/sources.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E201",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Enhanced wood-pressed versus refined oil comparison",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/compare.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E202",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Mobile-friendly comparison presentation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/compare.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E203",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Product-transparency information",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/purity.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E204",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Expandable educational content",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E205",
+      "group": "Brand Story & Product Origins",
+      "requirement": "Premium botanical section dividers",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E206",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Verified customer testimonials when available",
+      "status": "dependency-review",
+      "evidence": [],
+      "note": "Requires genuine merchant content or sufficient actual usage data; do not fabricate."
+    },
+    {
+      "id": "E207",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Genuine customer photograph reviews with consent",
+      "status": "dependency-review",
+      "evidence": [],
+      "note": "Requires genuine merchant content or sufficient actual usage data; do not fabricate."
+    },
+    {
+      "id": "E208",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Horizontally swipeable review cards",
+      "status": "dependency-review",
+      "evidence": [],
+      "note": "Requires genuine merchant content or sufficient actual usage data; do not fabricate."
+    },
+    {
+      "id": "E209",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Verified purchase indicators",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E210",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Current business registration and FSSAI information",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E211",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Clearly accessible delivery and return policies",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E212",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Professional WhatsApp assistance",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/faq.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E213",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Product-specific WhatsApp messages",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E214",
+      "group": "Customer Trust & Assistance",
+      "requirement": "One-touch telephone assistance",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E215",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Store location and directions",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E216",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Real-time regular opening-hours indication",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E217",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Searchable frequently asked questions",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/faq.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E218",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Categorised customer-help information",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E219",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Quick order-tracking shortcut",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E220",
+      "group": "Customer Trust & Assistance",
+      "requirement": "Clear payment-security information based on configured providers",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E221",
+      "group": "Premium Footer",
+      "requirement": "Official dark-background logo",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E222",
+      "group": "Premium Footer",
+      "requirement": "Sophisticated multi-column desktop footer",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E223",
+      "group": "Premium Footer",
+      "requirement": "Expandable mobile footer navigation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E224",
+      "group": "Premium Footer",
+      "requirement": "Quick product-category links",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E225",
+      "group": "Premium Footer",
+      "requirement": "Customer account and tracking links",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E226",
+      "group": "Premium Footer",
+      "requirement": "Contact and store-visit information",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E227",
+      "group": "Premium Footer",
+      "requirement": "GSTIN and FSSAI presentation",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E228",
+      "group": "Premium Footer",
+      "requirement": "Configured payment-method indicators",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E229",
+      "group": "Premium Footer",
+      "requirement": "Verified social-media links only",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E230",
+      "group": "Premium Footer",
+      "requirement": "Premium Back to Top control",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/footer.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E231",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Prioritised loading of above-the-fold content",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E232",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Responsive image sizes for different devices",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E233",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Modern WebP or AVIF image formats where appropriate",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E234",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Preserve original high-resolution product photographs",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E235",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Lazy loading of below-the-fold images",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E236",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Progressive image loading",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E237",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Eliminate unnecessary initial JavaScript",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E238",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Deferred loading of shopping dialogs until required",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E239",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Efficient loading of third-party integrations",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E240",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Optimised font loading",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E241",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Stable layout during image and font loading",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E242",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Lightweight premium animations",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E243",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Hardware-accelerated transitions where beneficial",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E244",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Efficient catalogue rendering",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E245",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Intelligent caching of static brand assets",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E246",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Safe caching of product information with freshness controls",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E247",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Immediate basket interactions with server validation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E248",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Network failure recovery",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E249",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Lightweight loading placeholders",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E250",
+      "group": "Performance & Instant Customer Experience",
+      "requirement": "Low-bandwidth mobile browsing optimisation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E251",
+      "group": "Premium Visual Refinement",
+      "requirement": "Consistent original green, gold, cream and walnut colour palette",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E252",
+      "group": "Premium Visual Refinement",
+      "requirement": "Consistent typography hierarchy",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E253",
+      "group": "Premium Visual Refinement",
+      "requirement": "Refined spacing throughout the landing page",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E254",
+      "group": "Premium Visual Refinement",
+      "requirement": "Elegant section separators",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E255",
+      "group": "Premium Visual Refinement",
+      "requirement": "Consistent corner-radius system",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E256",
+      "group": "Premium Visual Refinement",
+      "requirement": "Sophisticated but restrained shadows",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E257",
+      "group": "Premium Visual Refinement",
+      "requirement": "Subtle gold-border interactions",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E258",
+      "group": "Premium Visual Refinement",
+      "requirement": "Premium button hover and pressed states",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E259",
+      "group": "Premium Visual Refinement",
+      "requirement": "Consistent iconography",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E260",
+      "group": "Premium Visual Refinement",
+      "requirement": "Refined background textures",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E261",
+      "group": "Premium Visual Refinement",
+      "requirement": "Dark-mode photographic presentation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E262",
+      "group": "Premium Visual Refinement",
+      "requirement": "High-quality light-mode presentation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E263",
+      "group": "Premium Visual Refinement",
+      "requirement": "Controlled animation intensity",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E264",
+      "group": "Premium Visual Refinement",
+      "requirement": "Consistent visual treatment across all sections",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E265",
+      "group": "Premium Visual Refinement",
+      "requirement": "Elimination of generic template-style components",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E266",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "WCAG 2.2 AA accessibility target",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E267",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Accessible text and background contrast",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E268",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Complete keyboard navigation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E269",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Screen-reader-friendly product controls",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E270",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Meaningful alternative text for photographs",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E271",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Accessible carousel controls",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E272",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Reduced-motion preferences",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E273",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Visible keyboard focus indicators",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/app/globals.css"
+        }
+      ]
+    },
+    {
+      "id": "E274",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Accessible form validation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E275",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Browser zoom compatibility",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E276",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Android Chrome compatibility",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E277",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "iPhone Safari compatibility",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E278",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Tablet responsiveness",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E279",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Desktop browser compatibility",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E280",
+      "group": "Accessibility & Universal Device Compatibility",
+      "requirement": "Ultra-wide screen layout optimisation",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E281",
+      "group": "Customer Conversion Intelligence",
+      "requirement": "Privacy-conscious landing-page interaction analytics",
+      "status": "review-required",
+      "evidence": [
+        {
+          "kind": "source-candidate",
+          "path": "src/components/store/analytics-consent.tsx"
+        }
+      ]
+    },
+    {
+      "id": "E282",
+      "group": "Customer Conversion Intelligence",
+      "requirement": "Product-discovery behaviour tracking",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E283",
+      "group": "Customer Conversion Intelligence",
+      "requirement": "Bundle engagement measurement",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E284",
+      "group": "Customer Conversion Intelligence",
+      "requirement": "Search conversion measurement",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E285",
+      "group": "Customer Conversion Intelligence",
+      "requirement": "Basket-addition conversion measurement",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E286",
+      "group": "Customer Conversion Intelligence",
+      "requirement": "Checkout abandonment analysis",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E287",
+      "group": "Customer Conversion Intelligence",
+      "requirement": "Mobile versus desktop experience analysis",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E288",
+      "group": "Customer Conversion Intelligence",
+      "requirement": "Identification of high-performing products",
+      "status": "dependency-review",
+      "evidence": [],
+      "note": "Requires genuine merchant content or sufficient actual usage data; do not fabricate."
+    },
+    {
+      "id": "E289",
+      "group": "Customer Conversion Intelligence",
+      "requirement": "Measurement of customer interaction delays",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "E290",
+      "group": "Customer Conversion Intelligence",
+      "requirement": "Data-driven placement of genuine promotional campaigns",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "T01",
+      "group": "Measurable acceptance",
+      "requirement": "Largest Contentful Paint (LCP) ≤ 2.5 seconds",
+      "status": "measurement-required",
+      "evidence": [],
+      "note": "Hosted/representative measurement required; local laboratory tests are supporting evidence only."
+    },
+    {
+      "id": "T02",
+      "group": "Measurable acceptance",
+      "requirement": "Interaction to Next Paint (INP) ≤ 200 ms",
+      "status": "measurement-required",
+      "evidence": [],
+      "note": "Hosted/representative measurement required; local laboratory tests are supporting evidence only."
+    },
+    {
+      "id": "T03",
+      "group": "Measurable acceptance",
+      "requirement": "Cumulative Layout Shift (CLS) ≤ 0.1",
+      "status": "measurement-required",
+      "evidence": [],
+      "note": "Hosted/representative measurement required; local laboratory tests are supporting evidence only."
+    },
+    {
+      "id": "T04",
+      "group": "Measurable acceptance",
+      "requirement": "Mobile Lighthouse performance 95+ aspirational",
+      "status": "measurement-required",
+      "evidence": [],
+      "note": "Hosted/representative measurement required; local laboratory tests are supporting evidence only."
+    },
+    {
+      "id": "T05",
+      "group": "Measurable acceptance",
+      "requirement": "Desktop Lighthouse performance 95+ aspirational",
+      "status": "measurement-required",
+      "evidence": [],
+      "note": "Hosted/representative measurement required; local laboratory tests are supporting evidence only."
+    },
+    {
+      "id": "T06",
+      "group": "Measurable acceptance",
+      "requirement": "Accessibility score 100 aspirational",
+      "status": "measurement-required",
+      "evidence": [],
+      "note": "Hosted/representative measurement required; local laboratory tests are supporting evidence only."
+    },
+    {
+      "id": "T07",
+      "group": "Measurable acceptance",
+      "requirement": "Primary mobile touch targets 44 × 44 px minimum",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "T08",
+      "group": "Measurable acceptance",
+      "requirement": "Product discovery within 1–2 interactions",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "T09",
+      "group": "Measurable acceptance",
+      "requirement": "Add to Basket single interaction after pack selection",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "T10",
+      "group": "Measurable acceptance",
+      "requirement": "Horizontal page overflow zero",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "T11",
+      "group": "Measurable acceptance",
+      "requirement": "Broken navigation links zero",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "T12",
+      "group": "Measurable acceptance",
+      "requirement": "Broken product photographs zero",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "T13",
+      "group": "Measurable acceptance",
+      "requirement": "Existing functionality regression zero",
+      "status": "review-required",
+      "evidence": []
+    },
+    {
+      "id": "T14",
+      "group": "Measurable acceptance",
+      "requirement": "Approved premium design elements removed zero",
+      "status": "review-required",
+      "evidence": []
+    }
+  ]
+}
