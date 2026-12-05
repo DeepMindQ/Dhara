@@ -11,12 +11,15 @@ const isPagesExport = process.env.PAGES_EXPORT === "1";
 // or substitute an unapproved logo when an artwork upload is incomplete.
 const themeLogos=["light","dark"].every(variant=>existsSync(join(process.cwd(),"public","brand",`dhara-naturals-logo-${variant}-transparent.png`)));
 
+const headerLogos=["light","dark"].every(variant=>existsSync(join(process.cwd(),"public","brand",`dhara-header-${variant}.webp`)));
+
 const nextConfig: NextConfig = {
   ...(isPagesExport ? { output: "export" as const, basePath: "/Dhara" } : {}),
   images: { unoptimized: true },
   env: {
     NEXT_PUBLIC_BASE_PATH: isPagesExport ? "/Dhara" : "",
     NEXT_PUBLIC_DHARA_THEME_LOGOS:themeLogos?"1":"0",
+    NEXT_PUBLIC_DHARA_HEADER_LOGOS:headerLogos?"1":"0",
     // Server mode (Vercel / dev / node deploys): real backend — API routes,
     // Prisma, cookie sessions, admin panel. Static export: the storefront
     // is browsing only; accounts and payment actions remain disabled.

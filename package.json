@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack --hostname 0.0.0.0",
-    "build": "prisma generate && DHARA_BUILD_PHASE=1 next build --webpack",
+    "dev": "node scripts/build-header-logo.mjs && next dev --webpack --hostname 0.0.0.0",
+    "build": "prisma generate && node scripts/build-header-logo.mjs && DHARA_BUILD_PHASE=1 next build --webpack",
     "build:pages": "bash scripts/build-pages.sh",
     "start": "next start --hostname 0.0.0.0",
     "lint": "eslint .",

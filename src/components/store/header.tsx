@@ -11,7 +11,7 @@ import {
   UserRound,
   ShoppingBasket, Tags, Truck, ChevronRight,
 } from "lucide-react";
-import { OfficialLogo } from "./logo";
+import { HeaderLogo } from "./logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -63,9 +63,9 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
 
       {/* main bar — linen glass over the mill */}
       <header className="sticky top-0 z-40 border-b border-border bg-background shadow-sm">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 sm:px-6 lg:px-8">
+        <div data-header-main-row="true" className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-1.5 sm:px-6 lg:px-8">
           <Link href={homeHref} className="shrink-0" aria-label="Dhara Naturals home">
-            <OfficialLogo priority className="w-[112px] sm:w-[156px] lg:w-[168px]"/>
+            <HeaderLogo/>
           </Link>
 
           <div className="order-3 flex w-full min-w-0 lg:order-none lg:w-auto lg:flex-1 lg:justify-center lg:px-4">

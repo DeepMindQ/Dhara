@@ -62,3 +62,16 @@ export function OfficialLogo({className,priority=false,surface="theme"}:{classNa
   {surface!=="light"&&<img {...shared} alt={BRAND_ALT} src={asset("/brand/dhara-naturals-logo-dark-transparent.png")} width={909} height={794} className={cn("h-auto w-full max-w-full aspect-[909/794] object-contain",surface==="theme"?"hidden dark:block":"block")} fetchPriority={priority?"auto":"low"} data-brand-variant="dark"/>}
  </span>;
 }
+
+/** Header-only horizontal lockup. Build-generated from the approved
+ * theme PNGs; the footer and account dialogs retain their stacked marks. */
+export function HeaderLogo(){
+ const available=process.env.NEXT_PUBLIC_DHARA_HEADER_LOGOS==="1";
+ const size="block w-[min(44vw,176px)] max-w-full sm:w-[200px] lg:w-[236px]";
+ if(!available)return <OfficialLogo priority className="w-[64px] sm:w-[70px]"/>;
+ const shared={alt:BRAND_ALT,width:960,height:252,loading:"eager" as const,decoding:"async" as const,"data-brand-artwork":"official","data-brand-layout":"horizontal"};
+ return <span className={size} data-header-logo="horizontal">
+  <img {...shared} src={asset("/brand/dhara-header-light.webp")} fetchPriority="high" className="block h-auto w-full max-h-16 object-contain dark:hidden" data-brand-variant="light"/>
+  <img {...shared} src={asset("/brand/dhara-header-dark.webp")} fetchPriority="auto" className="hidden h-auto w-full max-h-16 object-contain dark:block" data-brand-variant="dark"/>
+ </span>;
+}
