@@ -22,7 +22,7 @@ import {
   ShieldCheck,
   ListTree,
 } from "lucide-react";
-import { Toolbar, EmptyRow, Loading, api, fmtDay, rupees, StatusChip, useConfirm } from "./shared";
+import { Toolbar, EmptyRow, Loading, api, fmtDay, rupees, StatusChip, useConfirm, Pager } from "./shared";
 
 type BatchRow = {
   id: string;
@@ -36,6 +36,8 @@ type BatchRow = {
   mfgDate: string | null;
   bestBefore: string | null;
   qty: number;
+  sellableQty:number;
+  eligibilityReason:string|null;
   status: "active" | "recalled" | "quarantined" | "depleted";
   note: string | null;
   createdAt: string;
@@ -92,6 +94,8 @@ export function InventoryTab() {
   const [all, setAll] = React.useState<BatchRow[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [q, setQ] = React.useState("");
+  const [page,setPage]=React.useState(1),[total,setTotal]=React.useState(0),[status,setStatus]=React.useState("all"),[error,setError]=React.useState(false),[shelfDays,setShelfDays]=React.useState(0);
+  const pageSize=50,sequence=React.useRef(0);
   const [creating, setCreating] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [delta, setDelta] = React.useState<Record<string, string>>({});
@@ -104,15 +108,14 @@ export function InventoryTab() {
   const confirm = useConfirm();
 
   const load = React.useCallback(async () => {
-    setLoading(true);
-    const { data } = await api<{ batches: BatchRow[] }>("/api/admin/batches");
-    setAll(data.batches ?? []);
-    setLoading(false);
-  }, []);
+    const seq=++sequence.current;setLoading(true);setError(false);
+    try{const {ok,data}=await api<{batches:BatchRow[];total:number;minShelfLifeDays:number}>(`/api/admin/batches?page=${page}&pageSize=${pageSize}&q=${encodeURIComponent(q)}&status=${status}`);if(seq!==sequence.current)return;if(!ok||!Array.isArray(data.batches))throw Error();setAll(data.batches);setTotal(data.total);setShelfDays(data.minShelfLifeDays);}catch{if(seq===sequence.current)setError(true);}finally{if(seq===sequence.current)setLoading(false);}
+  }, [page,q,status]);
 
   React.useEffect(() => {
-    void load();
-  }, [load]);
+    const t=window.setTimeout(()=>void load(),q?250:0);
+    return()=>{window.clearTimeout(t);sequence.current++;};
+  }, [load,q]);
 
   // Expanding a row lazily fetches its recall blast radius (PUT /api/admin/batches).
   React.useEffect(() => {
@@ -134,15 +137,7 @@ export function InventoryTab() {
     };
   }, [expanded]);
 
-  const needle = q.trim().toLowerCase();
-  const rows = needle
-    ? all.filter(
-        (b) =>
-          b.productName.toLowerCase().includes(needle) ||
-          b.batchCode.toLowerCase().includes(needle) ||
-          b.sku.toLowerCase().includes(needle)
-      )
-    : all;
+  const rows=all;
 
   const rowDelta = (b: BatchRow) => Math.max(1, Number(delta[b.id] ?? "1") || 1);
 
@@ -207,7 +202,7 @@ export function InventoryTab() {
     <div className="space-y-3">
       <Toolbar
         q={q}
-        setQ={setQ}
+        setQ={v=>{setQ(v);setPage(1);}}
         placeholder="Search product, batch code, SKU…"
         extra={
           <>
@@ -222,15 +217,17 @@ export function InventoryTab() {
           </>
         }
       />
+      <div className="flex flex-wrap items-center gap-3"><label className="text-sm">Batch status <select aria-label="Batch status" className="rounded border bg-card p-2" value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}}>{["all","active","depleted","quarantined","recalled"].map(s=><option key={s}>{s}</option>)}</select></label><p className="text-xs text-muted-foreground">Minimum remaining shelf life: {shelfDays} days</p></div>
+      {!loading&&!error&&<div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Matching batches",total],["Physical units on this page",rows.reduce((n,b)=>n+b.qty,0)],["Sellable units on this page",rows.reduce((n,b)=>n+b.sellableQty,0)],["Blocked units on this page",rows.reduce((n,b)=>n+b.qty-b.sellableQty,0)]].map(([label,value])=><div key={label} className="rd15-kpi rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-semibold tabular-nums">{value}</p></div>)}</div>}
       <p className="text-xs text-muted-foreground">
         Stock is tracked per batch (lot). Checkout allocates first-expiry-first-out and never sells
         quarantined, recalled or near-expiry batches — only active ones with shelf life left.
       </p>
 
-      {loading ? (
+      {error?<div role="alert" className="rounded border p-4">Batch register unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>:loading ? (
         <Loading />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+        <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
           <table className="w-full min-w-[980px] text-sm">
             <thead>
               <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -280,10 +277,10 @@ export function InventoryTab() {
                           className={`font-bold tabular-nums ${b.qty <= 5 ? "text-destructive" : "text-forest"}`}
                         >
                           {b.qty}
-                        </span>
+                        </span><p className="text-xs text-muted-foreground">{b.sellableQty} sellable</p>
                       </td>
                       <td className="px-4 py-2.5">
-                        <BatchChip status={b.status} />
+                        <BatchChip status={b.status} />{b.eligibilityReason&&<p className="mt-1 text-xs text-muted-foreground">{b.eligibilityReason}</p>}
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex items-center justify-end gap-1">
@@ -348,7 +345,7 @@ export function InventoryTab() {
                               </Button>
                             </>
                           )}
-                          {b.status !== "active" && (
+                          {b.status === "quarantined" && b.qty>0 && (
                             <Button
                               size="sm"
                               variant="ghost"
@@ -424,6 +421,8 @@ export function InventoryTab() {
         </div>
       )}
 
+      {!loading&&!error&&<Pager page={page} pageSize={pageSize} total={total} onPage={setPage}/>}
+
       {creating && (
         <BatchCreateDialog
           onClose={() => setCreating(false)}
@@ -436,7 +435,7 @@ export function InventoryTab() {
 
       {recallOpen && (
         <Dialog open onOpenChange={(o) => !o && setRecallOpen(null)}>
-          <DialogContent className="max-w-md rounded-2xl bg-background">
+          <DialogContent className="rd15-editor max-w-md rounded-2xl bg-background">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 font-display text-lg text-forest">
                 <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden />
@@ -544,7 +543,7 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg rounded-2xl bg-background">
+      <DialogContent className="rd15-editor max-w-lg rounded-2xl bg-background">
         <DialogHeader>
           <DialogTitle className="font-display text-xl text-forest">New batch</DialogTitle>
         </DialogHeader>

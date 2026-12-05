@@ -6,6 +6,9 @@ import { z } from "zod";
 import {validPacks} from "@/lib/catalogue-admin";
 import {validMoney} from "@/lib/money";
 import type { Prisma } from "@prisma/client";
+import { packAvailability } from "@/lib/server/inventory";
+import { getSettings } from "@/lib/server/settings";
+import type {Pack} from "@/lib/types";
 import {catalogueLock,ensureCategory,validateCatalogueMedia,gallerySchema,imagePath} from "@/lib/server/catalogue-management";
 
 export async function GET(req: Request) {
@@ -15,11 +18,12 @@ export async function GET(req: Request) {
     const q = url.searchParams.get("q")?.trim() ?? "";
     const category = url.searchParams.get("category") ?? "";
     const active = url.searchParams.get("active") ?? "";
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-    const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 50)));
+    const pagination=z.object({page:z.coerce.number().int().min(1).max(100000),pageSize:z.coerce.number().int().min(5).max(100)}).safeParse({page:url.searchParams.get("page")??1,pageSize:url.searchParams.get("pageSize")??50});
+    if(!pagination.success||q.length>120||category.length>80||!["","all","active","inactive"].includes(active))return json({error:"Invalid catalogue filters"},400);
+    const {page,pageSize}=pagination.data;
 
     const where: Prisma.ProductWhereInput = {
-      ...(q ? { name: { contains: q } } : {}),
+      ...(q ? { OR: [{name:{contains:q,mode:"insensitive"}},{slug:{contains:q,mode:"insensitive"}},{source:{contains:q,mode:"insensitive"}},{tagline:{contains:q,mode:"insensitive"}}] } : {}),
       ...(category && category !== "all" ? { category } : {}),
       ...(active === "active" ? { isActive: true } : active === "inactive" ? { isActive: false } : {}),
     };
@@ -35,8 +39,10 @@ export async function GET(req: Request) {
       db.product.groupBy({ by: ["category"], _count: { category: true } }),
     ]);
 
+    const settings=await getSettings();
+    const availability=await packAvailability(products.map(p=>p.id),settings.minShelfLifeDays);
     return json({
-      products: products.map((p) => ({ ...p, packs: JSON.parse(p.packs) })),
+      products: products.map((p) => ({ ...p, packs: JSON.parse(p.packs), stockByPack:Object.fromEntries((JSON.parse(p.packs) as Pack[]).map(pk=>[pk.id,availability.get(p.id+":"+pk.id)??0])) })),
       total,
       page,
       pageSize,

@@ -81,6 +81,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
   const [error,setError]=React.useState(false);
+  const listSequence=React.useRef(0);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [detail, setDetail] = React.useState<AdminOrder | null>(null);
   const [transitions, setTransitions] = React.useState<string[]>([]);
@@ -98,23 +99,21 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
   const printSelected=(kind:string,size="a4")=>{const ids=selected.filter(id=>rows.some(r=>r.id===id));if(ids.length)window.open("/api/admin/fulfilment/print?kind="+kind+"&size="+size+"&ids="+encodeURIComponent(ids.join(",")),"_blank","noopener,noreferrer");};
 
   const load = React.useCallback(async () => {
-    setLoading(true);
+    const seq=++listSequence.current;setLoading(true);setError(false);
     const url = `/api/admin/orders?q=${encodeURIComponent(q)}&status=${status}&from=${from}&to=${to}&page=${page}&pageSize=${pageSize}&source=${source}&payment=${payment}&sort=${sort}`;
-    try {const {ok,data}=await api<{orders:AdminOrder[];total:number}>(url);if(!ok)throw Error("Unavailable");setRows(data.orders??[]);setTotal(data.total??0);setError(false);}catch{setError(true);}finally{setLoading(false);}
+    try {const {ok,data}=await api<{orders:AdminOrder[];total:number}>(url);if(seq!==listSequence.current)return;if(!ok)throw Error("Unavailable");setRows(data.orders??[]);setTotal(data.total??0);setError(false);}catch{if(seq===listSequence.current)setError(true);}finally{if(seq===listSequence.current)setLoading(false);}
   }, [q, status, from, to, page,source,payment,sort]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
-    return () => window.clearTimeout(t);
+    return () => {window.clearTimeout(t);listSequence.current++;};
   }, [load, q]);
 
   React.useEffect(() => {
     if (!openId) return setDetail(null);
-    void (async () => {
-      const { data } = await api<{ order: AdminOrder; transitions: string[] }>(`/api/admin/orders/${openId}`);
-      setDetail(data.order ?? null);
-      setTransitions(data.transitions ?? []);
-    })();
+    let alive=true;
+    void (async()=>{try{const {ok,data}=await api<{order:AdminOrder;transitions:string[]}>(`/api/admin/orders/${openId}`);if(!alive)return;if(!ok)throw Error();setDetail(data.order);setTransitions(data.transitions??[]);}catch{if(alive){toast.error("Order details unavailable");setOpenId(null);}}})();
+    return()=>{alive=false;};
   }, [openId]);
 
   const openDetail = (o: AdminOrder) => {setDetail(null);setOpenId(o.id);};
@@ -122,8 +121,8 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
   return (
     <div className="space-y-4">
       {canManage&&!fulfilment&&<div className="flex justify-end"><OfflineOrder onCreated={()=>void load()}/></div>}
-      {fulfilment&&<div className="rounded-xl border bg-card p-4"><h2 className="text-lg font-semibold text-forest">Offline fulfilment workbench</h2><p className="mt-1 text-sm text-muted-foreground">Pick, pack, print and register the courier handover. Use Xpressbees for live movement.</p><div className="mt-3 flex flex-wrap gap-2">{[["confirmed","Pick"],["processing","Pack"],["ready","Ready to dispatch"],["shipped","Dispatched"],["out_for_delivery","Out for delivery"],["exceptions","Exceptions"],["delivered","Delivered"]].map(([id,label])=><Button key={id} size="sm" variant={status===id?"default":"outline"} onClick={()=>{setStatus(id);setPage(1);}}>{label}</Button>)}</div></div>}
-      {fulfilment&&<form className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3" onSubmit={e=>{e.preventDefault();if(scan.trim()){setQ(scan.trim());setStatus("all");setSource("");setPayment("");setFrom("");setTo("");setPage(1);setScan("");}}}><Input className="max-w-xs" aria-label="Scan internal order barcode" value={scan} onChange={e=>setScan(e.target.value)} placeholder="Scan or enter order reference"/><Button type="submit" disabled={!scan.trim()}>Find scanned order</Button><span className="text-xs text-muted-foreground">Keyboard-wedge barcode scanner or manual entry.</span></form>}
+      {fulfilment&&<div className="rounded-xl border bg-card p-4"><h2 className="text-lg font-semibold text-forest">Offline fulfilment workbench</h2><p className="mt-1 text-sm text-muted-foreground">Pick, pack, print and register the courier handover. Use Xpressbees for live movement.</p><div className="mt-3 flex flex-wrap gap-2">{[["confirmed","Pick"],["processing","Pack"],["ready","Ready to dispatch"],["shipped","Dispatched"],["out_for_delivery","Out for delivery"],["exceptions","Exceptions"],["delivered","Delivered"]].map(([id,label])=><Button key={id} size="sm" variant={status===id?"default":"outline"} aria-pressed={status===id} onClick={()=>{setStatus(id);setPage(1);}}>{label}</Button>)}</div></div>}
+      {fulfilment&&<form className="rd15-filter-panel flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3" onSubmit={e=>{e.preventDefault();if(scan.trim()){setQ(scan.trim());setStatus("all");setSource("");setPayment("");setFrom("");setTo("");setPage(1);setScan("");}}}><Input className="max-w-xs" aria-label="Scan internal order barcode" value={scan} onChange={e=>setScan(e.target.value)} placeholder="Scan or enter order reference"/><Button type="submit" disabled={!scan.trim()}>Find scanned order</Button><span className="text-xs text-muted-foreground">Keyboard-wedge barcode scanner or manual entry.</span></form>}
       <Toolbar
         q={q}
         setQ={v=>{setQ(v);setPage(1);}}
@@ -148,7 +147,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
         <Loading />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+          <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -258,7 +257,7 @@ function OrderDetail({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl bg-background">
+      <DialogContent className="rd15-editor max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl bg-background">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2 font-display text-xl text-forest">
             {order.orderNo}
@@ -476,7 +475,7 @@ function OrderDetail({
 
         {cancelOpen && (
           <Dialog open onOpenChange={(o) => !o && setCancelOpen(false)}>
-            <DialogContent className="max-w-md rounded-2xl bg-background">
+            <DialogContent className="rd15-editor max-w-md rounded-2xl bg-background">
               <DialogHeader>
                 <DialogTitle className="text-lg text-forest">Cancel order {order.orderNo}?</DialogTitle>
               </DialogHeader>

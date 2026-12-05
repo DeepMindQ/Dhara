@@ -2,7 +2,8 @@ import {db} from "@/lib/db";
 import {json,guarded} from "@/lib/server/auth";
 import {requireRole} from "@/lib/server/roles";
 import {getSettings} from "@/lib/server/settings";
-import {packAvailability} from "@/lib/server/inventory";
+import {env} from "@/lib/env";
+import {catalogueLock} from "@/lib/server/catalogue-management";
 import {packsOf} from "@/lib/server/orders";
 import {audit} from "@/lib/server/audit";
 import {z} from "zod";
@@ -13,15 +14,23 @@ export async function GET(req:Request){
   const actor=await requireRole("inventory","view");
   const q=new URL(req.url).searchParams,batchId=q.get("batchId");
   const targetDays=Number(q.get("targetDays")??30),format=q.get("format")??"json";if(![14,30,60].includes(targetDays)||!["json","xlsx"].includes(format))return json({error:"Invalid inventory report parameters"},400);
+  const now=Date.now(),day=86400000;
+  const snapshot=await db.$transaction(async tx=>{
   const [products,batches,receipts,rules,suppliers,movements,allocated,delivered,periodMovements,allProducts,allSuppliers]=await Promise.all([
-   db.product.findMany({where:{isActive:true}}),db.productBatch.findMany(),
-   db.stockReceipt.findMany(),db.reorderRule.findMany(),db.supplier.findMany({where:{active:true},orderBy:{name:"asc"}}),
-   db.stockMovement.findMany({where:batchId?{batchId}:{},orderBy:[{createdAt:"desc"},{id:"desc"}],take:200}),
-   db.orderItem.findMany({where:{order:{status:{in:["payment_pending","payment_failed","placed","confirmed","processing","ready"]}}},select:{qty:true,qtyCancelled:true}}),
-   db.orderItem.findMany({where:{order:{deliveredAt:{gte:new Date(Date.now()-30*86400000)},status:{in:["delivered","returned"]}}},select:{productId:true,qty:true,qtyCancelled:true,batch:{select:{packId:true}}}}),
-   db.stockMovement.findMany({where:{createdAt:{gte:new Date(Date.now()-30*86400000)}},select:{createdAt:true,kind:true,delta:true},take:50001}),db.product.findMany({select:{id:true,category:true}}),db.supplier.findMany({select:{id:true,name:true}})]);
+   tx.product.findMany({where:{isActive:true}}),tx.productBatch.findMany({take:10001}),
+   tx.stockReceipt.findMany({take:20001}),tx.reorderRule.findMany(),tx.supplier.findMany({where:{active:true},orderBy:{name:"asc"}}),
+   tx.stockMovement.findMany({where:batchId?{batchId}:{},orderBy:[{createdAt:"desc"},{id:"desc"}],take:200}),
+   tx.orderItem.findMany({where:{order:{status:{in:["payment_pending","payment_failed","placed","confirmed","processing","ready"]}}},select:{qty:true,qtyCancelled:true}}),
+   tx.orderItem.findMany({where:{order:{deliveredAt:{gte:new Date(now-30*day)},status:{in:["delivered","returned"]}}},select:{productId:true,qty:true,qtyCancelled:true,batch:{select:{packId:true}}}}),
+   tx.stockMovement.findMany({where:{createdAt:{gte:new Date(now-30*day)}},select:{createdAt:true,kind:true,delta:true},take:50001}),tx.product.findMany({select:{id:true,category:true}}),tx.supplier.findMany({select:{id:true,name:true}})]);
+  const settings=await getSettings(tx);
+  return {products,batches,receipts,rules,suppliers,movements,allocated,delivered,periodMovements,allProducts,allSuppliers,settings};
+  },{isolationLevel:"RepeatableRead",timeout:25000,maxWait:10000});
+  const {products,batches,receipts,rules,suppliers,movements,allocated,delivered,periodMovements,allProducts,allSuppliers,settings}=snapshot;
+  if(batches.length>10000||receipts.length>20000)return json({error:"Inventory report exceeds supported batch or receipt volume"},422);
   if(periodMovements.length>50000)return json({error:"Stock movement report exceeds supported volume"},422);
-  const settings=await getSettings(),now=Date.now(),day=86400000,avail=await packAvailability(products.map(p=>p.id),settings.minShelfLifeDays);
+  const avail=new Map<string,number>(),cutoff=now+settings.minShelfLifeDays*day;
+  for(const b of batches){if(b.status==="active"&&(b.bestBefore?+b.bestBefore>cutoff:!env.isProduction)){const key=b.productId+":"+b.packId;avail.set(key,(avail.get(key)??0)+b.qty);}}
   const receiptMap=new Map(receipts.map(r=>[r.batchId,r])),ruleMap=new Map(rules.map(r=>[r.productId+":"+r.packId,r.minimum]));
   const canCost=["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(actor.role);
   const demand=new Map<string,number>();
@@ -47,13 +56,19 @@ export async function POST(req:Request){
   if(!p.success)return json({error:"Invalid inventory configuration"},400);
   const input=p.data;
   if(input.action==="supplier"){
-   if(await db.supplier.findFirst({where:{name:{equals:input.name,mode:"insensitive"}}}))return json({error:"Supplier already exists"},409);
-   const supplier=await db.supplier.create({data:{name:input.name,contact:input.contact}});
-   await audit(actor,"supplier.create","supplier",supplier.id);return json({supplier},201);
+   return db.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('supplier-register'))`;
+   if(await tx.supplier.findFirst({where:{name:{equals:input.name,mode:"insensitive"}}}))return json({error:"Supplier already exists"},409);
+   const supplier=await tx.supplier.create({data:{name:input.name,contact:input.contact}});
+   await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"supplier.create",entity:"supplier",entityId:supplier.id,after:JSON.stringify({name:supplier.name})}});return json({supplier},201);
+   });
   }
-  const product=await db.product.findUnique({where:{id:input.productId}});
+  return db.$transaction(async tx=>{
+  await catalogueLock(tx);
+  const product=await tx.product.findUnique({where:{id:input.productId}});
   if(!product||!packsOf(product).some(pk=>pk.id===input.packId))return json({error:"Pack not found"},404);
-  const rule=await db.reorderRule.upsert({where:{productId_packId:{productId:input.productId,packId:input.packId}},create:{productId:input.productId,packId:input.packId,minimum:input.minimum},update:{minimum:input.minimum}});
-  await audit(actor,"inventory.reorder_rule","reorderRule",rule.id,{after:{minimum:rule.minimum}});return json({rule});
+  const rule=await tx.reorderRule.upsert({where:{productId_packId:{productId:input.productId,packId:input.packId}},create:{productId:input.productId,packId:input.packId,minimum:input.minimum},update:{minimum:input.minimum}});
+  await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"inventory.reorder_rule",entity:"reorderRule",entityId:rule.id,after:JSON.stringify({minimum:rule.minimum})}});return json({rule});
+  });
  });
 }

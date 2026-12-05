@@ -1,0 +1,4 @@
+import {test,expect} from "bun:test";
+import {readFileSync} from "node:fs";
+const register=JSON.parse(readFileSync("docs/PREMIUM-304-ACCEPTANCE.json","utf8")) as {items:{id:string;requirement:string;status:string;evidence:unknown[];acceptedRevision?:string;reviewerDecision?:string}[]};
+test("premium acceptance register preserves every unique enhancement and target",()=>{expect(register.items.length).toBe(304);expect(register.items.map(x=>x.id)).toEqual([...Array.from({length:290},(_,i)=>"E"+String(i+1).padStart(3,"0")),...Array.from({length:14},(_,i)=>"T"+String(i+1).padStart(2,"0"))]);for(const item of register.items){expect(item.requirement.length).toBeGreaterThan(5);if(item.status==="accepted"){expect(item.evidence.length).toBeGreaterThan(0);expect(item.acceptedRevision).toMatch(/^[a-f0-9]{40}$/);expect(item.reviewerDecision).toBeTruthy();}}});

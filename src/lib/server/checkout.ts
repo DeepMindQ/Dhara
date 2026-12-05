@@ -20,7 +20,6 @@ import {
 } from "@/lib/server/inventory";
 import { notify } from "@/lib/server/notify";
 import { queueBusinessEmail } from "@/lib/server/outbox";
-import { audit } from "@/lib/server/audit";
 import { getSettings } from "@/lib/server/settings";
 import { env } from "@/lib/env";
 import { z } from "zod";
@@ -99,7 +98,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
     const bundleItems=input.items.filter(i=>i.productId.startsWith("bundle:"));
     const bundleRows:{key:string;value:string}[]=[];
     const bundles:{plan:BundlePlan;quantity:number;netPaise:number}[]=[];
-    type Group={items:{productId:string;packId:string;qty:number}[];netPaise?:number};
+    type Group={items:{productId:string;packId:string;qty:number;expectedUnitPrice?:number}[];netPaise?:number};
     const groups:Group[]=[];
     const direct=input.items.filter(i=>!i.productId.startsWith("bundle:"));
     if(direct.length)groups.push({items:direct});
@@ -126,6 +125,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
       const pack = packs.find((p) => p.id === it.packId);
       if (!pack) return json({ error: `Unknown pack for ${product.name}` }, 400);
       if (!validMoney(pack.price) || pack.price < 0.01 || pack.price > 1000000) return json({error:"Product price unavailable"},409);
+      if(it.expectedUnitPrice!==undefined&&(!validMoney(it.expectedUnitPrice)||paise(it.expectedUnitPrice)!==paise(pack.price)))return json({error:"Product price changed; review your basket"},409);
       const prior = groupLines.find(l=>l.productId===product.id && l.packId===it.packId);
       if (prior) return json({error:"Duplicate product pack; combine quantities before checkout"},400);
       const lineTotal = paise(pack.price)*it.qty/100;
@@ -306,6 +306,7 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
           if(!offline)await attachVisit(tx,req.headers.get("x-commerce-visit"),created.id);
           await tx.orderEvent.create({data:{orderId:created.id,kind:"created",status,actorName:offline?.actor.name??"Customer"}});
           if(status==="placed") await queueBusinessEmail(tx,"order:"+created.id,created.email,"order_confirmed",{orderNo:created.orderNo,total:`₹${total}`,eta:eta.toDateString(),name:created.customerName,items:String(itemCountOf(created))});
+          await tx.auditLog.create({data:{actorId:offline?.actor.id??user?.id??null,actorName:offline?.actor.name??"Customer",actorRole:offline?.actor.role??user?.role??"system",action:"order.create",entity:"order",entityId:created.id,after:JSON.stringify({orderNo:created.orderNo,total,paymentMethod:input.paymentMethod,...(bundles.length?{bundles}: {})})}});
           return created;
         },
         { timeout: 20000, maxWait: 10000 }
@@ -331,9 +332,6 @@ export async function createCommerceOrder(req:Request,user:Pick<SessionUser,"id"
         ? `Thank you! Your order of ₹${total} is confirmed and will reach you by ${eta.toDateString()}.`
         : `Your order of ₹${total} is awaiting payment.`
     );
-    await audit(offline?.actor??null, "order.create", "order", order.id, {
-      after: { orderNo: order.orderNo, total, paymentMethod: input.paymentMethod,...(bundles.length?{bundles}: {}) },
-    });
 
     return checkoutResponse(order,false);
 }
