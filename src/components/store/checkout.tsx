@@ -1,5 +1,6 @@
 "use client";
 import {visitHeader} from "@/lib/commerce-visit-client";
+import {trackConfirmedOrder} from "@/lib/analytics-client";
 
 import * as React from "react";
 import { toast } from "sonner";
@@ -470,6 +471,7 @@ export function CheckoutDialog({
           } catch { /* The stored order remains the source of truth. */ }
         }
 
+        if(!paymentPending&&values.paymentMethod==="cod")trackConfirmedOrder(data.orderId,data.total);
         setPlaced({
           orderNo: data.orderNo,
           total: data.total,
