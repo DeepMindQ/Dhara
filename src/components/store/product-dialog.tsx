@@ -46,8 +46,9 @@ import {
 } from "@/lib/social";
 import { useProductStore } from "@/lib/product-store";
 import { Stars } from "./stars";
-import type { CatalogItem, Pack } from "@/lib/catalog";
-import type { Product } from "@/lib/types";
+import type { CatalogItem } from "@/lib/catalog";
+import type { Product, Pack } from "@/lib/types";
+import { packPurchasable } from "@/lib/catalogue-discovery";
 
 const PREVIEW = process.env.NEXT_PUBLIC_BACKEND !== "1";
 type Mode = "once" | "sub";
@@ -360,6 +361,7 @@ export function ProductDialog() {
       return;
     }
     let live = true;
+    setServerReviews([]);
     fetch(`/api/reviews?slug=${encodeURIComponent(slug)}`)
       .then((r) => (r.ok ? r.json() : { reviews: [] }))
       .then((d) => {
@@ -394,6 +396,7 @@ export function ProductDialog() {
 
   if (!item) return null;
   const pack: Pack | undefined = item.packs[packIdx] ?? item.packs[0];
+  const purchasable = packPurchasable(pack, backend);
   const mine = myReviews[item.slug] ?? [];
   const reviews: Review[] = backend
     ? serverReviews
@@ -414,15 +417,15 @@ export function ProductDialog() {
   const subPrice = pack ? Math.round(pack.price * (1 - SUB_DISCOUNT_PCT / 100)) : 0;
 
   const handleAdd = () => {
-    if (!pack) return;
-    addToCart(item, pack, 1);
+    if (!pack || !purchasable) return;
+    if (!addToCart(item, pack, 1)) {toast.info("Basket quantity limit reached");return;}
     toast.success(`${item.name} · ${pack.label} added to basket`, {
       description: `${formatINR(pack.price)} — ${pack.perUnit}`,
     });
   };
 
   const handleSubscribe = () => {
-    if (!pack) return;
+    if (!PREVIEW || !pack) return;
     const sub = subscribe(item, pack, 1, "monthly");
     toast.success(`Subscription active — ${item.name} ${pack.label}`, {
       description: `${formatINR(sub.unitPrice)} every 30 days · first delivery ${fmtDate(sub.nextDelivery)} · manage in your account`,
@@ -430,14 +433,14 @@ export function ProductDialog() {
   };
 
   const handleAddAll = () => {
+    if (!pack || !purchasable || alsoBought.some(other=>!packPurchasable(other.packs[0],backend))) return;
+    let count=0;
     for (const other of alsoBought) {
       const p = other.packs[0];
-      if (p) addToCart(other, p, 1);
+      if (p && addToCart(other, p, 1)) count++;
     }
-    if (pack) addToCart(item, pack, 1);
-    toast.success(`${alsoBought.length + 1} items added to basket`, {
-      description: "Frequently bought together, all in your basket now",
-    });
+    if (addToCart(item, pack, 1)) count++;
+    if(count)toast.success(`${count} items added to basket`);else toast.info("Basket quantity limit reached");
   };
 
   return (
@@ -451,13 +454,10 @@ export function ProductDialog() {
               {item.featured && (
                 <Badge className="gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-espresso-deep shadow-md">
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  Bestseller
+                  {PREVIEW?"Bestseller":"Featured"}
                 </Badge>
               )}
-              <Badge className="gap-1 rounded-full bg-espresso px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-cream shadow-md">
-                <Package className="h-3 w-3" aria-hidden="true" />
-                Wood-pressed
-              </Badge>
+              {item.material&&<Badge className="gap-1 rounded-full bg-espresso px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-cream shadow-md"><Package className="h-3 w-3" aria-hidden="true"/>{item.material}</Badge>}
             </div>
           </div>
 
@@ -465,13 +465,7 @@ export function ProductDialog() {
           <div className="flex flex-col p-5 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <Badge className="gap-1 rounded-full border-transparent bg-leaf-dark px-3 py-1 text-[0.64rem] font-bold uppercase tracking-[0.14em] text-white">
-                {item.category === "oils"
-                  ? "Cold-pressed"
-                  : item.category === "ghee"
-                    ? "Bilona"
-                    : item.category === "sweeteners"
-                      ? "Raw & unpasteurised"
-                      : "Pantry"}
+                {"categoryLabel" in item && item.categoryLabel ? item.categoryLabel : item.category}
               </Badge>
               <span className="flex items-center gap-1 text-[0.7rem] font-semibold uppercase tracking-wide text-leaf-dark">
                 <MapPin className="h-3 w-3" aria-hidden="true" />
@@ -615,7 +609,7 @@ export function ProductDialog() {
                       : "border-border bg-card text-muted-foreground hover:border-gold/60 hover:text-leaf-dark"
                   }`}
                 >
-                  {p.sub}
+                  {p.sub||p.label}
                 </button>
               ))}
             </div>
@@ -642,7 +636,7 @@ export function ProductDialog() {
               </button>
               <button
                 type="button"
-                disabled={PREVIEW}
+                disabled={!PREVIEW}
                 onClick={() => setMode("sub")}
                 aria-pressed={mode === "sub"}
                 className={`rounded-xl border p-3 text-left transition-colors ${
@@ -656,7 +650,7 @@ export function ProductDialog() {
                   Monthly sub
                 </span>
                 <span className="mt-0.5 block text-[0.68rem] text-muted-foreground">
-                  {formatINR(subPrice)} · save {SUB_DISCOUNT_PCT}%
+                  {PREVIEW?`${formatINR(subPrice)} · save ${SUB_DISCOUNT_PCT}%`:"Not currently available"}
                 </span>
               </button>
             </div>
@@ -673,6 +667,7 @@ export function ProductDialog() {
               </div>
               <Button
                 onClick={mode === "sub" ? handleSubscribe : handleAdd}
+                disabled={!purchasable || (mode==="sub"&&!PREVIEW)}
                 size="lg"
                 className="h-12 gap-1.5 rounded-full bg-primary px-6 text-[0.9rem] font-bold text-primary-foreground shadow-[0_12px_26px_-10px_rgba(46,91,60,0.55)]"
               >
@@ -684,7 +679,7 @@ export function ProductDialog() {
                 ) : (
                   <>
                     <Plus className="h-4 w-4" aria-hidden="true" />
-                    Add to basket
+                    {purchasable?"Add to basket":"Out of stock"}
                   </>
                 )}
               </Button>
@@ -739,7 +734,7 @@ export function ProductDialog() {
                   value="together"
                   className="rounded-full text-[0.74rem] font-semibold data-[state=active]:bg-card"
                 >
-                  Bought together
+                  {PREVIEW?"Bought together":"Pair with"}
                 </TabsTrigger>
               </TabsList>
 
@@ -820,7 +815,7 @@ export function ProductDialog() {
 
               <TabsContent value="together" className="mt-4">
                 <p className="mb-3 text-[0.72rem] font-bold uppercase tracking-wider text-muted-foreground">
-                  Customers usually pair {item.name} with
+                  {PREVIEW?"Customers usually pair":"Suggested pairings for"} {item.name}
                 </p>
                 <div className="space-y-2">
                   {alsoBought.map((s) => (
@@ -835,6 +830,7 @@ export function ProductDialog() {
                 </div>
                 <Button
                   onClick={handleAddAll}
+                  disabled={!purchasable||alsoBought.some(other=>!packPurchasable(other.packs[0],backend))}
                   className="btn-sheen mt-4 h-10 w-full gap-1.5 rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 font-bold"
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />

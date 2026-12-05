@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { Search, X } from "lucide-react";
-import { CATALOG } from "@/lib/catalog";
-import { ratingFor } from "@/lib/social";
+import { useProductStore } from "@/lib/product-store";
+import { catalogueMatches, lowestPackPrice } from "@/lib/catalogue-discovery";
 import { useUI } from "@/lib/ui";
 import { formatINR } from "@/lib/format";
 import { asset } from "@/lib/asset";
@@ -13,17 +13,13 @@ export function SearchBox() {
   const [open, setOpen] = React.useState(false);
   const openProduct = useUI((s) => s.openProduct);
   const wrapRef = React.useRef<HTMLDivElement>(null);
+  const products = useProductStore(s => s.items);
 
   const results = React.useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (needle.length < 2) return [];
-    return CATALOG.filter((c) =>
-      [c.name, c.tagline, c.category, c.source, c.material]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle)
-    ).slice(0, 6);
-  }, [q]);
+    return products.filter(c => catalogueMatches(c, needle)).slice(0, 6);
+  }, [q, products]);
 
   const pick = (slug: string) => {
     openProduct(slug);
@@ -69,7 +65,7 @@ export function SearchBox() {
         )}
       </div>
 
-      {open && results.length > 0 && (
+      {open && q.trim().length >= 2 && (
         <>
           <button
             type="button"
@@ -79,8 +75,8 @@ export function SearchBox() {
             onClick={() => setOpen(false)}
           />
           <ul className="absolute left-0 right-0 top-12 z-50 overflow-hidden rounded-2xl border border-border/80 bg-popover shadow-[0_24px_48px_-16px_rgba(43,26,12,0.4)]">
+            {!results.length && <li className="px-4 py-3 text-sm text-muted-foreground">No matching products</li>}
             {results.map((c) => {
-              const r = ratingFor(c.slug);
               return (
                 <li key={c.slug}>
                   <button
@@ -99,11 +95,11 @@ export function SearchBox() {
                         {c.name}
                       </span>
                       <span className="block truncate text-[0.66rem] text-muted-foreground">
-                        {r.count > 0 ? `${r.avg.toFixed(1)}★ · ${r.count} reviews` : c.tagline}
+                        {c.tagline || c.categoryLabel || c.category}
                       </span>
                     </span>
                     <span className="shrink-0 text-[0.72rem] font-bold text-leaf-dark">
-                      from {formatINR(c.packs[0]?.price ?? 0)}
+                      from {formatINR(lowestPackPrice(c))}
                     </span>
                   </button>
                 </li>

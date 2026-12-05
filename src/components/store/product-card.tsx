@@ -14,13 +14,14 @@ import { ratingFor, LOW_STOCK } from "@/lib/social";
 import { useUI } from "@/lib/ui";
 import { Stars } from "./stars";
 import type { Pack, Product } from "@/lib/types";
+import {packPurchasable} from "@/lib/catalogue-discovery";
 
 function ProductCard({ product }: { product: Product }) {
   const add = useCart((s) => s.add);
   const openProduct = useUI((s) => s.openProduct);
   const [packIdx, setPackIdx] = React.useState(0);
   const [adding, setAdding] = React.useState(false);
-  const pack: Pack | undefined = product.packs[packIdx];
+  const pack: Pack | undefined = product.packs[packIdx] ?? product.packs[0];
   const rating = React.useMemo(() => ratingFor(product.slug), [product.slug]);
   // Live batch inventory (server mode) drives the badge; the static export
   // falls back to the marketing copy.
@@ -31,13 +32,13 @@ function ProductCard({ product }: { product: Product }) {
         ? liveStock
         : null
       : LOW_STOCK[product.slug];
-  const soldOut = liveStock !== undefined && liveStock <= 0;
+  const soldOut = !packPurchasable(pack,process.env.NEXT_PUBLIC_BACKEND==="1");
 
   if (!pack) return null;
 
   const handleAdd = () => {
     if (soldOut) return;
-    add(product, pack, 1);
+    if (!add(product, pack, 1)) {toast.info("Basket quantity limit reached");return;}
     trackCommerce("add_to_cart",[{item_id:product.id+":"+pack.id,price:pack.price,quantity:1}]);
     setAdding(true);
     toast.success(`${product.name} · ${pack.label} added to basket`, {
@@ -72,7 +73,7 @@ function ProductCard({ product }: { product: Product }) {
         {product.featured && (
           <Badge className="absolute left-3 top-3 gap-1 rounded-full bg-gradient-to-r from-gold-dark via-gold to-gold-dark px-2.5 py-1 text-[0.62rem] font-bold uppercase tracking-wider text-espresso-deep shadow-md">
             <Sparkles className="h-3 w-3" aria-hidden="true" />
-            Bestseller
+            {process.env.NEXT_PUBLIC_BACKEND==="1"?"Featured":"Bestseller"}
           </Badge>
         )}
         {pack.save ? (

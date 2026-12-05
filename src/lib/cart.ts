@@ -8,7 +8,7 @@ type CartState = {
   items: CartItem[];
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
-  add: (product: Product, pack: Pack, qty?: number) => void;
+  add: (product: Product, pack: Pack, qty?: number) => boolean;
   addBundle:(bundle:{id:string;name:string;image:string;price:number;available?:number})=>void;
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
@@ -21,17 +21,24 @@ export const useCart = create<CartState>()(
       items: [],
       cartOpen: false,
       setCartOpen: (open) => set({ cartOpen: open }),
-      add: (product, pack, qty = 1) =>
+      add: (product, pack, qty = 1) => {
+        let added=false;
+        if(!Number.isSafeInteger(qty)||qty<=0)return false;
+        const maxQty=pack.stock===undefined?20:Math.max(0,Math.min(20,Math.floor(pack.stock)));
+        if(!Number.isFinite(maxQty)||maxQty<=0)return false;
         set((state) => {
           const key = `${product.id}:${pack.id}`;
           const existing = state.items.find((i) => i.key === key);
           if (existing) {
+            if(existing.qty>=maxQty)return state;
+            added=true;
             return {
               items: state.items.map((i) =>
-                i.key === key ? { ...i, qty: Math.min(20,i.qty + qty) } : i
+                i.key === key ? { ...i, unitPrice:pack.price, maxQty, qty: Math.min(maxQty,i.qty + qty) } : i
               ),
             };
           }
+          added=true;
           return {
             items: [
               ...state.items,
@@ -45,11 +52,14 @@ export const useCart = create<CartState>()(
                 packLabel: pack.label,
                 packSub: pack.sub,
                 unitPrice: pack.price,
-                qty,
+                qty:Math.min(maxQty,qty),
+                maxQty,
               },
             ],
           };
-        }),
+        });
+        return added;
+      },
       addBundle:b=>set(state=>{const key="bundle:"+b.id,existing=state.items.find(i=>i.key===key),maxQty=Math.min(20,Math.max(1,b.available??1));const item:CartItem={key,productId:key,slug:"",name:b.name,image:b.image,packId:"bundle",packLabel:"Bundle pack",packSub:"Component products",unitPrice:b.price,qty:Math.min(maxQty,(existing?.qty??0)+1),maxQty};return {items:existing?state.items.map(i=>i.key===key?item:i):[...state.items,item],cartOpen:true};}),
       setQty: (key, qty) =>
         set((state) => ({

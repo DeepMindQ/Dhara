@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ProductCard } from "./product-card";
 import { CATEGORY_LABELS } from "@/lib/catalog";
 import type { Product } from "@/lib/types";
+import { catalogueMatches, lowestPackPrice, packPurchasable, type CatalogueSort } from "@/lib/catalogue-discovery";
+import { Search, X } from "lucide-react";
 
 const FILTERS = [
   { id: "all", label: "Everything", activeClasses: "border-leaf-dark/60 bg-primary text-primary-foreground shadow-[0_8px_18px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.18)]" },
@@ -16,10 +18,16 @@ const FILTERS = [
 
 export function Shop({ products }: { products: Product[] }) {
   const [active, setActive] = React.useState("all");
+  const [query, setQuery] = React.useState("");
+  const [availableOnly, setAvailableOnly] = React.useState(false);
+  const [sort, setSort] = React.useState<CatalogueSort>("recommended");
+  const commercial = process.env.NEXT_PUBLIC_BACKEND === "1";
   const present=[...new Map(products.map(p=>[p.category,p])).values()].sort((a,b)=>(a.categoryOrder??50)-(b.categoryOrder??50)||a.category.localeCompare(b.category));
   const filters=[FILTERS[0],...present.map(p=>({id:p.category,label:p.categoryLabel??CATEGORY_LABELS[p.category]??p.category,activeClasses:FILTERS.find(f=>f.id===p.category)?.activeClasses??FILTERS[0].activeClasses}))];
-  const visible =
-    active === "all" ? products : products.filter((p) => p.category === active);
+  const visible = products.filter(p => (active === "all" || p.category === active) && catalogueMatches(p,query) && (!availableOnly || p.packs.some(pk=>packPurchasable(pk,commercial))));
+  if(sort==="price-asc")visible.sort((a,b)=>lowestPackPrice(a)-lowestPackPrice(b)||a.name.localeCompare(b.name));
+  if(sort==="price-desc")visible.sort((a,b)=>lowestPackPrice(b)-lowestPackPrice(a)||a.name.localeCompare(b.name));
+  if(sort==="name")visible.sort((a,b)=>a.name.localeCompare(b.name));
   const countFor = (id: string) =>
     id === "all" ? products.length : products.filter((p) => p.category === id).length;
 
@@ -70,9 +78,30 @@ export function Shop({ products }: { products: Product[] }) {
           </div>
         </div>
 
+        <div className="mt-7 grid gap-3 rounded-2xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+          <label className="relative block min-w-0">
+            <span className="sr-only">Search the catalogue</span>
+            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden="true"/>
+            <input value={query} onChange={e=>setQuery(e.target.value)} type="search" placeholder="Find a product, ingredient or source…" className="h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm"/>
+          </label>
+          <label className="flex items-center gap-2 whitespace-nowrap text-sm">
+            <input type="checkbox" checked={availableOnly} onChange={e=>setAvailableOnly(e.target.checked)} className="accent-primary"/> In stock only
+          </label>
+          <label className="flex items-center justify-between gap-2 text-sm">
+            <span>Sort by</span>
+            <select value={sort} onChange={e=>setSort(e.target.value as CatalogueSort)} className="h-10 min-w-0 rounded-xl border border-border bg-background px-2">
+              <option value="recommended">Recommended</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Name A–Z</option>
+            </select>
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          <p role="status">{visible.length} of {products.length} products</p>
+          {(query||availableOnly||active!=="all"||sort!=="recommended")&&<button type="button" onClick={()=>{setQuery("");setAvailableOnly(false);setActive("all");setSort("recommended");}} className="inline-flex items-center gap-1 font-semibold text-leaf-dark"><X className="h-4 w-4" aria-hidden="true"/>Clear filters</button>}
+        </div>
+        {!visible.length && <div className="mt-5 rounded-2xl border border-dashed border-border p-8 text-center"><p className="font-semibold text-forest">{products.length?"No products match these filters":"Our catalogue is currently unavailable"}</p><p className="mt-2 text-sm text-muted-foreground">{products.length?"Try another search or clear your filters.":"Please check again later."}</p></div>}
         <motion.div
           layout
-          className="mt-9 grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-3 lg:grid-cols-4"
+          className="mt-5 grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-3 lg:grid-cols-4"
         >
           <AnimatePresence mode="popLayout">
             {visible.map((p, i) => (
