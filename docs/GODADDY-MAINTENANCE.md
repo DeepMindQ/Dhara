@@ -11,3 +11,11 @@ The existing Vercel schedule is not a GoDaddy scheduler. The opt-in GitHub Actio
 7. For rollback disable the repository variable first; no schema migration is introduced by this change. Revert application release through the approved deployment process. Rotate/remove one-time migration secrets and never publish with owner setup enabled.
 
 No actual provider credentials, scheduling activation or merchant database writes occur in CI. The owner panel describes configuration and observed heartbeat, not commercial acceptance.
+
+## Domain and managed TLS acceptance (F15)
+
+GoDaddy's Airo AI Builder documentation states that its custom-domain service normally issues SSL automatically using Google Trust: https://www.godaddy.com/en/help/dns-for-airo-ai-builder-42955 . Confirm that this applies to the actual hosting product before deciding whether a separately purchased certificate is required. Do not publish merely to test TLS.
+
+A CSR is a certificate request, not an issued certificate. Keep any private key in an encrypted merchant-controlled location; never copy it to GitHub, application source, ChatGPT, the database, CI logs or general application environment variables. If the hosting product explicitly requires a custom certificate, use its authorised certificate installation controls and the matching issued certificate, key and intermediate chain. If the private key has been exposed, generate a new key and reissue/revoke the affected certificate with the issuer.
+
+After the merchant authorises the production domain connection, verify hostname coverage, valid certificate chain, expiration/renewal, HTTP-to-HTTPS redirects, no mixed content, secure session cookies and correct canonical origin. Review DNS and CAA requirements with GoDaddy before changing records. TLS termination belongs at the hosting edge, not the Next.js application. Keep preview non-indexable; do not change SITE_URL or DNS without approved domain cutover. Record verification evidence without private keys. Razorpay activation remains outside F01–F18.
