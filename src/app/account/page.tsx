@@ -341,19 +341,19 @@ function AccountInner({ onShop }: { onShop: () => void }) {
     .reduce((s, f) => s + f.amount, 0);
 
   const stats = [
-    { label: "Total Orders", value: String(live.length), icon: Package },
-    { label: "Active Orders", value: String(inTransit.length), icon: Truck },
-    { label: "Delivered", value: String(delivered.length), icon: BadgeCheck },
-    { label: "Wishlist", value: String(wishlist.length), icon: Heart },
-    { label: "Active Returns", value: String(activeReturns.length), icon: RotateCcw },
-    { label: "Pending Refund", value: rupees(pendingRefund), icon: IndianRupee },
+    { label: "Total Orders", value: String(live.length), icon: Package, target:"orders" },
+    { label: "Active Orders", value: String(inTransit.length), icon: Truck, target:"orders" },
+    { label: "Delivered", value: String(delivered.length), icon: BadgeCheck, target:"orders" },
+    { label: "Wishlist", value: String(wishlist.length), icon: Heart, target:"wishlist" },
+    { label: "Active Returns", value: String(activeReturns.length), icon: RotateCcw, target:"returns" },
+    { label: "Pending Refund", value: rupees(pendingRefund), icon: IndianRupee, target:"returns" },
   ];
 
   return (
     <div className="min-h-screen bg-linen pb-20">
       {/* top bar */}
       <header className="border-b border-cream bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex min-w-0 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
             <p className="font-display text-2xl text-forest">My Dhara</p>
             <p className="text-sm text-forest/70">
@@ -401,17 +401,18 @@ function AccountInner({ onShop }: { onShop: () => void }) {
         {/* KPI cards */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-xl border border-cream bg-background p-3.5 shadow-sm">
+            <button type="button" key={s.label} aria-label={s.label+": "+s.value+" — open "+(s.target==="returns"?"returns and refunds":s.target)} onClick={()=>setTab(s.target)} className="min-w-0 rounded-xl border border-cream bg-background p-3.5 text-left shadow-sm transition-colors hover:border-leaf focus-visible:outline-2 focus-visible:outline-offset-2">
               <s.icon className="h-4 w-4 text-leaf-dark" aria-hidden />
-              <p className="mt-2 font-display text-xl leading-none text-forest">{s.value}</p>
+              <p className="mt-2 break-words text-xl font-semibold tabular-nums leading-tight text-forest">{s.value}</p>
               <p className="mt-1 text-xs text-forest/70">{s.label}</p>
-            </div>
+              <span className="mt-2 block text-xs font-medium text-leaf-dark">View {s.target==="returns"?"details":s.target} →</span>
+            </button>
           ))}
         </div>
 
         </>}
         <Tabs value={tab} onValueChange={setTab} className={tab==="overview"?"mt-6":"mt-0"}>
-          <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-cream/60 p-1">
+          <TabsList className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1 rounded-xl border border-cream bg-cream/60 p-1">
             {[
               ["overview", "Overview"],
               ["orders", `Orders (${live.length})`],
@@ -422,7 +423,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
               ["profile", "Profile & Security"],
               ["notifications", "Notifications"],
             ].map(([k, label]) => (
-              <TabsTrigger key={k} value={k} className="data-[state=active]:bg-background">
+              <TabsTrigger key={k} value={k} className="min-h-10 min-w-0 whitespace-normal text-left data-[state=active]:bg-background data-[state=active]:font-semibold">
                 {label}
               </TabsTrigger>
             ))}

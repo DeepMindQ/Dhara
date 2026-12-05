@@ -1,0 +1,4 @@
+import type {ReactNode} from "react";
+export function ChartEvidence({title,columns,rows}:{title:string;columns:string[];rows:ReactNode[][]}){
+ return <details className="rd15-evidence mt-3 rounded-md border"><summary className="cursor-pointer px-3 py-2 text-sm font-medium">Show {title.toLowerCase()} data</summary><div className="max-h-72 overflow-auto"><table className="w-full text-xs"><caption className="px-3 py-2 text-left font-medium">{title}</caption><thead><tr>{columns.map((column,i)=><th key={column} scope="col" className={i===0?"p-2 text-left":"p-2 text-right"}>{column}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr className="border-t" key={i}>{row.map((value,j)=><td key={j} className={j===0?"p-2":"p-2 text-right tabular-nums"}>{value??"—"}</td>)}</tr>)}</tbody></table>{!rows.length&&<p className="p-3 text-xs text-muted-foreground">No recorded data in this view.</p>}</div></details>;
+}
