@@ -162,8 +162,8 @@ type NotificationRow = {
   createdAt: string;
 };
 
-const api = async <T,>(url: string, init?: RequestInit): Promise<{ ok: boolean; data: T }> => {
-  try{const res=await fetch(url,{cache:"no-store",...init});const data=(await res.json().catch(()=>({}))) as T;return {ok:res.ok,data};}catch{return {ok:false,data:{error:"Connection interrupted. Please retry."} as T};}
+const api = async <T,>(url: string, init?: RequestInit): Promise<{ ok: boolean; data: T; status:number }> => {
+  try{const res=await fetch(url,{cache:"no-store",...init});const data=(await res.json().catch(()=>({}))) as T;return {ok:res.ok,data,status:res.status};}catch{return {ok:false,data:{error:"Connection interrupted. Please retry."} as T,status:0};}
 };
 
 /* ——— status progress tracker (the order timeline) ——— */
@@ -284,7 +284,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   const [loaded, setLoaded] = React.useState(false);
   const [loadError,setLoadError]=React.useState(false);
   const [refreshing,setRefreshing]=React.useState(false),[lastUpdated,setLastUpdated]=React.useState<string|null>(null);
-  const hasSnapshot=React.useRef(false);
+
 
   const requestSequence=React.useRef(0),notificationSequence=React.useRef(0);
   const email=user?.email;
@@ -303,8 +303,9 @@ function AccountInner({ onShop }: { onShop: () => void }) {
       api<PurchaseOverview>("/api/account/purchases"),
     ]);
     if(!current())return;
+    if([o,a,w,r,t,n,p].some(r=>r.status===401||r.status===403)){setLastUpdated(null);setLoadError(true);void useAuth.getState().refresh();return;}
     if(![o,a,w,r,t,n,p].every(r=>r.ok)){setLoadError(true);return;}
-    setLoadError(false);hasSnapshot.current=true;setLastUpdated(new Date().toISOString());
+    setLoadError(false);setLastUpdated(new Date().toISOString());
     setOrders(o.data.orders ?? []);
     setAddresses(a.data.addresses ?? []);
     setWishlist(w.data.items ?? []);
@@ -342,7 +343,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   }
 
   if(!loaded)return <main className="p-8" role="status">Loading your account…</main>;
-  if(loadError&&!hasSnapshot.current)return <main className="mx-auto max-w-xl p-8"><h1 className="text-xl font-semibold">Account information unavailable</h1><p className="my-3">We could not retrieve your complete account information. Please retry.</p><div className="flex flex-wrap gap-2"><Button disabled={refreshing} onClick={()=>void loadAll()}>{refreshing?"Retrying…":"Retry"}</Button><Button asChild variant="outline"><Link href="/">Storefront</Link></Button></div></main>;
+  if(loadError&&!lastUpdated)return <main className="mx-auto max-w-xl p-8"><h1 className="text-xl font-semibold">Account information unavailable</h1><p className="my-3">We could not retrieve your complete account information. Please retry.</p><div className="flex flex-wrap gap-2"><Button disabled={refreshing} onClick={()=>void loadAll()}>{refreshing?"Retrying…":"Retry"}</Button><Button asChild variant="outline"><Link href="/">Storefront</Link></Button></div></main>;
   /* derived KPIs */
   const live = orders.filter((o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status));
   const inTransit = orders.filter((o) => ["shipped", "out_for_delivery", "ready", "processing", "confirmed", "placed"].includes(o.status));
