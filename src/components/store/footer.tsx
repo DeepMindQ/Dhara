@@ -1,5 +1,6 @@
 import {PREVIEW_STORE,whatsappLink,type PublicStore} from "@/lib/public-store";
 import { OfficialLogo } from "./logo";
+import {StoreHoursStatus} from "./store-hours-status";
 import { asset } from "@/lib/asset";
 import { Sun, Droplets, Leaf, Phone, Mail, MapPin, Heart, Clock } from "lucide-react";
 import Link from "next/link";
@@ -61,8 +62,8 @@ export function Footer({info=PREVIEW_STORE,navigation}:{info?:PublicStore;naviga
                 <span className="select-all">{info.email}</span>
               </li>}
               {info.whatsapp&&<li><a className="font-medium text-cream/85 underline-offset-4 hover:underline" href={whatsappLink(info.whatsapp)} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a></li>}
-              {info.address&&<li className="flex items-start gap-2"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true"/><div><span className="font-semibold text-cream/85">Store address</span><address className="not-italic">{info.address}</address></div></li>}
-              {info.hours&&<li className="flex items-start gap-2"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true"/><div><span className="font-semibold text-cream/85">Store hours</span><p>{info.hours}</p></div></li>}
+              {info.address&&<li className="flex items-start gap-2"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true"/><div><span className="font-semibold text-cream/85">Store address</span><address className="not-italic">{info.address}</address><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(info.address)} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block font-medium text-cream underline underline-offset-4">Get directions</a></div></li>}
+              {info.hours&&<li className="flex items-start gap-2"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true"/><div><span className="font-semibold text-cream/85">Store hours</span><p>{info.hours}</p><StoreHoursStatus hours={info.hours}/></div></li>}
             </ul>
           </div>
 
