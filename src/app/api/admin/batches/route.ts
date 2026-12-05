@@ -10,6 +10,9 @@ import { batchAffectedOrders, recallBatch } from "@/lib/server/inventory";
 import { notify } from "@/lib/server/notify";
 import { z } from "zod";
 import { env } from "@/lib/env";
+import { getSettings } from "@/lib/server/settings";
+import type { Prisma } from "@prisma/client";
+import { catalogueLock } from "@/lib/server/catalogue-management";
 
 export async function GET(req: Request) {
   return guarded(async () => {
@@ -37,22 +40,24 @@ export async function GET(req: Request) {
       });
     }
 
-    // Overview: every batch joined with product/pack context.
-    const batches = await db.productBatch.findMany({
-      orderBy: [{ status: "asc" }, { bestBefore: { sort: "asc", nulls: "last" } }],
-      take: 500,
-    });
-    const products = await db.product.findMany({
-      select: { id: true, name: true, slug: true, packs: true },
-    });
-    const productMap = new Map(products.map((p) => [p.id, p]));
-    return json({
-      batches: batches.map((b) => ({
-        ...b,
-        productName: productMap.get(b.productId)?.name ?? "—",
-        productSlug: productMap.get(b.productId)?.slug ?? "",
-      })),
-    });
+    // Complete searchable register: pagination is explicit, never a silent truncation.
+    const filters=z.object({page:z.coerce.number().int().min(1).max(100000),pageSize:z.coerce.number().int().min(1).max(500),q:z.string().trim().max(120),status:z.enum(["all","active","depleted","quarantined","recalled"])}).safeParse({page:url.searchParams.get("page")??1,pageSize:url.searchParams.get("pageSize")??500,q:url.searchParams.get("q")??"",status:url.searchParams.get("status")??"all"});
+    if(!filters.success)return json({error:"Invalid batch register filters"},400);
+    const {page,pageSize,q,status}=filters.data,now=Date.now();
+    const result=await db.$transaction(async tx=>{
+      const settings=await getSettings(tx),cutoff=now+settings.minShelfLifeDays*86400000;
+      const products=await tx.product.findMany({select:{id:true,name:true,slug:true,packs:true,isActive:true}});
+      const productMap=new Map(products.map(p=>[p.id,p]));
+      const matches=products.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())||p.slug.toLowerCase().includes(q.toLowerCase())).map(p=>p.id);
+      const where:Prisma.ProductBatchWhereInput={...(status!=="all"?{status}:{}),...(q?{OR:[{productId:{in:matches}},{batchCode:{contains:q,mode:"insensitive"}},{sku:{contains:q,mode:"insensitive"}}]}:{})};
+      const [total,batches]=await Promise.all([tx.productBatch.count({where}),tx.productBatch.findMany({where,orderBy:[{status:"asc"},{bestBefore:{sort:"asc",nulls:"last"}},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize})]);
+      return {total,minShelfLifeDays:settings.minShelfLifeDays,batches:batches.map(b=>{
+        const product=productMap.get(b.productId),pack=product&&packsOf(product).some(pk=>pk.id===b.packId);
+        const reason=b.qty<=0?"Empty":b.status!=="active"?b.status:!product?.isActive||!pack?"Product or pack unavailable":!b.bestBefore&&env.isProduction?"Missing best-before":b.bestBefore&&+b.bestBefore<=now?"Expired":b.bestBefore&&+b.bestBefore<=cutoff?"Insufficient shelf life":null;
+        return {...b,productName:product?.name??"—",productSlug:product?.slug??"",sellableQty:reason?0:b.qty,eligibilityReason:reason};
+      })};
+    },{isolationLevel:"RepeatableRead",timeout:20000,maxWait:10000});
+    return json({...result,page,pageSize,asOf:new Date(now).toISOString()});
   });
 }
 
@@ -90,14 +95,19 @@ export async function POST(req: Request) {
 
     if(input.receipt&&input.qty<=0)return json({error:"Receipt requires positive received quantity"},400);
     const batch = await db.$transaction(async tx=>{
+      await catalogueLock(tx);
+      const current=await tx.product.findUnique({where:{id:input.productId}});
+      const currentPack=current&&packsOf(current).find(pk=>pk.id===input.packId);
+      if(!current||!currentPack)throw json({error:"Product or pack changed; refresh"},409);
+      if(await tx.productBatch.findUnique({where:{batchCode:input.batchCode}}))throw json({error:"Batch code already exists"},409);
       if(input.receipt&&!await tx.supplier.findFirst({where:{id:input.receipt.supplierId,active:true}}))throw json({error:"Active supplier required"},400);
       await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${input.receipt?.reference??actor.id},true)`;
       const created=await tx.productBatch.create({
       data: {
         productId: product.id,
         packId: pack.id,
-        packLabel: pack.label,
-        sku: pack.sku ?? `${product.slug}-${pack.id}`,
+        packLabel: currentPack.label,
+        sku: currentPack.sku ?? `${current.slug}-${currentPack.id}`,
         batchCode: input.batchCode,
         mfgDate,
         bestBefore,
@@ -106,10 +116,8 @@ export async function POST(req: Request) {
       },
     });
       if(input.receipt)await tx.stockReceipt.create({data:{batchId:created.id,supplierId:input.receipt.supplierId,reference:input.receipt.reference,unitCostPaise:input.receipt.unitCostPaise,receivedQty:input.qty,receivedAt:new Date(),createdBy:actor.id}});
+      await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"batch.create",entity:"productBatch",entityId:created.id,after:JSON.stringify({batchCode:created.batchCode,qty:created.qty,bestBefore:created.bestBefore})}});
       return created;
-    });
-    await audit(actor, "batch.create", "productBatch", batch.id, {
-      after: { batchCode: batch.batchCode, qty: batch.qty, bestBefore: batch.bestBefore },
     });
     return json({ ok: true, batch }, 201);
   });
@@ -141,9 +149,9 @@ export async function PATCH(req: Request) {
       const newQty = batch.qty + input.delta;
       if (newQty < 0)
         return json({ error: `Adjustment would make stock negative (current ${batch.qty})` }, 400);
-      const changed = await db.$transaction(async tx=>{
+      const updated = await db.$transaction(async tx=>{
         await tx.$queryRaw`SELECT set_config('dhara.stock_kind',${input.reason!},true),set_config('dhara.stock_reference',${actor.id},true)`;
-        return tx.productBatch.updateMany({
+        const changed=await tx.productBatch.updateMany({
         where: { id: batch.id, qty: batch.qty, status: batch.status },
         data: {
           qty: { increment: input.delta },
@@ -151,12 +159,10 @@ export async function PATCH(req: Request) {
           note: input.note ?? batch.note,
         },
       });
-      });
-      if (changed.count !== 1) return json({error:"Stock changed; refresh and retry adjustment"},409);
-      const updated = await db.productBatch.findUniqueOrThrow({where:{id:batch.id}});
-      await audit(actor, "batch.adjust", "productBatch", batch.id, {
-        before: { qty: batch.qty },
-        after: { qty: newQty, note: input.note },
+      if(changed.count!==1)throw json({error:"Stock changed; refresh and retry adjustment"},409);
+      const row=await tx.productBatch.findUniqueOrThrow({where:{id:batch.id}});
+      await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"batch.adjust",entity:"productBatch",entityId:batch.id,before:JSON.stringify({qty:batch.qty,status:batch.status}),after:JSON.stringify({qty:row.qty,status:row.status,reason:input.reason,note:input.note})}});
+      return row;
       });
       return json({ ok: true, batch: updated });
     }
