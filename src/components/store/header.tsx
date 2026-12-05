@@ -15,11 +15,12 @@ import { HeaderLogo } from "./logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Sheet, SheetTrigger, SheetContent, SheetTitle, SheetDescription, SheetClose,
+} from "@/components/ui/sheet";
+import { useProductStore } from "@/lib/product-store";
+import { CATEGORY_LABELS } from "@/lib/catalog";
+import { asset } from "@/lib/asset";
+import { Layers, History } from "lucide-react";
 import { useCart, cartCount } from "@/lib/cart";
 import { useAuth, BACKEND_ON, initialsOf } from "@/lib/auth";
 import { useRouter } from "next/navigation";
@@ -50,11 +51,45 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
   const navItems = React.useMemo(() => navigation ?? NAV.filter(n => n.href !== "#reviews" && (!BACKEND_ON || n.href !== "#bundles" || hasBundles)), [navigation, hasBundles]);
   const headerRef = React.useRef<HTMLElement>(null);
   const [activeSection, setActiveSection] = React.useState("");
+  const [compact, setCompact] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const pendingCategory = React.useRef<string|null>(null);
+  const catalogue = useProductStore(s=>s.items);
+  const recentSlugs = useUI(s=>s.recentSlugs);
+  const clearRecent = useUI(s=>s.clearRecent);
+  const categories = React.useMemo(()=>{
+    const groups = new Map<string,typeof catalogue>();
+    for(const p of catalogue){const list=groups.get(p.category)??[];list.push(p);groups.set(p.category,list);}
+    return [...groups].map(([id,items])=>({id,label:items[0].categoryLabel??CATEGORY_LABELS[id]??id,image:(items.find(p=>p.featured&&p.image)??items.find(p=>p.image))?.image,count:items.length,order:items[0].categoryOrder??50})).sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label));
+  },[catalogue]);
+  const recentProducts=recentSlugs.flatMap(slug=>{const p=catalogue.find(p=>p.slug===slug);return p?[p]:[];}).slice(0,4);
+  const localShop=homeHref==="#top"&&navItems.some(n=>n.href==="#shop");
+  const chooseCategory=(id:string)=>{pendingCategory.current=id;setMenuOpen(false);};
+  const finishCategory=(event:Event)=>{
+    const id=pendingCategory.current;
+    pendingCategory.current=null;
+    if(id===null)return;
+    const target=[...document.querySelectorAll<HTMLButtonElement>("#shop [data-catalogue-category]")].find(el=>el.dataset.catalogueCategory===id);
+    if(!target)return;
+    event.preventDefault();
+    target.click();
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+  };
+  React.useEffect(()=>{
+    const media=window.matchMedia("(min-width:1024px)");
+    const closeDesktop=()=>{if(media.matches)setMenuOpen(false);};
+    media.addEventListener("change",closeDesktop);
+    return()=>media.removeEventListener("change",closeDesktop);
+  },[]);
   // Only track local sections that actually exist; cross-page links remain normal links.
   React.useEffect(() => {
     let frame = 0;
     const update = () => {
       frame = 0;
+      // Hysteresis avoids a collapse/expand loop when sticky header height changes.
+      const y=window.scrollY;
+      setCompact(old=>old?y>96:y>220);
       const boundary = (headerRef.current?.getBoundingClientRect().bottom ?? 0) + 32;
       let current = "", nearest = -Infinity;
       for (const {href} of navItems) {
@@ -100,10 +135,10 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
       </div>
 
       {/* main bar — linen glass over the mill */}
-      <header ref={headerRef} className="sticky top-0 z-40 border-b border-border bg-background shadow-sm">
-        <div data-header-main-row="true" className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-1.5 sm:px-6 lg:px-8">
+      <header ref={headerRef} data-header-compact={compact?"true":"false"} className="group/header sticky top-0 z-40 border-b border-border bg-background shadow-sm">
+        <div data-header-main-row="true" className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-1.5 group-data-[header-compact=true]/header:gap-y-1 group-data-[header-compact=true]/header:py-0.5 sm:px-6 lg:px-8">
           <Link href={homeHref} className="shrink-0" aria-label="Dhara Naturals home">
-            <HeaderLogo/>
+            <HeaderLogo compact={compact}/>
           </Link>
 
           <div className="order-3 flex w-full min-w-0 lg:order-none lg:w-auto lg:flex-1 lg:justify-center lg:px-4">
@@ -174,38 +209,47 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
             </Button>
 
             <div className="lg:hidden">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Open menu"
-                    className="h-10 w-10 text-forest/80"
-                  >
-                    <Menu className="h-5 w-5" />
+              <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label="Open menu" className="h-10 w-10 text-forest/80">
+                    <Menu className="h-5 w-5" aria-hidden="true"/>
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-h-[65dvh] w-56 overflow-y-auto">
-                  {mounted&&<DropdownMenuItem className="min-h-11 sm:hidden" onSelect={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"Switch to light mode":"Switch to dark mode"}</DropdownMenuItem>}
-                  {navItems.map((n) => (
-                    <DropdownMenuItem key={n.href} asChild>
-                      <a href={n.href} aria-current={activeSection===n.href?"location":undefined} className="flex min-h-11 w-full items-center text-sm aria-[current=location]:font-bold aria-[current=location]:text-leaf-dark">
-                        {n.label}
-                      </a>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                </SheetTrigger>
+                <SheetContent side="left" onCloseAutoFocus={finishCategory} className="w-[min(92vw,24rem)] max-w-full gap-0 overflow-y-auto bg-card pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none motion-reduce:transition-none [&>[data-slot=sheet-close]]:min-h-11 [&>[data-slot=sheet-close]]:min-w-11">
+                  <div className="border-b border-border bg-background px-4 pb-4 pt-5 pr-16">
+                    <HeaderLogo/>
+                    <SheetTitle className="mt-3 font-display text-2xl text-forest">Explore Dhara</SheetTitle>
+                    <SheetDescription>Shop our catalogue and discover the story behind your kitchen staples.</SheetDescription>
+                  </div>
+                  <div className="space-y-5 px-4 py-4">
+                    {mounted&&<Button type="button" variant="outline" className="min-h-11 w-full justify-start sm:hidden" onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun aria-hidden="true"/>:<Moon aria-hidden="true"/>}{theme==="dark"?"Switch to light mode":"Switch to dark mode"}</Button>}
+                    {localShop&&categories.length>0&&<section aria-label="Shop categories">
+                      <h3 className="mb-2 font-display text-lg font-semibold text-forest">Shop by category</h3>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button type="button" onClick={()=>chooseCategory("all")} className="flex min-h-11 flex-col overflow-hidden rounded-lg border bg-background text-left focus-visible:ring-2 focus-visible:ring-ring"><span className="grid aspect-[2/1] w-full place-items-center bg-sand text-leaf-dark"><Layers className="h-7 w-7" aria-hidden="true"/></span><span className="p-2 text-xs font-semibold">All products<span className="block font-normal text-muted-foreground">{catalogue.length} products</span></span></button>
+                        {categories.map(c=><button key={c.id} type="button" onClick={()=>chooseCategory(c.id)} className="flex min-h-11 flex-col overflow-hidden rounded-lg border bg-background text-left focus-visible:ring-2 focus-visible:ring-ring">{c.image?<img src={asset(c.image)} alt="" loading="lazy" decoding="async" className="aspect-[2/1] w-full bg-sand object-contain"/>:<span className="grid aspect-[2/1] w-full place-items-center bg-sand"><Layers className="h-7 w-7" aria-hidden="true"/></span>}<span className="p-2 text-xs font-semibold break-words">{c.label}<span className="block font-normal text-muted-foreground">{c.count} products</span></span></button>)}
+                      </div>
+                    </section>}
+                    <nav aria-label="Mobile main" className="space-y-1">
+                      {navItems.map(n=><SheetClose key={n.href} asChild><a href={n.href} aria-current={activeSection===n.href?"location":undefined} className="flex min-h-11 items-center justify-between gap-2 rounded-lg border-b border-border px-2 text-sm font-semibold aria-[current=location]:bg-accent aria-[current=location]:text-leaf-dark">{n.label}<ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true"/></a></SheetClose>)}
+                    </nav>
+                    {recentProducts.length>0&&<section aria-label="Recently viewed in menu">
+                      <div className="mb-2 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-display text-lg font-semibold text-forest"><History className="h-4 w-4" aria-hidden="true"/>Recently viewed</h3><button type="button" onClick={clearRecent} className="min-h-11 text-xs font-semibold text-leaf-dark underline">Clear history</button></div>
+                      <div className="space-y-2">{recentProducts.map(p=><SheetClose key={p.id} asChild><Link href={"/products/"+encodeURIComponent(p.slug)} className="flex min-h-11 items-center gap-3 rounded-lg border bg-background p-2 text-sm font-semibold">{p.image&&<img src={asset(p.image)} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded bg-sand object-contain"/>}<span className="min-w-0 break-words">{p.name}</span></Link></SheetClose>)}</div>
+                    </section>}
+                  </div>
+                </SheetContent>
+              </Sheet>
             </div>
           </div>
         </div>
-          <nav className="mx-auto hidden max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-border/70 px-4 py-1 lg:flex" aria-label="Main">
+          <nav className="mx-auto hidden max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-border/70 px-4 py-1 group-data-[header-compact=true]/header:py-0 lg:flex" aria-label="Main">
             {navItems.map((n) => (
               <a
                 key={n.href}
                 href={n.href}
                 aria-current={activeSection===n.href?"location":undefined}
-                className="group relative rounded-md px-2 py-2 text-sm font-semibold text-forest/75 transition-colors hover:text-leaf-dark aria-[current=location]:text-leaf-dark motion-reduce:transition-none"
+                className="group relative rounded-md px-2 py-2 group-data-[header-compact=true]/header:py-1 text-sm font-semibold text-forest/75 transition-colors hover:text-leaf-dark aria-[current=location]:text-leaf-dark motion-reduce:transition-none"
               >
                 {n.label}
                 <span
