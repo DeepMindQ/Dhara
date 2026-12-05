@@ -320,6 +320,44 @@ try{
  await p.getByRole("button",{name:"Purchase orders",exact:true}).click();await p.getByRole("heading",{name:"Purchase order register",exact:true}).waitFor();await p.getByText(/QA RD08 Supplier · received/).click();await p.getByText("QA replenishment commitment",{exact:true}).last().waitFor();await fit(p);await shot(p,"rd08-procurement");
  await p.getByRole("button",{name:"Supplier performance",exact:true}).click();await p.getByRole("heading",{name:"Supplier performance",exact:true}).waitFor();await p.getByRole("cell",{name:"QA RD08 Supplier",exact:true}).waitFor();await fit(p);await shot(p,"rd08-supplier-performance");
  },p);
+ await step("16v-RD09 cash journal, expense payments, procurement exposure and financial reconciliation",async()=>{
+ const url=base+"/api/admin/cash-journal",reportUrl=base+"/api/admin/financial-management",expenseUrl=base+"/api/admin/profitability",api=p.request,day=new Date(Date.now()+19800000).toISOString().slice(0,10),scope="?from="+day+"&to="+day+"&account=qa-bank";
+ assert.equal((await cp.request.get(url)).status(),401);assert.equal((await cp.request.get(reportUrl+scope)).status(),401);
+ const opsContext=await context();try{await loginStaff(opsContext.page,ops);assert.equal((await opsContext.page.request.get(url)).status(),403);}finally{await opsContext.ctx.close();}
+ const expenseResult=await api.post(expenseUrl,{data:{action:"record",category:"marketing",amount:"100.00",date:day,reference:"QA-RD09-EXP",note:"QA expense evidence"}});assert.equal(expenseResult.status(),201);const expense=(await expenseResult.json()).expense;
+ const entry=(kind,sourceId,amount,reference)=>api.post(url,{data:{action:"record",account:"QA-BANK",date:day,kind,sourceId,amount,reference,note:"QA statement evidence"}});
+ const reverse=id=>api.post(url,{data:{action:"reverse",id,reason:"QA correction of statement evidence"}});
+ const attempts=await Promise.all([entry("expense",expense.id,"70","QA-EXP-A"),entry("expense",expense.id,"70","QA-EXP-B")]);assert.equal(attempts.filter(r=>r.status()===201).length,1);assert.equal(attempts.filter(r=>r.status()===409).length,1);const expPay=(await attempts.find(r=>r.status()===201).json()).entry;
+ assert.equal((await api.post(expenseUrl,{data:{action:"reverse",id:expense.id,reason:"QA expense correction"}})).status(),409);
+ assert.equal((await entry("expense",expense.id,"30","QA-EXP-C")).status(),201);assert.equal((await entry("expense",expense.id,"1","QA-EXP-D")).status(),409);
+ const po=await db.purchaseOrder.findFirstOrThrow({where:{status:"received",supplier:{name:"QA RD08 Supplier"}},include:{lines:true}});
+ assert.equal((await entry("supplier",po.id,"200","QA-PO-PAY")).status(),201);assert.equal((await entry("supplier",po.id,"500","QA-PO-OVER")).status(),409);
+ const supplier=await db.supplier.findUniqueOrThrow({where:{name:"QA RD08 Supplier"}}),poUrl=base+"/api/admin/procurement";
+ const draft=await api.post(poUrl,{data:{action:"create",supplierId:supplier.id,expectedDay:day,note:"QA advance exposure",lines:[{productId:product.id,packId:"p1",orderedQty:5,unitCostPaise:2000}]}});assert.equal(draft.status(),201);let advance=(await draft.json()).order;
+ const approval=await api.post(poUrl,{data:{action:"approve",id:advance.id,revision:advance.revision}});assert.equal(approval.status(),200);advance=(await approval.json()).order;
+ assert.equal((await entry("supplier",advance.id,"25","QA-PO-ADVANCE")).status(),201);
+ const closure=await api.post(poUrl,{data:{action:"close",id:advance.id,revision:advance.revision,reason:"QA advance recoverable after cancellation"}});assert.equal(closure.status(),200);
+ // Explicit isolated fixture: reconciled bank credit already recorded, no provider transfer.
+ const fixture=await makeOrder(buyer.id,"QA-RD09-BANK","placed"),payment=await db.payment.findFirstOrThrow({where:{orderId:fixture.id}});
+ await db.payment.update({where:{id:payment.id},data:{status:"success",collectedAt:new Date(),feePaise:17,feeTaxPaise:0,expectedNetPaise:10000,bankNetPaise:10000,reconciled:true,settlementDate:new Date(day+"T00:00:00+05:30"),settlementRef:"QA-SETTLED"}});
+ assert.equal((await entry("settlement",payment.id,"99.99","QA-SET-INVALID")).status(),409);
+ assert.equal((await entry("settlement",payment.id,"100","QA-SET-CREDIT")).status(),201);assert.equal((await entry("settlement",payment.id,"100","QA-SET-REPLAY")).status(),409);
+ assert.equal((await entry("other_credit",undefined,"5","qa-set-credit")).status(),409);
+ const other=await entry("other_credit",undefined,"500","QA-CAPITAL");assert.equal(other.status(),201);
+ const fetchReport=async()=>{const r=await api.get(reportUrl+scope);assert.equal(r.status(),200,await r.text());return r.json();};
+ let report=await fetchReport();assert.equal(report.cash.credit,60000);assert.equal(report.cash.debit,32500);assert.equal(report.cash.net,27500);assert.equal(report.cash.trend.reduce((n,r)=>n+r.net,0),report.cash.net);
+ const ex=report.expenses.find(e=>e.reference==="QA-RD09-EXP");assert.equal(ex.paid,10000);assert.equal(ex.outstanding,0);
+ const commitment=report.procurement.find(o=>o.number===po.number);assert.equal(commitment.received,65430);assert.equal(commitment.paid,20000);assert.equal(commitment.receivedUnpaid,45430);assert.equal(commitment.remainingCommitment,45430);
+ assert.equal(report.procurement.find(o=>o.number===advance.number).excessAdvance,2500);
+ assert.ok(!report.reconciliation.some(r=>r.orderNo===fixture.orderNo));
+ const month=await api.get(expenseUrl+"?month="+day.slice(0,7));assert.equal(month.status(),200);
+ for(const format of ["cash","procurement","expenses","contribution","reconciliation"]){const x=await api.get(reportUrl+scope+"&format="+format);assert.equal(x.status(),200);assert.equal((await x.body()).subarray(0,2).toString(),"PK");}
+ await go(p,"Management finance & cashbook");await p.getByRole("heading",{name:"Daily bank cash movement",exact:true}).waitFor();await fit(p);await shot(p,"rd09-cashbook");
+ await p.getByRole("button",{name:"Procurement commitments",exact:true}).click();await p.getByRole("heading",{name:"Purchase commitments & supplier payments",exact:true}).waitFor();await fit(p);await shot(p,"rd09-commitments");
+ await p.getByRole("button",{name:"Management contribution",exact:true}).click();await p.getByRole("heading",{name:"Delivered-order management contribution",exact:true}).waitFor();await fit(p);await shot(p,"rd09-contribution");
+ assert.equal((await reverse(expPay.id)).status(),200);assert.equal((await reverse(expPay.id)).status(),409);report=await fetchReport();assert.equal(report.cash.debit,25500);assert.equal(report.cash.net,34500);assert.equal(report.expenses.find(e=>e.reference==="QA-RD09-EXP").outstanding,7000);
+ assert.equal((await entry("other_debit",undefined,"1",expPay.reference)).status(),409);
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
