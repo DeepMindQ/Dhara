@@ -1,5 +1,5 @@
 import {describe,test,expect} from "bun:test";
-import {catalogueMatches,rankedCatalogueSearch,lowestPackPrice,cataloguePriceEvidence,packVolumeSavings,packPurchasable,matchingPacks,browseProducts,restoreBrowse,DEFAULT_BROWSE,priceBounds} from "../src/lib/catalogue-discovery";
+import {catalogueMatches,rankedCatalogueSearch,lowestPackPrice,cataloguePriceEvidence,packVolumeSavings,packPurchasable,matchingPacks,browseProducts,restoreBrowse,sharedBrowseParams,readSharedBrowse,DEFAULT_BROWSE,priceBounds} from "../src/lib/catalogue-discovery";
 import type {Product} from "../src/lib/types";
 const p:Product={id:"real",slug:"new-oil",name:"New Groundnut Oil",tagline:"Cold pressed",description:null,category:"oils",material:null,source:"Anantapur",image:"/logo.png",unit:"L",featured:false,sortOrder:1,packs:[{id:"large",label:"2 L",sub:"2L",price:800,perUnit:"400",stock:0},{id:"small",label:"1 L",sub:"1L",price:400,perUnit:"400",stock:3}]};
 describe("commercial catalogue discovery",()=>{
@@ -44,4 +44,14 @@ test("volume savings use current stock-aware prices and exact matching physical 
  expect(packVolumeSavings({...big,price:600},[small,big],true)).toBeNull();
  expect(packVolumeSavings({...big,label:"750 g",sub:"750g"},[small,big],true)).toBeNull();
  expect(packVolumeSavings({...big,stock:undefined},[{...small,stock:undefined}],false)).toEqual({savings:50,count:2,label:"500 g"});
+});
+
+test("explicit shared filter links preserve approved filters and omit free text",()=>{
+ const f={...DEFAULT_BROWSE,category:"oils",source:"Anantapur",packLabel:"1L",availableOnly:true,sort:"price-asc" as const,min:"100",max:"500",query:"private search text"};
+ const q=sharedBrowseParams(f);
+ expect(q.has("query")).toBe(false);
+ expect(q.toString()).not.toContain("private");
+ expect(readSharedBrowse(q)).toEqual({...f,query:""});
+ expect(readSharedBrowse(new URLSearchParams("utm_medium=email"))).toBeNull();
+ expect(readSharedBrowse(new URLSearchParams("browse=1&min=-100&sort=invalid&stock=true"))).toMatchObject({min:"",sort:"recommended",availableOnly:false});
 });
