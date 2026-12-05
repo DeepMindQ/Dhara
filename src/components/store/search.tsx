@@ -9,7 +9,7 @@ import { formatINR } from "@/lib/format";
 import { asset } from "@/lib/asset";
 import {useCart} from "@/lib/cart";
 import {remainingPackQuantity} from "@/lib/purchase-quantity";
-import {trackCommerce} from "@/lib/analytics-client";
+import {trackCommerce,trackDiscovery} from "@/lib/analytics-client";
 import {toast} from "sonner";
 import type {Product,Pack} from "@/lib/types";
 
@@ -36,6 +36,7 @@ export function SearchBox() {
 
   const pick = (slug: string) => {
     const term=q.trim();if(term.length>=2)setRecent(old=>[term,...old.filter(t=>t.toLocaleLowerCase()!==term.toLocaleLowerCase())].slice(0,5));
+    trackDiscovery("search_selection","header");
     openProduct(slug);
     setOpen(false);
     setQ("");
@@ -44,6 +45,7 @@ export function SearchBox() {
   function addPack(product:Product,pack:Pack){
     const cart=useCart.getState();
     if(remainingPackQuantity(product.id,pack,cart.items,commercial)<1||!cart.add(product,pack,1)){toast.info("Available stock or basket limit reached");return;}
+    trackDiscovery("search_pack_add","header");
     trackCommerce("add_to_cart",[{item_id:product.id+":"+pack.id,price:pack.price,quantity:1}]);
     toast.success(product.name+" · "+pack.label+" added to basket");
     setOpen(false);setQ("");cart.setCartOpen(true);
