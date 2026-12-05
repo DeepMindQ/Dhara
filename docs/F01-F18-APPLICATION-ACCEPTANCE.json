@@ -1,0 +1,963 @@
+{
+  "schemaVersion": 1,
+  "scope": "Complete application finalisation excluding Razorpay integration",
+  "branch": "rd16-consolidated-release",
+  "baseline": {
+    "commit": "b3831ee86ec1599a378c534f9e3e38c702526a2a",
+    "unitAndIntegration": {
+      "passed": 135,
+      "failed": 0,
+      "runId": 47540287239
+    },
+    "browser": {
+      "passed": 102,
+      "failed": 0,
+      "runId": 47540287217
+    },
+    "commercialResilience": {
+      "conclusion": "success",
+      "runId": 47540287247
+    },
+    "scope": "Isolated CI; not merchant hosted acceptance"
+  },
+  "targetRelease": null,
+  "releaseOwnerApproval": null,
+  "exclusions": [
+    "Razorpay configuration and live payment activation",
+    "Public production publication without separate explicit approval"
+  ],
+  "policy": "Source presence and historical CI are not acceptance. Each acceptance must identify the compiled release fingerprint, exact evidence, reviewer, date and decision. Merchant dependencies cannot be fabricated. No live merchant load tests or database modifications without authorised scope.",
+  "storefrontRegister": "docs/PREMIUM-304-ACCEPTANCE.json",
+  "adminWorkspaces": [
+    {
+      "id": "admin-overview",
+      "name": "Overview",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-orders",
+      "name": "Orders",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-logistics-insights",
+      "name": "Order & Logistics Command Centre",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-fulfilment",
+      "name": "Fulfilment & dispatch",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-products",
+      "name": "Product catalogue",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-catalogue-management",
+      "name": "Categories & catalogue import",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-bulk-prices",
+      "name": "Bulk price revisions",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-bundle-plans",
+      "name": "Bundle management",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-inventory",
+      "name": "Inventory & batches",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-inventory-intelligence",
+      "name": "Inventory intelligence",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-supply-chain",
+      "name": "Supply chain & procurement",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-customers",
+      "name": "Customer 360 & CRM",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-crm-intelligence",
+      "name": "Customer intelligence & retention",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-returns",
+      "name": "Returns & replacements",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-tickets",
+      "name": "Support tickets",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-reviews",
+      "name": "Reviews",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-coupons",
+      "name": "Coupons & offers",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-coupon-intelligence",
+      "name": "Coupon redemption intelligence",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-promotion-rules",
+      "name": "Promotion engine",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-campaigns",
+      "name": "Campaigns & marketing",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-marketing-intelligence",
+      "name": "Marketing intelligence & SEO",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-sales-intelligence",
+      "name": "Sales & customer intelligence",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-sales-advanced",
+      "name": "Advanced sales & retention",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-executive-report",
+      "name": "Executive reporting",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-reports",
+      "name": "Business intelligence",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-finance-insights",
+      "name": "Finance Command Centre",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-financial-management",
+      "name": "Management finance & cashbook",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-payments",
+      "name": "Payments & collections",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-profitability",
+      "name": "Finance & profitability",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-refunds",
+      "name": "Refunds",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-tax-docs",
+      "name": "GST documents",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-users",
+      "name": "Employees & access",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-staff-governance",
+      "name": "Employee governance & accountability",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-audit",
+      "name": "Audit history",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-website-content",
+      "name": "Website content & banners",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-settings",
+      "name": "Store settings",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "admin-email-outbox",
+      "name": "Email delivery",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null
+    }
+  ],
+  "customerWorkspaces": [
+    {
+      "id": "customer-overview",
+      "name": "overview",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "customer-orders",
+      "name": "orders",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "customer-addresses",
+      "name": "addresses",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "customer-wishlist",
+      "name": "wishlist",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "customer-returns",
+      "name": "returns",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "customer-support",
+      "name": "support",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "customer-profile",
+      "name": "profile",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "customer-notifications",
+      "name": "notifications",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "F01",
+      "name": "Premium storefront",
+      "nature": "engineering",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Close 304-point register; no fabricated ratings, stock or promotions",
+        "Complete discovery, shopping, mobile and basket requirements",
+        "Validate approved artwork, product data and both colour modes"
+      ],
+      "sources": [
+        "src/components/store/search.tsx",
+        "src/components/store/shop.tsx",
+        "src/components/store/pack-assistance.tsx",
+        "docs/PREMIUM-304-ACCEPTANCE.json"
+      ],
+      "baselineEvidence": [
+        "New source candidates: mobile search, direct pack add, filter sheet/sharing, product delivery and enquiries; current-revision regression outstanding"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F02",
+      "name": "Administration and Super Admin",
+      "nature": "engineering+merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Exercise every registered workspace using intended roles",
+        "Reconcile charts, KPIs, drilldowns, exports and actual operations",
+        "Resolve visual, data and permission defects"
+      ],
+      "sources": [
+        "src/app/admin/page.tsx",
+        "scripts/browser-acceptance.mjs"
+      ],
+      "baselineEvidence": [
+        "Baseline browser RD02–RD15, staff creation, reporting, responsive admin"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F03",
+      "name": "Customer dashboard and support",
+      "nature": "engineering+merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Exercise all eight customer workspaces on host",
+        "Registration, recovery, orders, tracking, returns, support, address, wishlist and notification lifecycle",
+        "Validate cross-account isolation and error recovery"
+      ],
+      "sources": [
+        "src/app/account/page.tsx",
+        "src/components/store/account-drawer.tsx",
+        "docs/M11.11-E-CUSTOMER-EXPERIENCE.md"
+      ],
+      "baselineEvidence": [
+        "Baseline browser customer account, purchase history, repeat basket and isolation"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F04",
+      "name": "Core commerce engine (excluding Razorpay integration)",
+      "nature": "hosted-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "COD and manual collection, stock and pricing, promotions, tax, cancellation, partial return, replacement and refunds",
+        "Repeat checkout, contention, interrupted transaction and recovery on disposable host-compatible database",
+        "No merchant/public load test without approved scope"
+      ],
+      "sources": [
+        "src/lib/server/checkout.ts",
+        "docs/M11-STABILISATION.md"
+      ],
+      "baselineEvidence": [
+        "Baseline 100 simultaneous checkout requests: 50 success, 50 expected stock conflicts; 25 replay requests: one new order"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F05",
+      "name": "Inventory and procurement",
+      "nature": "merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Merchant SKU, batch, expiry, physical stock and supplier reconciliation",
+        "Purchase order, goods receipt, FEFO allocation, reorder, return and dispatch acceptance",
+        "Verify actual carrier handover and tracking"
+      ],
+      "sources": [
+        "prisma/schema.prisma",
+        "src/app/admin/page.tsx"
+      ],
+      "baselineEvidence": [
+        "Baseline browser RD08 goods receipt concurrency and stock planning"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F06",
+      "name": "Finance and reporting",
+      "nature": "merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Reconcile GST, invoices, credits, cashbook, collections, refunds, expenses, costs and profitability",
+        "Verify Excel totals, exports and time periods",
+        "Accountant sign-off; not statutory filing certification"
+      ],
+      "sources": [
+        "prisma/schema.prisma",
+        "src/app/admin/page.tsx"
+      ],
+      "baselineEvidence": [
+        "Baseline browser RD09 financial reconciliation and RD14 linked workbook"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F07",
+      "name": "Analytics and conversion intelligence",
+      "nature": "engineering+configuration",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Extend consent-aware discovery, bundle, device and conversion event coverage",
+        "Audit duplicate-event protection and data minimisation",
+        "Reconcile measurement with confirmed orders; verify GA4 only if approved"
+      ],
+      "sources": [
+        "src/lib/analytics-client.ts",
+        "src/lib/commerce-visit-client.ts",
+        "src/components/admin/marketing-intelligence.tsx"
+      ],
+      "baselineEvidence": [
+        "Baseline RD13 consent and actual order attribution; no live analytics data claimed"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F08",
+      "name": "SEO and merchant discovery",
+      "nature": "engineering+configuration",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Verify product metadata, structured data, canonicals, sitemap, robots, feed and staging isolation",
+        "Merchant content quality and image alternatives",
+        "After approval validate canonical domain, Search Console, Merchant Center and rich results; no index/rank promise"
+      ],
+      "sources": [
+        "src/lib/seo.ts",
+        "src/app/sitemap.ts",
+        "src/app/robots.ts",
+        "src/lib/merchant-feed.ts"
+      ],
+      "baselineEvidence": [
+        "Baseline browser SEO, crawler links and merchant settings"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F09",
+      "name": "Security and privacy",
+      "nature": "engineering+independent-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Dependency and licence review, authenticated API permission matrix, session/2FA, upload and abuse controls",
+        "Independent vulnerability assessment and remediation",
+        "Privacy, retention, deletion and recovery policy sign-off"
+      ],
+      "sources": [
+        "src/lib/server/auth.ts",
+        "src/lib/server/roles.ts",
+        "src/lib/server/attachments.ts"
+      ],
+      "baselineEvidence": [
+        "Baseline tests for concurrent OTP/TOTP, staff roles, session revocation and customer isolation"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F10",
+      "name": "Email and notifications",
+      "nature": "configuration+hosted-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Verify sender domain, real email OTP/reset, order and support communications",
+        "Verify queue, retry and terminal-failure handling; no secrets in logs",
+        "Verify executive report email and notification content"
+      ],
+      "sources": [
+        "src/lib/server/maintenance.ts",
+        "docs/GODADDY-MAINTENANCE.md"
+      ],
+      "baselineEvidence": [
+        "Email infrastructure exists; real provider delivery unverified"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F11",
+      "name": "Background processing and maintenance",
+      "nature": "configuration+hosted-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Approve exactly one scheduler and verify authorised heartbeat",
+        "Exercise price revisions, CMS publication, expired inventory, OTP/visit cleanup, email and report schedules",
+        "Monitor partial failures, overlap protection and retry"
+      ],
+      "sources": [
+        "src/app/api/cron/maintenance/route.ts",
+        "docs/GODADDY-MAINTENANCE.md"
+      ],
+      "baselineEvidence": [
+        "Existing scheduler code and isolated tests; hosted scheduler not activated"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F12",
+      "name": "Application performance",
+      "nature": "engineering+measurement",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Measure storefront, product, customer and admin routes on representative devices and networks",
+        "Optimise images, JS, expensive queries, caching and deferred UI based on measurements",
+        "LCP/INP/CLS targets and measured host resources; record lab versus field evidence"
+      ],
+      "sources": [
+        "next.config.ts",
+        "docs/PREMIUM-304-ACCEPTANCE.json"
+      ],
+      "baselineEvidence": [
+        "Hosted performance measurements outstanding"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F13",
+      "name": "Database backup and disaster recovery",
+      "nature": "hosted-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Approved backup schedule and retention",
+        "Restore merchant backup to separate secured database; reconcile rows, stock, ledger and attachments",
+        "Document recovery objectives and rehearse rollback; no destructive changes"
+      ],
+      "sources": [
+        "docs/M11-STABILISATION.md",
+        "prisma/schema.prisma"
+      ],
+      "baselineEvidence": [
+        "Baseline isolated PostgreSQL dump/restore passed; merchant restoration unverified"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F14",
+      "name": "Device compatibility and accessibility",
+      "nature": "engineering+qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Desktop, tablet, 320px+ mobile, Safari/iOS and Android Chrome",
+        "Keyboard, screen-reader, focus, contrast, zoom, touch and reduced-motion review",
+        "Resolve serious defects; document scope and accessibility limitations"
+      ],
+      "sources": [
+        "scripts/browser-acceptance.mjs",
+        "docs/PREMIUM-304-ACCEPTANCE.json"
+      ],
+      "baselineEvidence": [
+        "Baseline browser axe checks for owner overview and mobile customer reported no violations; not full WCAG certification"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F15",
+      "name": "Deployment governance",
+      "nature": "engineering+configuration",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Verify build fingerprint against approved CI and GoDaddy preview",
+        "Reconcile release PR and main only after approval",
+        "Document manual preview update, rollback, environment and migration responsibilities"
+      ],
+      "sources": [
+        "next.config.ts",
+        "src/app/api/health/route.ts",
+        ".github/workflows/ci.yml"
+      ],
+      "baselineEvidence": [
+        "New fingerprint candidate; hosted match not yet verified"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F16",
+      "name": "Operating documentation",
+      "nature": "engineering+merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Correct stale Vercel-first documentation",
+        "Provide owner, employee, customer and operational runbooks",
+        "Verify instructions with actual hosting and merchant roles"
+      ],
+      "sources": [
+        "README.md",
+        "docs/GODADDY-MAINTENANCE.md"
+      ],
+      "baselineEvidence": [
+        "Existing maintenance guide; remaining role-specific manuals required"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F17",
+      "name": "Complete application acceptance",
+      "nature": "merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Re-run CI on final code, all 37 admin and eight customer workspaces",
+        "Complete isolated and hosted end-to-end non-Razorpay workflows, including COD to return and refund",
+        "Document all open defects, dependency decisions, user acceptance and final evidence"
+      ],
+      "sources": [
+        "scripts/browser-acceptance.mjs",
+        "docs/M11-STABILISATION.md"
+      ],
+      "baselineEvidence": [
+        "Baseline 135 unit/integration and 102 browser tests, zero failures"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F18",
+      "name": "Functional freeze",
+      "nature": "approval",
+      "status": "review-required",
+      "requiredEvidence": [
+        "All applicable F01–F17 criteria accepted or explicitly deferred by release owner",
+        "Zero unresolved critical/high release defects; verify approved build fingerprint",
+        "Preserve rollback baseline and record merchant approval; publication is separate"
+      ],
+      "sources": [
+        "docs/M11-STABILISATION.md"
+      ],
+      "baselineEvidence": [
+        "No freeze declared; gate open"
+      ],
+      "acceptance": null
+    }
+  ]
+}
