@@ -6,11 +6,11 @@ import {validMoney} from "@/lib/money";
 import {parsePriceRows} from "@/lib/catalogue-admin";
 export const PRICE_PREFIX="price-revision:";
 type Row=ReturnType<typeof parsePriceRows>[number];
-type Pack={id:string;label:string;price:number;mrp?:number};
+type Pack={id:string;label:string;price:number;mrp?:number;sku?:string};
 type Staff=Pick<SessionUser,"id"|"name"|"role">;
-type Change={productId:string;packId:string;product:string;pack:string;before:number;after:number;mrp:number|null};
+type Change={productId:string;packId:string;product:string;pack:string;sku?:string;before:number;after:number;mrp:number|null};
 export type PriceRevision={id:string;status:"submitted"|"approved"|"applied"|"conflict"|"cancelled";rows:Row[];changes:Change[];fingerprint:string;reason:string;effectiveAt:string;createdAt:string;createdBy:Staff;approvedBy?:Staff;approvedAt?:string;appliedAt?:string;closedAt?:string;note?:string};
-export const priceFingerprint=(changes:Change[])=>createHash("sha256").update(JSON.stringify(changes.map(c=>[c.productId,c.packId,c.before,c.after,c.mrp]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest("hex");
+export const priceFingerprint=(changes:Change[])=>createHash("sha256").update(JSON.stringify(changes.map(c=>[c.productId,c.packId,c.product,c.pack,c.sku??"",c.before,c.after,c.mrp]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest("hex");
 function staff(a:Staff):Staff{return {id:a.id,name:a.name,role:a.role};}
 async function inspect(tx:Prisma.TransactionClient,rows:Row[]){
  const updates:{id:string;packs:string;before:string}[]=[],changes:Change[]=[];
@@ -20,7 +20,7 @@ async function inspect(tx:Prisma.TransactionClient,rows:Row[]){
   const packs=JSON.parse(product.packs) as Pack[];
   for(const row of rows.filter(r=>r.productId===id)){
    const pk=packs.find(p=>p.id===row.packId);if(!pk||!validMoney(pk.price)||!validMoney(row.price)||row.price<0.01||row.price>100000||(pk.mrp!==undefined&&row.price>pk.mrp))throw json({error:"Invalid pack or price above MRP: "+row.packId},400);
-   changes.push({productId:id,packId:pk.id,product:product.name,pack:pk.label,before:pk.price,after:row.price,mrp:pk.mrp??null});pk.price=row.price;
+   changes.push({productId:id,packId:pk.id,product:product.name,pack:pk.label,sku:pk.sku??"",before:pk.price,after:row.price,mrp:pk.mrp??null});pk.price=row.price;
   }
   updates.push({id,packs:JSON.stringify(packs),before:product.packs});
  }

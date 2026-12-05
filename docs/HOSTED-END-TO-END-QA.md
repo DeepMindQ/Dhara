@@ -90,3 +90,8 @@ All corrections require CI and hosted evidence. Merchant values are unchanged.
 - QA06-DEF-020: batch creation rejects impossible calendar dates before JavaScript normalisation; date-only and explicitly zoned ISO datetime inputs supported. Existing dates are not altered.
 - New isolated regression covers reporting periods and totals, invalid dates, valid receipt-free batch creation, duplicate batch rejection, product visibility and historical batch preservation.
 - No merchant data modified. Actual product photo validation, procurement receiving dates, batch recall and physical inventory acceptance remain separate tasks.
+
+## QA06-C pricing and catalogue import correction candidates
+- QA06-DEF-021: price text imports now require decimal currency notation, and catalogue workbook tax/price/MRP inputs reject hexadecimal, exponent and other coercible non-decimal strings. Blank names/pack labels rejected consistently with product editor.
+- QA06-DEF-022: bulk price revision fingerprint now includes product name, pack label and SKU in addition to identifiers and prices/MRP, so changed commercial identity invalidates stale submission or approval. Existing submitted/approved revisions created under the older fingerprint format must be re-previewed/resubmitted; scheduled older revisions will conflict safely, not auto-apply. No existing merchant revision was inspected or changed.
+- Unit and isolated browser regression added for strict numeric parsing and stale variant identity. Scheduled identity changes share the same fingerprint check, but dedicated scheduled identity-change execution is still outstanding.

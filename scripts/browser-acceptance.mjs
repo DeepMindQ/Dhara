@@ -958,6 +958,26 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
    assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:batchId}})).qty,5);
   }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});}
  },p);
+ await step("QA06C price revision identity and decimal import protection",async()=>{
+  const api=p.request,root=base+"/api/admin/catalogue-prices",products=base+"/api/admin/products";
+  const made=await api.post(products,{data:{name:"QA06 pricing identity",slug:"qa06-pricing-identity",category:"oils",image:"/logo.png",packs:[{id:"p1",label:"1 L",sku:"QA06-PRICE",price:100,mrp:200}]}});
+  assert.equal(made.status(),201);const prod=(await made.json()).product,path=products+"/"+prod.id;
+  const csv=v=>"productid,packid,price\n"+prod.id+",p1,"+v;
+  const preview=async()=>{const r=await api.post(root,{data:{action:"preview",rows:csv(125)}});assert.equal(r.status(),200);return r.json();};
+  const submit=async fingerprint=>api.post(root,{data:{action:"submit",rows:csv(125),fingerprint,reason:"QA identity verification",effectiveAt:new Date().toISOString()}});
+  let revisionId;
+  try{
+   for(const value of ["0x10","1e2","100.001"])assert.equal((await api.post(root,{data:{action:"preview",rows:csv(value)}})).status(),400);
+   const original=await preview();
+   assert.equal((await api.patch(path,{data:{packs:[{id:"p1",label:"2 L",sku:"QA06-PRICE",price:100,mrp:200}]}})).status(),200);
+   assert.equal((await submit(original.fingerprint)).status(),409);
+   const fresh=await preview(),submitted=await submit(fresh.fingerprint);assert.equal(submitted.status(),201);revisionId=(await submitted.json()).revision.id;
+   assert.equal((await api.patch(path,{data:{packs:[{id:"p1",label:"2 L",sku:"QA06-NEW-SKU",price:100,mrp:200}]}})).status(),200);
+   assert.equal((await api.post(root,{data:{action:"approve",id:revisionId}})).status(),409);
+   assert.equal(JSON.parse((await db.product.findUniqueOrThrow({where:{id:prod.id}})).packs)[0].price,100);
+   assert.equal((await api.post(root,{data:{action:"cancel",id:revisionId}})).status(),200);revisionId=null;
+  }finally{if(revisionId)await api.post(root,{data:{action:"cancel",id:revisionId}});await api.delete(path);}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
