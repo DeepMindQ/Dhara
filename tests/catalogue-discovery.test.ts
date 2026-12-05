@@ -1,5 +1,5 @@
 import {describe,test,expect} from "bun:test";
-import {catalogueMatches,rankedCatalogueSearch,lowestPackPrice,cataloguePriceEvidence,packPurchasable,matchingPacks,browseProducts,restoreBrowse,DEFAULT_BROWSE,priceBounds} from "../src/lib/catalogue-discovery";
+import {catalogueMatches,rankedCatalogueSearch,lowestPackPrice,cataloguePriceEvidence,packVolumeSavings,packPurchasable,matchingPacks,browseProducts,restoreBrowse,DEFAULT_BROWSE,priceBounds} from "../src/lib/catalogue-discovery";
 import type {Product} from "../src/lib/types";
 const p:Product={id:"real",slug:"new-oil",name:"New Groundnut Oil",tagline:"Cold pressed",description:null,category:"oils",material:null,source:"Anantapur",image:"/logo.png",unit:"L",featured:false,sortOrder:1,packs:[{id:"large",label:"2 L",sub:"2L",price:800,perUnit:"400",stock:0},{id:"small",label:"1 L",sub:"1L",price:400,perUnit:"400",stock:3}]};
 describe("commercial catalogue discovery",()=>{
@@ -31,4 +31,16 @@ test("catalogue and header search share bounded spelling tolerance without bypas
  expect(browseProducts([other,ground],{...filters,packLabel:"2L"},true)).toEqual([]);
  expect(browseProducts([other,ground],{...filters,query:"zzzzz"},true)).toEqual([]);
  expect(browseProducts([other,ground],{...DEFAULT_BROWSE,query:"Groundnut Oil"},true)[0].product.id).toBe("real");
+});
+
+test("volume savings use current stock-aware prices and exact matching physical quantities",()=>{
+ const small={id:"s",label:"500 g",sub:"500g",price:300,perUnit:"600/kg",stock:8};
+ const big={id:"b",label:"1 kg",sub:"1kg",price:550,perUnit:"550/kg",stock:3};
+ expect(packVolumeSavings(big,[small,big],true)).toEqual({savings:50,count:2,label:"500 g"});
+ expect(packVolumeSavings(big,[{...small,stock:0},big],true)).toBeNull();
+ expect(packVolumeSavings({...big,stock:0},[small,big],true)).toBeNull();
+ expect(packVolumeSavings(big,[{...small,label:"500 ml",sub:"500ml"},big],true)).toBeNull();
+ expect(packVolumeSavings({...big,price:600},[small,big],true)).toBeNull();
+ expect(packVolumeSavings({...big,label:"750 g",sub:"750g"},[small,big],true)).toBeNull();
+ expect(packVolumeSavings({...big,stock:undefined},[{...small,stock:undefined}],false)).toEqual({savings:50,count:2,label:"500 g"});
 });
