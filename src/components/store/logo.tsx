@@ -47,8 +47,18 @@ export function Logo({
   );
 }
 
-/** The original merchant PDF artwork, rasterised and cropped only to remove page whitespace.
- * Keep the white artwork background for correct contrast in both existing themes. */
-export function OfficialLogo({className,priority=false}:{className?:string;priority?:boolean}){
- return <img src={asset("/brand/dhara-official-logo.webp")} alt="Dhara Naturals — A Unit of Eaglefleet Exim — Rooted In Purity" width={360} height={188} className={cn("block h-auto max-w-full rounded-sm bg-white object-contain",className)} loading={priority?"eager":"lazy"} fetchPriority={priority?"high":"auto"} decoding="async" data-brand-artwork="official"/>;
+/** Keep the merchant artwork unchanged. Select a variant by the surface,
+ * not simply by the site theme: the footer is dark even in light mode.
+ * A build without the complete pair retains the previously approved artwork.
+ */
+type LogoSurface="theme"|"light"|"dark";
+const BRAND_ALT="Dhara Naturals — A Unit of Eaglefleet Exim — Rooted In Purity";
+const THEME_LOGOS=process.env.NEXT_PUBLIC_DHARA_THEME_LOGOS==="1";
+export function OfficialLogo({className,priority=false,surface="theme"}:{className?:string;priority?:boolean;surface?:LogoSurface}){
+ const shared={alt:BRAND_ALT,loading:priority?"eager" as const:"lazy" as const,decoding:"async" as const,"data-brand-artwork":"official"};
+ if(!THEME_LOGOS)return <img {...shared} src={asset("/brand/dhara-official-logo.webp")} width={360} height={188} className={cn("block h-auto max-w-full rounded-sm bg-white object-contain",className)} fetchPriority={priority?"high":"auto"} data-brand-variant="legacy"/>;
+ return <span className={cn("official-theme-logo relative block max-w-full shrink-0",className)} data-brand-surface={surface}>
+  {surface!=="dark"&&<img {...shared} src={asset("/brand/dhara-naturals-logo-light-transparent.png")} width={909} height={782} className={cn("h-auto w-full max-w-full aspect-[909/794] object-contain",surface==="theme"?"block dark:hidden":"block")} fetchPriority={priority?"high":"auto"} data-brand-variant="light"/>}
+  {surface!=="light"&&<img {...shared} src={asset("/brand/dhara-naturals-logo-dark-transparent.png")} width={909} height={794} className={cn("h-auto w-full max-w-full aspect-[909/794] object-contain",surface==="theme"?"hidden dark:block":"block")} fetchPriority={priority?"auto":"low"} data-brand-variant="dark"/>}
+ </span>;
 }

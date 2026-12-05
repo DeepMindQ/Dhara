@@ -21,7 +21,7 @@ export function Footer({info=PREVIEW_STORE,navigation}:{info?:PublicStore;naviga
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 border-b border-gold/15 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.2fr] lg:gap-16">
           <div>
-            <OfficialLogo className="w-[216px]"/>
+            <OfficialLogo surface="dark" className="w-[216px]"/>
             <p className="mt-3 text-[0.78rem] font-semibold tracking-wide text-gold/80">
               <span className="font-telugu" lang="te">గానుగ నూనె</span> · Ganuga
               Nune — wood-pressed the old way
