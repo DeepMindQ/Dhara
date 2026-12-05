@@ -11,7 +11,7 @@ const isPagesExport = process.env.PAGES_EXPORT === "1";
 
 const fallback: Product[] = CATALOG.map((c) => ({ ...c, id: c.slug }));
 
-export async function getProducts(): Promise<Product[]> {
+export async function getProducts(strict = false): Promise<Product[]> {
   if (isPagesExport) return fallback;
   // Commercial catalogue must never be generated against the build database.
   // Keep the dynamic-render signal outside the DB error handler.
@@ -62,7 +62,8 @@ export async function getProducts(): Promise<Product[]> {
       ...(r.hsnCode ? { hsnCode: r.hsnCode } : {}),
       ...(r.fssaiLicence ? { fssaiLicence: r.fssaiLicence } : {}),
     }));
-  } catch {
+  } catch (error) {
+    if(strict)throw error;
     // Fail closed: no unverified catalogue on commercial server.
     return [];
   }
