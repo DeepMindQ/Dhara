@@ -58,6 +58,17 @@ export function restoreBrowse(raw:string|null):BrowseFilters{
  return {category:str(s.category,80)||"all",query:str(s.query,120),availableOnly:s.availableOnly===true,sort:["recommended","price-asc","price-desc","name"].includes(s.sort)?s.sort:"recommended",source:str(s.source,200),packLabel:str(s.packLabel,60),min:price(s.min),max:price(s.max),view:s.view==="compact"?"compact":"grid"};
  }catch{return {...DEFAULT_BROWSE};}
 }
+/** Explicitly shared catalogue filters. Free-text searches are deliberately excluded. */
+export function sharedBrowseParams(filters:BrowseFilters){
+ const f=restoreBrowse(JSON.stringify(filters)),params=new URLSearchParams({browse:"1"});
+ const values={category:f.category==="all"?"":f.category,stock:f.availableOnly?"1":"",sort:f.sort==="recommended"?"":f.sort,source:f.source,pack:f.packLabel??"",min:f.min,max:f.max,view:f.view==="grid"?"":f.view};
+ for(const [key,value] of Object.entries(values))if(value)params.set(key,value);
+ return params;
+}
+export function readSharedBrowse(params:URLSearchParams):BrowseFilters|null{
+ if(params.get("browse")!=="1")return null;
+ return restoreBrowse(JSON.stringify({category:params.get("category"),availableOnly:params.get("stock")==="1",sort:params.get("sort"),source:params.get("source"),packLabel:params.get("pack"),min:params.get("min"),max:params.get("max"),view:params.get("view")}));
+}
 export function priceBounds(min:string,max:string){const floor=min===""?0:Number(min),ceiling=max===""?Infinity:Number(max);return {floor,ceiling,valid:Number.isFinite(floor)&&floor>=0&&ceiling>=floor&&(max===""||Number.isFinite(ceiling))};}
 export function matchingPacks(p:Product,f:BrowseFilters,commercial:boolean){
  const {floor,ceiling,valid}=priceBounds(f.min,f.max);
