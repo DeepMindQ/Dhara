@@ -20,7 +20,7 @@ export async function finishMaintenance(record:MaintenanceRecord,failedStages:st
  return db.$transaction(async tx=>{
  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${maintenanceKey}))`;
  const current=decode((await tx.setting.findUnique({where:{key:maintenanceKey}}))?.value);
- if(current?.runId!==record.runId)return false;
+ if(current?.runId!==record.runId||current.status!=="running"||Date.now()-Date.parse(current.startedAt)>=leaseMs)return false;
  const finishedAt=new Date().toISOString();
  const next:MaintenanceRecord={...record,finishedAt,status:failedStages.length?"partial_failure":"success",failedStages,lastSuccessAt:failedStages.length?record.lastSuccessAt:finishedAt};
  await tx.setting.update({where:{key:maintenanceKey},data:{value:JSON.stringify(next)}});
