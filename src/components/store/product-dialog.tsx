@@ -46,7 +46,7 @@ import { useProductStore } from "@/lib/product-store";
 import { Stars } from "./stars";
 import type { CatalogItem } from "@/lib/catalog";
 import type { Product, Pack } from "@/lib/types";
-import { packPurchasable } from "@/lib/catalogue-discovery";
+import { packPurchasable,packVolumeSavings } from "@/lib/catalogue-discovery";
 import {remainingPackQuantity} from "@/lib/purchase-quantity";
 import {QuantityControl} from "./quantity-control";
 import Link from "next/link";
@@ -384,6 +384,7 @@ export function ProductDialog() {
   if (!item) return null;
   const pack: Pack | undefined = item.packs[packIdx] ?? item.packs[0];
   const purchasable = packPurchasable(pack, backend);
+  const saving=pack?packVolumeSavings(pack,item.packs,backend):null;
   const maxQty=remainingPackQuantity(item.id,pack,cartItems,backend),qty=maxQty>0?Math.min(quantity,maxQty):0;
   const reviews:Review[]=backend?serverReviews:[];
   const seeded=summarize(reviews);
@@ -494,6 +495,7 @@ export function ProductDialog() {
 
             <div className="mt-4 rounded-xl border bg-card p-3.5">
               <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold text-muted-foreground">Selected pack: {pack?.label??"—"}</p><p className="mt-1 font-display text-2xl font-semibold text-forest">{pack?formatINR(pack.price):"—"}</p>{pack?.perUnit&&<p className="text-xs text-muted-foreground">{pack.perUnit}</p>}</div><p role="status" className="text-xs font-semibold text-leaf-dark">{!purchasable?"Out of stock":maxQty===0?"Basket limit reached":backend?"In stock":"Catalogue preview"}</p></div>
+              {saving&&<p className="mt-2 text-xs font-semibold text-leaf-dark">Save {formatINR(saving.savings)} compared with {saving.count} × {saving.label}.</p>}
               <div className="mt-3"><QuantityControl value={quantity} max={maxQty} onChange={setQuantity}/></div>
               <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={()=>handleAdd()} disabled={!purchasable||maxQty<=0} size="lg" className="min-h-12 flex-1 rounded-full bg-primary px-4 font-semibold text-primary-foreground"><Plus className="h-4 w-4" aria-hidden="true"/>{!purchasable?"Out of stock":maxQty===0?"Basket limit reached":"Add to basket"}</Button>
               <ProductActions product={item} compact/>
