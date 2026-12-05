@@ -6,6 +6,8 @@ type UIState = {
   productSlug: string | null;
   preferredPackId: string | null;
   recentSlugs: string[];
+  comparisonIds:string[];
+  setComparisonIds:(ids:string[])=>void;
   recordViewed: (slug:string)=>void;
   clearRecent:()=>void;
   authOpen: boolean;
@@ -20,6 +22,8 @@ export const useUI = create<UIState>()((set) => ({
   productSlug: null,
   preferredPackId:null,
   recentSlugs:[],
+  comparisonIds:[],
+  setComparisonIds:ids=>set({comparisonIds:[...new Set(ids)].slice(0,3)}),
   recordViewed:slug=>set(s=>({recentSlugs:[slug,...s.recentSlugs.filter(x=>x!==slug)].slice(0,8)})),
   clearRecent:()=>set({recentSlugs:[]}),
   authOpen: false,
