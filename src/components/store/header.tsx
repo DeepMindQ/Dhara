@@ -9,7 +9,7 @@ import {
   ShoppingCart,
   Menu,
   UserRound,
-  Sparkles,
+  ShoppingBasket, Tags, Truck, ChevronRight,
 } from "lucide-react";
 import { OfficialLogo } from "./logo";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,7 @@ const NAV = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export function Header({announcement="Explore our farm staples",hasBundles=false,navigation,deliveryNote="Delivery options confirmed at checkout",homeHref="#top",skipTarget="#main-content"}:{announcement?:string;hasBundles?:boolean;navigation?:{href:string;label:string}[];deliveryNote?:string;homeHref?:string;skipTarget?:string}) {
+export function Header({announcement="Explore our farm staples",hasBundles=false,navigation,deliveryNote="Delivery options confirmed at checkout",homeHref="#top",skipTarget="#main-content",campaignTitle}:{announcement?:string;campaignTitle?:string;hasBundles?:boolean;navigation?:{href:string;label:string}[];deliveryNote?:string;homeHref?:string;skipTarget?:string}) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -51,19 +51,14 @@ export function Header({announcement="Explore our farm staples",hasBundles=false
   return (
     <>
       <a href={skipTarget} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:border focus:bg-card focus:px-4 focus:py-3 focus:text-foreground">Skip to main content</a>
-      {/* walnut announcement band — the first wood anchor */}
-      <div className="relative bg-espresso-deep px-4 py-1.5 text-center">
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/70 to-transparent"
-          aria-hidden="true"
-        />
-        <p className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-cream">
-          <span className="inline-flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
-            {announcement||"Explore our farm staples"}
-          </span>
-          <span className="hidden text-cream/90 sm:inline">{deliveryNote}</span>
-        </p>
+      <div className="relative border-b border-gold/20 bg-espresso-deep px-3 py-2 text-cream" data-shopping-process="true">
+        <ol aria-label="Shopping journey" className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 text-center sm:gap-4">
+          <li className="col-start-1 row-start-1 min-w-0"><a href={homeHref==="/"?"/#shop":"#shop"} className="flex flex-col items-center justify-center gap-1 text-[11px] font-semibold leading-tight sm:flex-row sm:gap-2 sm:text-xs"><ShoppingBasket className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{announcement||"Explore our farm staples"}</span></a></li>
+          <li aria-hidden="true" className="col-start-2 row-start-1 text-gold-light"><ChevronRight className="h-4 w-4"/></li>
+          <li className="col-start-3 row-start-1 flex min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-semibold leading-tight sm:flex-row sm:gap-2 sm:text-xs"><Tags className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{campaignTitle||"See available offers at checkout"}</span></li>
+          <li aria-hidden="true" className="col-start-4 row-start-1 text-gold-light"><ChevronRight className="h-4 w-4"/></li>
+          <li className="col-start-5 row-start-1 flex min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-semibold leading-tight sm:flex-row sm:gap-2 sm:text-xs"><Truck className="h-4 w-4 shrink-0 text-gold-light" aria-hidden="true"/><span>{deliveryNote}</span></li>
+        </ol>
       </div>
 
       {/* main bar — linen glass over the mill */}

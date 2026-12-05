@@ -14,6 +14,7 @@ import {formatINR} from "@/lib/format";
 import {ProductPageShell} from "@/components/store/product-page-shell";
 import {asset} from "@/lib/asset";
 import {lowestPackPrice} from "@/lib/catalogue-discovery";
+import {curatedCollections} from "@/lib/curated-collections";
 import {whatsappLink} from "@/lib/public-store";
 import {ArrowRight,MapPin,MessageCircle} from "lucide-react";
 import {PREVIEW_STORE,publicStore} from "@/lib/public-store";
@@ -30,7 +31,7 @@ export default async function ProductPage({params,searchParams}:Props){
  const analyticsId=await getAnalyticsId();
  const info=preview?PREVIEW_STORE:publicStore(await (await import("@/lib/server/settings")).getSettings());
  const content=preview?undefined:await (await import("@/lib/server/store-content")).getPublicContent();
- const navigation=content?.website?.navigation.filter(n=>n.id!=="bundles").map(n=>({href:"/#"+n.id,label:n.label}))??[{href:"/#shop",label:"Shop"},{href:"/#method",label:"Process"},{href:"/#story",label:"Our Story"},{href:"/#faq",label:"FAQ"}];
+ const navigation=content?.website?.navigation.filter(n=>n.id!=="bundles"||curatedCollections(products).length>0).map(n=>({href:"/#"+n.id,label:n.label}))??[{href:"/#shop",label:"Shop"},{href:"/#method",label:"Process"},{href:"/#story",label:"Our Story"},{href:"/#faq",label:"FAQ"}];
  const selected=preview?undefined:(await searchParams).pack;
  if(selected!==undefined&&(typeof selected!=="string"||!p.packs.some(pk=>pk.id===selected)))notFound();
  const pack=p.packs.find(pk=>pk.id===selected)??p.packs[0];
