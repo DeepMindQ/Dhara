@@ -75,19 +75,22 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
   const [period,setPeriod]=React.useState("30");
   const [trend,setTrend]=React.useState<"value"|"orders">("value");
   const [showTrendData,setShowTrendData]=React.useState(false);
+  const requestSequence=React.useRef(0);
+  const [refreshing,setRefreshing]=React.useState(false);
 
   const load = React.useCallback(async () => {
-    try{const {ok,data}=await request<Stats>("/api/admin/stats?period="+period);if(!ok)throw Error("Unavailable");setStats(data);setError(false);}catch{setError(true);}
+    const seq=++requestSequence.current;setRefreshing(true);
+    try{const {ok,data}=await request<Stats>("/api/admin/stats?period="+period);if(seq!==requestSequence.current)return;if(!ok)throw Error("Unavailable");setStats(data);setError(false);}catch{if(seq===requestSequence.current)setError(true);}finally{if(seq===requestSequence.current)setRefreshing(false);}
   }, [period,request]);
 
   React.useEffect(() => {
     void load();
-    const t = window.setInterval(() => void load(), 60_000);
-    return () => window.clearInterval(t);
+    const t = window.setInterval(() => {if(document.visibilityState==="visible")void load();}, 60_000);
+    return () => {window.clearInterval(t);requestSequence.current++;};
   }, [load]);
 
   if(error) return <div className="rounded-xl border p-6">Business data could not be loaded. <button className="underline" onClick={()=>void load()}>Retry</button></div>;
-  if (!stats) return <p role="status" className="py-12 text-center text-muted-foreground">Loading business overview…</p>;
+  if (!stats || String(stats.period.days||"all")!==period) return <p role="status" className="py-12 text-center text-muted-foreground">Loading business overview…</p>;
 
   const intelligence=stats.intelligence;
   const change=stats.period.days&&stats.period.previousGross>0?(stats.kpis.grossSales/stats.period.previousGross-1)*100:null;
@@ -121,7 +124,7 @@ export function Overview({onNavigate,request=api,demo=false}:{onNavigate:(id:str
 
   return (
     <div className="space-y-3">
-      <section className="rd15-filter-panel rounded-xl border bg-card px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold text-forest">Reporting period</p><p aria-live="polite" className="mt-1 text-xs font-medium text-foreground">{stats.period.days?`Last ${stats.period.days} calendar days (IST)`:"All time (IST)"}</p><p className="mt-1 text-xs text-muted-foreground">{demo?"Fictional demonstration figures":"Database-backed figures"} · IST · operational queues and stock are current</p></div><div className="flex flex-wrap items-center gap-1.5"><div className="flex flex-wrap gap-1 rounded-lg border bg-secondary/50 p-1">{[["7","7 days"],["30","30 days"],["90","90 days"],["all","All time"]].map(([id,label])=><button key={id} type="button" aria-pressed={period===id} onClick={()=>setPeriod(id)} className={"rounded-md px-3 py-1.5 text-xs font-medium "+(period===id?"bg-[#176b62] text-white":"text-foreground hover:bg-card")}>{label}</button>)}</div><button type="button" onClick={()=>void load()} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs font-medium"><RefreshCw className="h-3.5 w-3.5"/>Refresh</button></div></div>{stats.period.days>0&&<p className="mt-2 text-xs text-muted-foreground">Previous equivalent period: confirmed order value {rupees(stats.period.previousGross)} · {stats.period.previousOrders} confirmed orders</p>}</section>
+      <section className="rd15-filter-panel rounded-xl border bg-card px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold text-forest">Reporting period</p><p aria-live="polite" className="mt-1 text-xs font-medium text-foreground">{stats.period.days?`Last ${stats.period.days} calendar days (IST)`:"All time (IST)"}</p><p className="mt-1 text-xs text-muted-foreground">{demo?"Fictional demonstration figures":"Database-backed figures"} · IST · operational queues and stock are current{stats.intelligence?.asOf?" · As of "+new Date(stats.intelligence.asOf).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):""}{refreshing?" · Refreshing…":""}</p></div><div className="flex flex-wrap items-center gap-1.5"><div className="flex flex-wrap gap-1 rounded-lg border bg-secondary/50 p-1">{[["7","7 days"],["30","30 days"],["90","90 days"],["all","All time"]].map(([id,label])=><button key={id} type="button" aria-pressed={period===id} onClick={()=>setPeriod(id)} className={"rounded-md px-3 py-1.5 text-xs font-medium "+(period===id?"bg-[#176b62] text-white":"text-foreground hover:bg-card")}>{label}</button>)}</div><button type="button" onClick={()=>void load()} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs font-medium"><RefreshCw className="h-3.5 w-3.5"/>Refresh</button></div></div>{stats.period.days>0&&<p className="mt-2 text-xs text-muted-foreground">Previous equivalent period: confirmed order value {rupees(stats.period.previousGross)} · {stats.period.previousOrders} confirmed orders</p>}</section>
       {/* All twelve measures remain visible; lead with financial and operating priorities. */}
       <div className="rd15-kpi-grid grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{[0,1,4,2,6,9,3,5,7,8,10,11].map(index=>{const k=kpis[index];return <button key={k.label} type="button" className="rd15-kpi min-w-0 rounded-lg border bg-card p-3 text-left transition-colors hover:border-[#78a99d] focus-visible:outline-2 focus-visible:outline-offset-2" onClick={()=>onNavigate(k.target??"overview")}><div className="flex items-start justify-between gap-1"><p className="text-xs font-medium leading-snug text-muted-foreground">{k.label}</p><k.icon className="h-4 w-4 shrink-0 text-[#176b62]" aria-hidden/></div><p className="mt-2 break-words text-lg font-semibold leading-tight tracking-tight tabular-nums text-forest sm:text-xl">{k.value}</p>{"detail" in k&&<p className="mt-1 text-[10px] leading-tight text-muted-foreground">{k.detail}</p>}</button>;})}</div>
 
