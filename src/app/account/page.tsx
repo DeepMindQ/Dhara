@@ -10,6 +10,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
 import {ShipmentTracking} from "@/components/shipment-tracking";
+import {RepeatPurchase,PurchaseSuggestions} from "@/components/customer-purchase-tools";
+import {returnGroups,paymentLabel} from "@/lib/customer-purchases";
 import { useCart } from "@/lib/cart";
 import type { Pack, Product } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -94,7 +96,7 @@ type Order = {
   pincode: string;
   invoiceNo: string | null;
   cancelReason: string | null;
-  items: { id: string; name: string; packLabel: string; qty: number; unitPrice: number; lineTotal: number; qtyReturned: number }[];
+  items: { id: string; name: string; packLabel: string; qty: number; unitPrice: number; lineTotal: number; qtyCancelled:number; qtyReturned: number }[];
   payments: { id: string; method: string; status: string; gatewayPaymentId: string | null; amount: number }[];
   returnRequests: { id: string; returnNo: string; status: string; type: string }[];
   refunds: { id: string; refundNo: string; amount: number; status: string; reference: string | null }[];
@@ -142,6 +144,10 @@ type TicketRow = {
   updatedAt: string;
 };
 
+type RefundEvidence={id:string;refundNo:string;amount:number;status:string;reference:string|null;processedAt:string|null;orderNo:string;orderId:string};
+type PurchaseOverview={returnEligible:string[];returnWindowDays:number;refunds:RefundEvidence[];unread:number;asOf:string};
+const ACCOUNT_TABS=["overview","orders","addresses","wishlist","returns","support","profile","notifications"];
+const validTab=(value:string|null)=>value&&ACCOUNT_TABS.includes(value)?value:"overview";
 type NotificationRow = {
   id: string;
   type: string;
@@ -165,7 +171,7 @@ function StatusTrack({ status }: { status: string }) {
     return (
       <p className="rounded-lg bg-red-900/10 px-3 py-2 text-sm font-semibold text-red-800">
         {STATUS_LABEL[status]}
-        {status === "cancelled" ? " — see payment and refund records for details" : " — contact support or retry payment if available"}
+        {status === "cancelled" ? " — see payment and refund records for details" : " — contact support before retrying payment"}
       </p>
     );
   }
@@ -258,7 +264,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   const { user, logout, refresh } = useAuth();
   const params = useSearchParams();
   const add = useCart((s) => s.add);
-  const [tab, setTab] = React.useState(params.get("tab") ?? "overview");
+  const [tab, setTab] = React.useState(validTab(params.get("tab")));
 
   const [orders, setOrders] = React.useState<Order[]>([]);
   const [addresses, setAddresses] = React.useState<AddressRow[]>([]);
@@ -267,19 +273,24 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   const [tickets, setTickets] = React.useState<TicketRow[]>([]);
   const [notifications, setNotifications] = React.useState<NotificationRow[]>([]);
   const [unread, setUnread] = React.useState(0);
+  const [purchase,setPurchase]=React.useState<PurchaseOverview|null>(null);
+  const [onlyUnread,setOnlyUnread]=React.useState(false);
+  const [notificationPage,setNotificationPage]=React.useState(1);
+  const [notificationTotal,setNotificationTotal]=React.useState(0);
   const [loaded, setLoaded] = React.useState(false);
   const [loadError,setLoadError]=React.useState(false);
 
   const loadAll = React.useCallback(async () => {
-    try{const [o, a, w, r, t, n] = await Promise.all([
+    try{const [o, a, w, r, t, n, p] = await Promise.all([
       api<{ orders: Order[] }>("/api/orders"),
       api<{ addresses: AddressRow[] }>("/api/account/addresses"),
       api<{ items: WishlistRow[] }>("/api/account/wishlist"),
       api<{ requests: ReturnRow[] }>("/api/returns"),
       api<{ tickets: TicketRow[] }>("/api/support/tickets"),
-      api<{ notifications: NotificationRow[]; unread: number }>("/api/account/notifications"),
+      api<{ notifications: NotificationRow[]; unread: number; total:number }>("/api/account/notifications"),
+      api<PurchaseOverview>("/api/account/purchases"),
     ]);
-    if(![o,a,w,r,t,n].every(r=>r.ok)){setLoadError(true);return;}
+    if(![o,a,w,r,t,n,p].every(r=>r.ok)){setLoadError(true);return;}
     setLoadError(false);
     setOrders(o.data.orders ?? []);
     setAddresses(a.data.addresses ?? []);
@@ -287,7 +298,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
     setReturns(r.data.requests ?? []);
     setTickets(t.data.tickets ?? []);
     setNotifications(n.data.notifications ?? []);
-    setUnread(n.data.unread ?? 0);
+    setUnread(n.data.unread ?? 0);setNotificationTotal(n.data.total??0);setNotificationPage(1);setOnlyUnread(false);setPurchase(p.data);
     }catch{setLoadError(true);}finally{setLoaded(true);}
   }, []);
 
@@ -297,9 +308,11 @@ function AccountInner({ onShop }: { onShop: () => void }) {
 
   React.useEffect(() => {
     const deep = params.get("tab");
-    if (deep) setTab(deep);
+    if (deep) setTab(validTab(deep));
   }, [params]);
 
+  async function loadNotifications(page:number,unreadOnly:boolean){try{const {ok,data}=await api<{notifications:NotificationRow[];unread:number;total:number}>("/api/account/notifications?page="+page+"&unread="+(unreadOnly?"1":"0"));if(!ok)throw Error();setNotifications(data.notifications);setUnread(data.unread);setNotificationTotal(data.total);setOnlyUnread(unreadOnly);setNotificationPage(page);}catch{toast.error("Could not refresh notifications");}}
+  async function markNotifications(ids?:string[]){try{const r=await api("/api/account/notifications",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify(ids?{ids}:{all:true})});if(!r.ok)throw Error();await loadNotifications(1,onlyUnread);}catch{toast.error("Could not update notifications");}}
   if (!user && loaded) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-linen p-6">
@@ -469,6 +482,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
               )}
             </section>
 
+            <PurchaseSuggestions/>
             <section aria-labelledby="quick-access">
               <h2 className="font-display text-lg text-forest" id="quick-access">
                 Quick access
@@ -497,7 +511,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
 
           {/* ——— Orders ——— */}
           <TabsContent value="orders" className="mt-5">
-            <OrdersTab orders={orders} onChanged={loadAll} />
+            <OrdersTab orders={orders} onChanged={loadAll} eligible={purchase?.returnEligible??[]} returnWindowDays={purchase?.returnWindowDays??0} initialOrder={params.get("order")}/>
           </TabsContent>
 
           {/* ——— Addresses ——— */}
@@ -566,12 +580,13 @@ function AccountInner({ onShop }: { onShop: () => void }) {
           </TabsContent>
 
           {/* ——— Returns & refunds ——— */}
-          <TabsContent value="returns" className="mt-5">
+          <TabsContent value="returns" className="mt-5 space-y-4">
+            <section className="space-y-3 rounded-xl border bg-background p-4"><h2 className="font-display text-lg text-forest">Refund history</h2><p className="text-xs text-muted-foreground">All recorded refunds, including cancellations and returns. A completed record is not a guarantee of the bank posting time.</p>{purchase?.refunds.length?purchase.refunds.map(f=><div key={f.id} className="rounded border p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><strong>{f.refundNo} · {rupees(f.amount)}</strong><StatusBadge status={f.status}/></div><p className="mt-1 text-xs">Order {f.orderNo}{f.processedAt?" · "+new Date(f.processedAt).toLocaleDateString("en-IN"):""}{f.reference?" · Ref "+f.reference:""}</p>{f.status==="completed"&&<a className="mt-2 inline-block text-leaf-dark underline" href={`/api/orders/${encodeURIComponent(f.orderNo)}/invoice?credit=${encodeURIComponent(f.id)}`} target="_blank" rel="noreferrer">Refund receipt</a>}</div>):<p className="text-sm text-muted-foreground">No recorded refunds.</p>}</section>
             {returns.length === 0 ? (
               <EmptyState
                 icon={RotateCcw}
-                title="No returns or refunds"
-                body="Delivered orders can be returned within 7 days from the Orders tab."
+                title="No return requests"
+                body={`Eligible delivered items can be requested within ${purchase?.returnWindowDays??0} days from the Orders tab.`}
               />
             ) : (
               <div className="space-y-3">
@@ -605,14 +620,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                         Refund {f.refundNo} · {rupees(f.amount)} ·{" "}
                         <span className={badgeClass(f.status)}>{f.status}</span>
                         {f.reference && <span className="ml-1 text-forest/85">ref {f.reference}</span>}
-                        <a
-                          className="ml-2 text-leaf-dark underline"
-                          href={`/api/orders/${r.order.orderNo}/invoice?credit=${f.refundNo}`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          credit note
-                        </a>
+
                       </p>
                     ))}
                   </div>
@@ -632,46 +640,11 @@ function AccountInner({ onShop }: { onShop: () => void }) {
           </TabsContent>
 
           {/* ——— Notifications ——— */}
-          <TabsContent value="notifications" className="mt-5">
-            <div className="mb-3 flex justify-end">
-              <Button
-                size="sm"
-                variant="outline"
-                className="border-cream"
-                onClick={async () => {
-                  await api("/api/account/notifications", {
-                    method: "PATCH",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ all: true }),
-                  });
-                  setUnread(0);
-                  setNotifications((ns) => ns.map((n) => ({ ...n, read: true })));
-                }}
-              >
-                Mark all read
-              </Button>
-            </div>
-            {notifications.length === 0 ? (
-              <EmptyState icon={Bell} title="All quiet" body="Order and delivery updates land here." />
-            ) : (
-              <div className="space-y-2">
-                {notifications.map((n) => (
-                  <div
-                    key={n.id}
-                    className={`rounded-xl border p-3.5 shadow-sm ${
-                      n.read ? "border-cream bg-background" : "border-leaf/40 bg-leaf/5"
-                    }`}
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="font-semibold text-forest">{n.title}</p>
-                      <p className="text-xs text-forest/80">{new Date(n.createdAt).toLocaleString("en-IN")}</p>
-                    </div>
-                    <p className="mt-0.5 text-sm text-forest/80">{n.body}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </TabsContent>
+          <TabsContent value="notifications" className="mt-5 space-y-3">
+ <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-forest">{unread} unread notifications</p><div className="flex flex-wrap gap-2"><Button size="sm" variant={onlyUnread?"outline":"default"} onClick={()=>void loadNotifications(1,false)}>All notifications</Button><Button size="sm" variant={onlyUnread?"default":"outline"} onClick={()=>void loadNotifications(1,true)}>Unread only</Button><Button size="sm" variant="outline" disabled={!unread} onClick={()=>void markNotifications()}>Mark all read</Button></div></div>
+ {notifications.length===0?<EmptyState icon={Bell} title="All quiet" body="Order and delivery updates land here."/>:<div className="space-y-2">{notifications.map(n=><div key={n.id} className={`rounded-xl border p-3.5 shadow-sm ${n.read?"border-cream bg-background":"border-leaf/40 bg-leaf/5"}`}><div className="flex flex-wrap items-baseline justify-between gap-2"><p className="font-semibold text-forest">{n.title}</p><p className="text-xs text-forest/80">{new Date(n.createdAt).toLocaleString("en-IN")}</p></div><p className="mt-0.5 text-sm text-forest/80">{n.body}</p>{!n.read&&<Button className="mt-2" size="sm" variant="outline" onClick={()=>void markNotifications([n.id])}>Mark as read</Button>}</div>)}</div>}
+ <div className="flex items-center justify-between"><p className="text-xs">{notificationTotal} matching · Page {notificationPage}</p><div className="flex gap-2"><Button size="sm" variant="outline" disabled={notificationPage===1} onClick={()=>void loadNotifications(notificationPage-1,onlyUnread)}>Previous</Button><Button size="sm" variant="outline" disabled={notificationPage*50>=notificationTotal} onClick={()=>void loadNotifications(notificationPage+1,onlyUnread)}>Next</Button></div></div>
+ </TabsContent>
         </Tabs>
       </main>
     </div>
@@ -680,8 +653,10 @@ function AccountInner({ onShop }: { onShop: () => void }) {
 
 /* ——— Orders tab with detail dialog, cancel & return flows ——— */
 
-function OrdersTab({ orders, onChanged }: { orders: Order[]; onChanged: () => void }) {
-  const [openId, setOpenId] = React.useState<string | null>(null);
+function OrdersTab({orders,onChanged,eligible,returnWindowDays,initialOrder}:{orders:Order[];onChanged:()=>void;eligible:string[];returnWindowDays:number;initialOrder:string|null}) {
+  const [openId,setOpenId]=React.useState<string|null>(()=>orders.find(o=>o.id===initialOrder||o.orderNo===initialOrder)?.id??null);
+  const [query,setQuery]=React.useState(""),[filter,setFilter]=React.useState("all"),[page,setPage]=React.useState(1);
+  const matching=orders.filter(o=>(filter==="all"||filter==="documents"&&!!o.invoiceNo&&!["payment_pending","payment_failed","cancelled"].includes(o.status)||filter==="active"&&["placed","confirmed","processing","ready","shipped","out_for_delivery"].includes(o.status)||filter===o.status)&&(!query||(o.orderNo+" "+o.items.map(i=>i.name+" "+i.packLabel).join(" ")).toLowerCase().includes(query.toLowerCase())));
 
   React.useEffect(() => {
     const handler = (e: Event) => setOpenId((e as CustomEvent).detail as string);
@@ -693,11 +668,12 @@ function OrdersTab({ orders, onChanged }: { orders: Order[]; onChanged: () => vo
 
   return (
     <>
-      {orders.length === 0 ? (
+      <div className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border bg-background p-3"><label className="flex-1 text-xs">Search purchase history<Input value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} placeholder="Order number, product or pack"/></label><label className="text-xs">Order filter<select className="mt-1 block rounded border bg-background p-2 text-sm" value={filter} onChange={e=>{setFilter(e.target.value);setPage(1);}}>{[["all","All orders"],["active","Active orders"],["delivered","Delivered"],["returned","Returned"],["payment_pending","Payment pending"],["payment_failed","Payment failed"],["cancelled","Cancelled"],["documents","Invoices available"]].map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></label><Button variant="outline" onClick={onChanged}>Refresh orders</Button></div>
+      {matching.length === 0 ? (
         <EmptyState icon={Package} title="No orders yet" body="Your order history will appear here." />
       ) : (
         <div className="space-y-2">
-          {orders.map((o) => (
+          {matching.slice((page-1)*20,page*20).map((o) => (
             <button
               key={o.id}
               onClick={() => setOpenId(o.id)}
@@ -721,17 +697,18 @@ function OrdersTab({ orders, onChanged }: { orders: Order[]; onChanged: () => vo
         </div>
       )}
 
-      {order && <OrderDialog order={order} onClose={() => setOpenId(null)} onChanged={onChanged} />}
+      <div className="mt-3 flex items-center justify-between"><p className="text-xs">{matching.length} matching orders · Page {page}</p><div className="flex gap-2"><Button variant="outline" size="sm" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</Button><Button variant="outline" size="sm" disabled={page*20>=matching.length} onClick={()=>setPage(p=>p+1)}>Next</Button></div></div>
+      {order && <OrderDialog order={order} canReturn={eligible.includes(order.id)} returnWindowDays={returnWindowDays} onClose={() => setOpenId(null)} onChanged={onChanged} />}
     </>
   );
 }
 
 function OrderDialog({
-  order,
+  order,canReturn,returnWindowDays,
   onClose,
   onChanged,
 }: {
-  order: Order;
+  order: Order;canReturn:boolean;returnWindowDays:number;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -740,7 +717,8 @@ function OrderDialog({
   const [cancelReason, setCancelReason] = React.useState("");
   const [returnOpen, setReturnOpen] = React.useState(false);
 
-  const paid = order.payments.find((p) => p.status === "success");
+  const payStatus=paymentLabel(order.payments.map(p=>p.status),order.status);
+  const paid=order.payments.find(p=>["success","partially_refunded","refunded"].includes(p.status));
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -804,12 +782,10 @@ function OrderDialog({
                 : order.paymentMethod === "upi"
                   ? "UPI on delivery"
                   : paid
-                    ? `Razorpay · ${paid.gatewayPaymentId}`
-                    : "Razorpay (pending)"}{" "}
+                    ? `Razorpay${paid.gatewayPaymentId?" · "+paid.gatewayPaymentId:""}`
+                    : "Razorpay"}{" "}
               ·{" "}
-              <span className={badgeClass(paid ? paid.status : "pending")}>
-                {paid ? paid.status : "pending"}
-              </span>
+              <StatusBadge status={payStatus}/>
             </p>
             <p className="mt-2 font-semibold text-forest">Delivery address</p>
             <p className="mt-1 text-forest/80">
@@ -825,7 +801,7 @@ function OrderDialog({
 
           {/* actions */}
           <div className="flex flex-wrap gap-2">
-            {order.invoiceNo && (
+            {order.invoiceNo && !["payment_pending","payment_failed","cancelled"].includes(order.status) && (
               <Button asChild variant="outline" className="border-leaf/40 text-leaf-dark">
                 <a href={`/api/orders/${order.orderNo}/invoice`} target="_blank" rel="noreferrer">
                   <FileText className="mr-1 h-4 w-4" aria-hidden />
@@ -833,7 +809,7 @@ function OrderDialog({
                 </a>
               </Button>
             )}
-            {["placed", "confirmed", "processing", "payment_pending"].includes(order.status) && (
+            {["placed", "confirmed", "processing", "payment_pending"].includes(order.status) && !paid && (
               <Button
                 variant="outline"
                 className="border-red-900/30 text-red-800"
@@ -842,7 +818,7 @@ function OrderDialog({
                 Cancel order
               </Button>
             )}
-            {order.status === "delivered" && !order.returnRequests.length && (
+            {canReturn && (
               <Button className="bg-leaf-dark text-cream" onClick={() => setReturnOpen(true)}>
                 <RotateCcw className="mr-1 h-4 w-4" aria-hidden />
                 Return or replace
@@ -850,6 +826,9 @@ function OrderDialog({
             )}
           </div>
 
+          {["delivered","returned"].includes(order.status)&&<RepeatPurchase orderId={order.id} onAdded={onClose}/>}
+          {order.status==="delivered"&&!canReturn&&<p className="text-xs text-muted-foreground">Return unavailable: a request may already be open, the {returnWindowDays}-day window may have closed, or no eligible units remain. Contact support for help.</p>}
+          {["payment_pending","payment_failed"].includes(order.status)&&<p className="rounded border p-3 text-sm">Payment is not confirmed. Check the recorded status or contact support before attempting another payment.</p>}
           {order.returnRequests.length > 0 && (
             <div className="rounded-xl border border-cream bg-background p-3.5">
               <p className="text-sm font-semibold text-forest">Return requests</p>
@@ -891,7 +870,7 @@ function OrderDialog({
                   });
                   setBusy(false);
                   if (ok) {
-                    toast.success("Order cancelled — any paid amount is refunded automatically");
+                    toast.success("Order cancelled. No payment refund was initiated.");
                     setCancelOpen(false);
                     onClose();
                     onChanged();
@@ -947,6 +926,7 @@ function ReturnDialog({
   const [reason, setReason] = React.useState("quality");
   const [comment, setComment] = React.useState("");
   const [qty, setQty] = React.useState<Record<string, number>>({});
+  const eligibleItems=returnGroups(order.items);
   const [photos, setPhotos] = React.useState<string[]>([]);
   const [busy, setBusy] = React.useState(false);
 
@@ -1000,7 +980,7 @@ function ReturnDialog({
           <div>
             <Label className="text-sm text-forest/80">Which items?</Label>
             <ul className="mt-1 space-y-1.5">
-              {order.items.map((i) => (
+              {eligibleItems.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-2 rounded-lg bg-linen px-2.5 py-1.5 text-sm">
                   <span className="min-w-0 truncate text-forest/85">
                     {i.name} ({i.packLabel})
@@ -1013,7 +993,7 @@ function ReturnDialog({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {Array.from({ length: i.qty + 1 }, (_, n) => (
+                      {Array.from({ length: i.available + 1 }, (_, n) => (
                         <SelectItem key={n} value={String(n)}>
                           {n === 0 ? "keep" : `${n} to return`}
                         </SelectItem>
@@ -1080,7 +1060,7 @@ function ReturnDialog({
             disabled={busy || !Object.values(qty).some((n) => n > 0)}
             onClick={async () => {
               setBusy(true);
-              const items = order.items
+              const items = eligibleItems
                 .filter((i) => (qty[i.id] ?? 0) > 0)
                 .map((i) => ({ name: i.name, packLabel: i.packLabel, qty: qty[i.id] }));
               const { ok, data } = await api<{ error?: string }>("/api/returns", {
@@ -1090,7 +1070,7 @@ function ReturnDialog({
               });
               setBusy(false);
               if (ok) {
-                toast.success("Request raised — we review within 24 hours");
+                toast.success("Request raised — check Returns & Refunds for updates");
                 onDone();
               } else {
                 toast.error(data.error ?? "Could not raise the request");
