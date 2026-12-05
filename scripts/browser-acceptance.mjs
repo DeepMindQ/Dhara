@@ -800,13 +800,13 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  }
  await go(p,"Product catalogue");await p.getByRole("button",{name:"New product",exact:true}).click();await p.getByRole("dialog").waitFor();await p.setViewportSize({width:390,height:844});await fit(p);const editor=await p.getByRole("dialog").boundingBox();assert.ok(editor&&editor.x>=-1&&editor.x+editor.width<=391);await shot(p,"rd15-product-editor-mobile");await p.keyboard.press("Escape");await p.getByRole("dialog").waitFor({state:"hidden"});await p.setViewportSize({width:1440,height:1000});
  },p);
- await step("16zf-RD15 financial heatmap, retention measures and replenishment cross-filter",async()=>{
+ await step("16zf-RD15 financial heatmap, retention measures and online expiry filter",async()=>{
  await p.setViewportSize({width:1440,height:1000});await go(p,"Executive reporting");await p.getByRole("heading",{name:"Daily financial & commerce heatmap"}).waitFor();
  const heat=p.getByRole("table",{name:"Daily financial and commerce evidence"});await heat.waitFor();assert.equal(await heat.locator("tbody tr").count(),8);
  await p.getByLabel("Heatmap period").selectOption("previous");assert.equal(await p.getByLabel("Heatmap period").inputValue(),"previous");await fit(p);await shot(p,"rd15-financial-heatmap");
  await p.setViewportSize({width:390,height:844});await fit(p);await shot(p,"rd15-financial-heatmap-mobile");await p.setViewportSize({width:1440,height:1000});
  await go(p,"Advanced sales & retention");await p.getByRole("button",{name:"Retention cohorts",exact:true}).click();await p.getByLabel("Cohort measure").selectOption("customers");assert.equal(await p.getByLabel("Cohort measure").inputValue(),"customers");await fit(p);await shot(p,"rd15-cohort-accounts");
- await p.getByRole("button",{name:"Inventory ageing",exact:true}).click();await p.getByRole("heading",{name:"Batch ageing & expiry"}).waitFor();const age=p.getByRole("button",{name:/^90\+ days/});await age.click();assert.equal(await age.getAttribute("aria-pressed"),"true");await p.getByRole("button",{name:"All ages",exact:true}).click();await fit(p);await shot(p,"rd15-ageing-distribution");
+ await go(p,"Inventory intelligence");await p.getByRole("button",{name:"Expiry & ageing",exact:true}).click();await p.getByRole("columnheader",{name:"Days to expiry",exact:true}).waitFor();await p.getByPlaceholder("Filter visible records").fill("QA-ONLINE-ALLOCATION");await p.getByRole("button",{name:"QA-ONLINE-ALLOCATION",exact:true}).waitFor();await fit(p);await shot(p,"retail-online-ageing");
  },p);
  await step("QA03 stale shipping, invalid PIN and pre-dispatch cancellation",async()=>{
   const root=base+"/api/admin/settings",api=p.request,prior=(await api.get(root).then(r=>r.json())).settings;
