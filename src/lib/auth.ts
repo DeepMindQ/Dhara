@@ -19,7 +19,7 @@ export type User = {
 export const BACKEND_ON =
   process.env.NEXT_PUBLIC_BACKEND === "1";
 
-type AuthResult = { ok: boolean; error?: string; needsVerification?: boolean; devCode?: string };
+type AuthResult = { ok: boolean; error?: string; needsVerification?: boolean; devCode?: string;retryAfterSeconds?:number };
 
 type AuthState = {
   user: User | null;
@@ -147,7 +147,7 @@ export const useAuth = create<AuthState>()(
           body: JSON.stringify({ email }),
         });
         const data = await res.json().catch(() => ({}));
-        return res.ok ? { ok: true, devCode: data.devCode } : { ok: false, error: data.error };
+        return res.ok ? { ok: true, devCode: data.devCode } : { ok: false, error: data.error,retryAfterSeconds:data.retryAfterSeconds };
       },
 
       forgotPassword: async (email) => {

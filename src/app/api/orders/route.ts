@@ -24,6 +24,7 @@ export async function GET() {
         events:{where:{kind:{in:["created","status","payment"]}},select:{kind:true,status:true,createdAt:true},orderBy:{createdAt:"asc"},take:100},
       },
     });
-    return json({orders:orders.map(({packingEvidence,handoverReference,deliveryReference,offlineKey,checkoutHash,checkoutKey,...order})=>{void packingEvidence;void handoverReference;void deliveryReference;void offlineKey;void checkoutHash;void checkoutKey;return order;})});
+    const ids=[...new Set(orders.flatMap(o=>o.items.map(i=>i.productId)))];const images=new Map((await db.product.findMany({where:{id:{in:ids},isActive:true},select:{id:true,image:true}})).map(p=>[p.id,p.image]));
+    return json({orders:orders.map(({packingEvidence,handoverReference,deliveryReference,offlineKey,checkoutHash,checkoutKey,...order})=>{void packingEvidence;void handoverReference;void deliveryReference;void offlineKey;void checkoutHash;void checkoutKey;return {...order,items:order.items.map(i=>({...i,image:images.get(i.productId)??null}))};})});
   });
 }
