@@ -741,12 +741,21 @@
       ],
       "sources": [
         "prisma/schema.prisma",
-        "src/app/admin/page.tsx"
+        "src/app/admin/page.tsx",
+        "src/lib/financial-management.ts",
+        "src/app/api/admin/financial-management/route.ts",
+        "src/components/admin/financial-management.tsx",
+        "tests/financial-management.test.ts"
       ],
       "baselineEvidence": [
         "Baseline browser RD09 financial reconciliation and RD14 linked workbook"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "latestClosureEvidence": {
+        "sourceRevision": "2700502469838cd52bbd898568b301363796d04f",
+        "summary": "Two-sided settlement exception evidence, exactly one active journal record required, duplicate UI command guard, stale-report suppression, Excel columns and regression fixture.",
+        "qualification": "Implementation evidence; current revision CI, hosted or owner acceptance still open."
+      }
     },
     {
       "id": "F07",
@@ -930,12 +939,19 @@
       ],
       "sources": [
         "docs/M11-STABILISATION.md",
-        "prisma/schema.prisma"
+        "prisma/schema.prisma",
+        ".github/workflows/m11-resilience.yml",
+        "docs/F01-F18-OPERATOR-RUNBOOK.md"
       ],
       "baselineEvidence": [
         "Baseline isolated PostgreSQL dump/restore passed; merchant restoration unverified"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "latestClosureEvidence": {
+        "sourceRevision": "2700502469838cd52bbd898568b301363796d04f",
+        "summary": "Enhanced disposable restoration verification with deterministic row counts and content digests for every public table; merchant restore not performed.",
+        "qualification": "Implementation evidence; current revision CI, hosted or owner acceptance still open."
+      }
     },
     {
       "id": "F14",
@@ -959,6 +975,11 @@
         "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
         "summary": "Added 320px inventory reconciliation browser regression; full device acceptance remains open.",
         "qualification": "New source candidates; latest CI and hosted acceptance required."
+      },
+      "latestClosureEvidence": {
+        "sourceRevision": "2700502469838cd52bbd898568b301363796d04f",
+        "summary": "New financial reconciliation tablet and mobile viewport regression; no claim of physical-device or Safari certification.",
+        "qualification": "Implementation evidence; current revision CI, hosted or owner acceptance still open."
       }
     },
     {
@@ -1023,7 +1044,12 @@
       "baselineEvidence": [
         "Baseline 135 unit/integration and 102 browser tests, zero failures"
       ],
-      "acceptance": null
+      "acceptance": null,
+      "latestClosureEvidence": {
+        "sourceRevision": "2700502469838cd52bbd898568b301363796d04f",
+        "summary": "Recorded verified baseline of 140 unit/integration and 107 browser tests, all three workflows passed; final candidate testing remains required.",
+        "qualification": "Implementation evidence; current revision CI, hosted or owner acceptance still open."
+      }
     },
     {
       "id": "F18",
@@ -1065,6 +1091,41 @@
         47543800252,
         47543800299,
         47543800250
+      ]
+    },
+    {
+      "commit": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+      "ci": "All three workflows passed",
+      "unitAndIntegration": {
+        "passed": 140,
+        "failed": 0,
+        "files": 59
+      },
+      "browser": {
+        "passed": 107,
+        "failed": 0,
+        "accessibility": [
+          {
+            "scope": "owner overview",
+            "violations": 0
+          },
+          {
+            "scope": "customer mobile",
+            "violations": 0
+          }
+        ]
+      },
+      "commercialResilience": {
+        "requests": 100,
+        "created": 50,
+        "expectedStockConflicts": 50,
+        "p95Ms": 759,
+        "restore": "aggregate counts and stock totals matched"
+      },
+      "runIds": [
+        47545175638,
+        47545175645,
+        47545175647
       ]
     }
   ]
