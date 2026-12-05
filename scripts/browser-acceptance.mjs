@@ -502,6 +502,15 @@ try{
  await go(p,"Executive reporting");await p.getByRole("heading",{name:"Management period comparison",exact:true}).waitFor();await fit(p);await shot(p,"rd14-executive-overview");
  await p.getByRole("button",{name:"Scheduled reports",exact:true}).click();await p.getByRole("heading",{name:"Scheduled executive reports",exact:true}).waitFor();await p.getByText("QA Daily Executive",{exact:true}).first().waitFor();await fit(p);await shot(p,"rd14-scheduled-reports");
  },p);
+ await step("16zb-RD15 enterprise dashboard filters and responsive evidence",async()=>{
+ await p.setViewportSize({width:1440,height:1000});await go(p,"Overview");
+ await p.getByLabel("Trend measure").selectOption("orders");await p.getByRole("button",{name:"Show trend data",exact:true}).click();await p.getByText("Daily trend evidence",{exact:true}).waitFor();await fit(p);await shot(p,"rd15-overview-trend");await p.getByRole("button",{name:"Hide trend data",exact:true}).click();
+ await go(p,"Executive reporting");await p.getByRole("heading",{name:"Management period comparison",exact:true}).waitFor();
+ const quick=p.waitForResponse(r=>r.url().includes("/api/admin/executive-report?from=")&&r.ok());await p.getByRole("button",{name:"Last 7 days",exact:true}).click();const report=await (await quick).json();assert.equal(report.current.length,7);assert.equal(report.previous.length,7);
+ await p.getByLabel("Chart measure").selectOption("orders");await p.getByRole("button",{name:"Show chart data",exact:true}).click();await p.getByText("Confirmed orders — daily evidence",{exact:true}).waitFor();await fit(p);await shot(p,"rd15-executive-comparison");
+ for(const width of [1024,768,390]){await p.setViewportSize({width,height:844});await fit(p);await shot(p,"rd15-executive-"+width);}
+ await p.setViewportSize({width:1440,height:1000});await p.getByRole("button",{name:"Hide chart data",exact:true}).click();
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
