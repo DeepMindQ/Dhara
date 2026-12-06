@@ -498,6 +498,7 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
   const [bestBefore, setBestBefore] = React.useState("");
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [saveError,setSaveError]=React.useState("");
 
   React.useEffect(() => {
     void (async () => {
@@ -517,8 +518,12 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
   const packs = products.find((p) => p.id === productId)?.packs ?? [];
 
   const save = async () => {
+    if(busy)return;
+    setSaveError("");
+    if(!mfgDate||!bestBefore||mfgDate>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})||bestBefore<=mfgDate||bestBefore<new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})){setSaveError("Enter the actual manufacturing date and a future best-before date.");return;}
+    if(!qty.trim()||!Number.isInteger(Number(qty))||Number(qty)<0||Number(qty)>100000){setSaveError("Enter a whole-number online stock quantity from 0 to 100,000.");return;}
     setBusy(true);
-    const { ok, data } = await api<{ error?: string }>("/api/admin/batches", {
+    try{const { ok, data } = await api<{ error?: string }>("/api/admin/batches", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -531,11 +536,11 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
         note: note.trim() || undefined,
       }),
     });
-    setBusy(false);
     if (ok) {
-      toast.success(`Batch ${batchCode.trim()} created — stock is live`);
+      toast.success(`Batch ${batchCode.trim()} created — online stock recorded`);
       onSaved();
-    } else toast.error(data.error ?? "Could not create the batch");
+    } else setSaveError(data.error ?? "Could not create the batch");
+    }catch{setSaveError("Connection interrupted. Refresh online stock before retrying to check whether the batch was saved.");}finally{setBusy(false);}
   };
 
   return (
@@ -588,7 +593,7 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
               <Label className="text-xs text-muted-foreground">Batch code (lot no.)</Label>
               <Input
                 className="mt-1 bg-card"
-                value={batchCode}
+                aria-label="Batch code" value={batchCode}
                 onChange={(e) => setBatchCode(e.target.value.toUpperCase())}
                 placeholder="e.g. GO-2405-A"
                 maxLength={40}
@@ -601,24 +606,24 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
                 type="number"
                 min={0}
                 max={100000}
-                value={qty}
+                aria-label="Online stock quantity" value={qty}
                 onChange={(e) => setQty(e.target.value)}
               />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">Manufacturing date</Label>
-              <Input className="mt-1 bg-card" type="date" value={mfgDate} onChange={(e) => setMfgDate(e.target.value)} />
+              <Input className="mt-1 bg-card" type="date" aria-label="Manufacturing date" value={mfgDate} onChange={(e) => setMfgDate(e.target.value)} />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">Best before</Label>
               <Input
                 className="mt-1 bg-card"
                 type="date"
-                value={bestBefore}
+                aria-label="Best before" value={bestBefore}
                 onChange={(e) => setBestBefore(e.target.value)}
               />
               <p className="mt-0.5 text-[0.65rem] text-muted-foreground">
-                Must be in the future — past-dated lots cannot be sold.
+                Both dates are required for online food stock. Past-dated lots cannot be sold.
               </p>
             </div>
             <div className="sm:col-span-2">
@@ -627,11 +632,12 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
                 className="mt-1 bg-card"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="e.g. received from Kurnool press, 24 May"
+                placeholder="e.g. 12 packs allocated from physical store"
                 maxLength={200}
               />
             </div>
           </div>
+          {saveError&&<p role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">{saveError}</p>}
           <Button
             className="w-full rounded-full bg-leaf-dark text-cream"
             disabled={busy || !productId || !packId || batchCode.trim().length < 2}

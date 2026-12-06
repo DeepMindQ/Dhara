@@ -252,6 +252,7 @@ function ProductEditor({
     packs: (product?.packs ?? [{ id: "1l", label: "1 Litre", sub: "1 L", price: 400 }]).map(pk=>({...pk,costText:product?.costByPack?.[pk.id]!=null?(product.costByPack[pk.id]!/100).toFixed(2):undefined})) as Pack[],
   });
   const [busy, setBusy] = React.useState(false);
+  const [saveError,setSaveError]=React.useState("");
   // Auto-expand the compliance section when the product already carries label data.
   const [foodOpen, setFoodOpen] = React.useState(
     Boolean(
@@ -277,7 +278,10 @@ function ProductEditor({
 
   const save = async () => {
     if(busy||uploading)return;
-    if(form.packs.some(p=>p.costText!==undefined&&p.costText!==""&&(!/^\d+(\.\d{1,2})?$/.test(p.costText)||Number(p.costText)>100000))){toast.error("Enter a valid pack cost with at most two decimal places");return;}
+    setSaveError("");
+    if(form.name.trim().length<2){setSaveError("Enter a product name of at least two characters.");return;}
+    if(form.packs.length>8||form.packs.some(p=>!p.label.trim()||!Number.isFinite(p.price)||p.price<0.01||p.price>100000||Math.abs(p.price*100-Math.round(p.price*100))>0.000001||(p.mrp!==undefined&&(!Number.isFinite(p.mrp)||p.mrp<Math.max(1,p.price)||p.mrp>100000||Math.abs(p.mrp*100-Math.round(p.mrp*100))>0.000001)))){setSaveError("Each pack needs a label, a valid selling price and, if entered, an MRP at least equal to the selling price. Use at most two decimal places and eight packs.");return;}
+    if(form.packs.some(p=>p.costText!==undefined&&p.costText!==""&&(!/^\d+(\.\d{1,2})?$/.test(p.costText)||Number(p.costText)>100000))){setSaveError("Enter a valid pack cost with at most two decimal places.");return;}
     setBusy(true);
     try{
     const url = editing ? `/api/admin/products/${product!.id}` : "/api/admin/products";
@@ -299,9 +303,9 @@ function ProductEditor({
       toast.success(editing ? (demo?"Sample product saved":"Product saved — storefront updated") : "Product created");
       onSaved();
     } else {
-      toast.error(data.error ?? "Could not save the product");
+      setSaveError(data.error ?? "Could not save the product");
     }
-    }catch{toast.error("Connection interrupted. Refresh the catalogue before retrying to check whether the change was saved.");}finally{setBusy(false);}
+    }catch{setSaveError("Connection interrupted. Refresh the catalogue before retrying to check whether the change was saved.");}finally{setBusy(false);}
   };
 
   return (
@@ -315,7 +319,7 @@ function ProductEditor({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label className="text-xs text-muted-foreground">Name</Label>
-            <Input className="mt-1 bg-card" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Input aria-label="Product name" className="mt-1 bg-card" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">Slug (URL)</Label>
@@ -489,7 +493,8 @@ function ProductEditor({
           </div>
         </div>
 
-        <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || !form.name} onClick={save}>
+        {saveError&&<p role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">{saveError}</p>}
+        <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || uploading || !form.name} onClick={save}>
           {busy ? "Saving…" : editing ? "Save product" : "Create product"}
         </Button>
       </DialogContent>
