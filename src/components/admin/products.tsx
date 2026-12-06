@@ -66,6 +66,8 @@ export function ProductsTab({request=api,demo=false,canManage=true}:{request?:ty
   const latest=React.useRef(0);
   const [edit, setEdit] = React.useState<AdminProduct | null>(null);
   const [creating, setCreating] = React.useState(false);
+  const [rowBusy,setRowBusy]=React.useState(false);
+  const [rowError,setRowError]=React.useState("");
   const pageSize = 50;
 
   const load = React.useCallback(async () => {
@@ -86,6 +88,7 @@ export function ProductsTab({request=api,demo=false,canManage=true}:{request?:ty
 
   return (
     <div className="space-y-3">
+      {rowError&&<p role="alert" className="rounded border p-3 text-sm text-destructive">{rowError}</p>}
       {!canManage&&<p className="rounded border bg-card p-2 text-sm text-muted-foreground" role="status">Read-only access — contact an authorised employee to make changes.</p>}
       {!loading&&!error&&<div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Catalogue records",total],["Visible on this page",rows.filter(p=>p.isActive).length],["Hidden on this page",rows.filter(p=>!p.isActive).length],["Variants on this page",rows.reduce((n,p)=>n+p.packs.length,0)]].map(([label,value])=><div key={label} className="rd15-kpi min-w-0 rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="break-words text-xl font-semibold tabular-nums">{value}</p></div>)}</div>}
       <div className="flex flex-wrap gap-2"><select aria-label="Filter category" className="rounded border bg-card p-2 text-sm" value={category} onChange={e=>{setCategory(e.target.value);setPage(1);}}><option value="">All categories</option>{categories.map(c=><option key={c.name}>{c.name}</option>)}</select><select aria-label="Filter visibility" className="rounded border bg-card p-2 text-sm" value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="">All visibility</option><option value="active">Visible</option><option value="inactive">Hidden</option></select></div>
@@ -94,7 +97,7 @@ export function ProductsTab({request=api,demo=false,canManage=true}:{request?:ty
         setQ={value=>{setQ(value);setPage(1);}}
         placeholder="Search products…"
         extra={canManage&&
-          <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setCreating(true)}>
+          <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={rowBusy} onClick={() => setCreating(true)}>
             <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
             New product
           </Button>
@@ -146,7 +149,7 @@ export function ProductsTab({request=api,demo=false,canManage=true}:{request?:ty
                       </td>
                       <td className="px-4 py-2.5">
                         {canManage?<div className="flex justify-end gap-1">
-                          <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Edit ${p.name}`} onClick={() => setEdit(p)}>
+                          <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Edit ${p.name}`} disabled={rowBusy} onClick={() => setEdit(p)}>
                             <Pencil className="h-3.5 w-3.5" aria-hidden />
                           </Button>
                           <Button
@@ -154,8 +157,9 @@ export function ProductsTab({request=api,demo=false,canManage=true}:{request?:ty
                             variant="ghost"
                             className="h-8 w-8"
                             aria-label={p.isActive ? `Hide ${p.name}` : `Show ${p.name}`}
+                            disabled={rowBusy}
                             onClick={async () => {
-                              const { ok, data } = await request<{ error?: string }>(`/api/admin/products/${p.id}`, {
+                              if(rowBusy)return;setRowBusy(true);setRowError("");try{const { ok, data } = await request<{ error?: string }>(`/api/admin/products/${p.id}`, {
                                 method: "PATCH",
                                 headers: { "content-type": "application/json" },
                                 body: JSON.stringify({ isActive: !p.isActive }),
@@ -163,7 +167,8 @@ export function ProductsTab({request=api,demo=false,canManage=true}:{request?:ty
                               if (ok) {
                                 toast.success(p.isActive ? "Product hidden from the storefront" : "Product live again");
                                 void load();
-                              } else toast.error(data.error ?? "Failed");
+                              } else setRowError(data.error ?? "Failed");
+                              }catch{setRowError("Connection interrupted. Refresh the catalogue before retrying.");}finally{setRowBusy(false);}
                             }}
                           >
                             {p.isActive ? <EyeOff className="h-3.5 w-3.5" aria-hidden /> : <Eye className="h-3.5 w-3.5" aria-hidden />}
@@ -173,16 +178,18 @@ export function ProductsTab({request=api,demo=false,canManage=true}:{request?:ty
                             variant="ghost"
                             className="h-8 w-8 text-destructive"
                             aria-label={`Delete ${p.name}`}
+                            disabled={rowBusy}
                             onClick={async () => {
-                              if (!window.confirm(`Delete ${p.name}? Products with order history get hidden instead.`)) return;
-                              const { ok, data } = await request<{ error?: string; deactivated?: boolean }>(
+                              if (rowBusy||!window.confirm(`Delete ${p.name}? Products with stock, orders or other history are hidden instead.`)) return;
+                              setRowBusy(true);setRowError("");try{const { ok, data } = await request<{ error?: string; deactivated?: boolean }>(
                                 `/api/admin/products/${p.id}`,
                                 { method: "DELETE" }
                               );
                               if (ok) {
-                                toast.success(data.deactivated ? "Has order history — deactivated instead" : "Product deleted");
+                                toast.success(data.deactivated ? "Related records retained — product hidden instead" : "Product deleted");
                                 void load();
-                              } else toast.error(data.error ?? "Failed");
+                              } else setRowError(data.error ?? "Failed");
+                              }catch{setRowError("Connection interrupted. Refresh the catalogue before retrying.");}finally{setRowBusy(false);}
                             }}
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -268,7 +275,7 @@ function ProductEditor({
   const editing = Boolean(product);
   const [registered,setRegistered]=React.useState<{key:string;label:string;active:boolean}[]>([]);React.useEffect(()=>{if(!demo)void request<{categories:{key:string;label:string;active:boolean}[]}>("/api/admin/product-categories").then(r=>{if(r.ok)setRegistered(r.data.categories);});},[demo,request]);
   const [uploading,setUploading]=React.useState(false);
-  async function upload(file:File,additional=false){if(file.size>5*1024*1024){toast.error("Image must be under 5 MB");return;}setUploading(true);try{const photo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});const {ok,data}=await request<{url:string;error?:string}>("/api/admin/catalogue-media",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({photo})});if(!ok)throw Error(data.error??"Upload failed");setForm(f=>additional?{...f,gallery:f.gallery.includes(data.url)||f.image===data.url?f.gallery:[...f.gallery,data.url].slice(0,7)}:{...f,image:data.url,gallery:f.gallery.filter(x=>x!==data.url)});toast.success("Photo uploaded; save the product to publish");}catch(e){toast.error((e as Error).message);}finally{setUploading(false);}}
+  async function upload(file:File,additional=false){if(uploading||busy)return;setSaveError("");if(file.size>5*1024*1024){setSaveError("Image must be under 5 MB");return;}setUploading(true);try{const photo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});const {ok,data}=await request<{url:string;error?:string}>("/api/admin/catalogue-media",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({photo})});if(!ok)throw Error(data.error??"Upload failed");setForm(f=>additional?{...f,gallery:f.gallery.includes(data.url)||f.image===data.url?f.gallery:[...f.gallery,data.url].slice(0,7)}:{...f,image:data.url,gallery:f.gallery.filter(x=>x!==data.url)});toast.success("Photo uploaded; save the product to publish");}catch(e){setSaveError((e as Error).message);}finally{setUploading(false);}}
 
   const setPack = (idx: number, patch: Partial<Pack>) =>
     setForm((f) => ({
@@ -337,10 +344,10 @@ function ProductEditor({
             {demo||!registered.length?<Input className="mt-1 bg-card" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}/>:<select aria-label="Product category" className="mt-1 w-full rounded border bg-card p-2 text-sm" value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{!registered.some(c=>c.key===form.category)&&<option value={form.category}>{form.category}</option>}{registered.filter(c=>c.active||c.key===form.category).map(c=><option key={c.key} value={c.key}>{c.label}{!c.active?" (archived)":""}</option>)}</select>}
           </div>
           <div>
-            <Label className="text-xs text-muted-foreground">Product photograph</Label><Input aria-label="Upload product photograph" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);}}/><p className="text-xs text-muted-foreground">{uploading?"Uploading…":"JPG, PNG or WebP · up to 5 MB"}</p>
+            <Label className="text-xs text-muted-foreground">Product photograph</Label><Input aria-label="Upload product photograph" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading||busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.target.value="";}}/><p className="text-xs text-muted-foreground">{uploading?"Uploading…":"JPG, PNG or WebP · up to 5 MB"}</p>
             <div className="mt-2 flex items-center gap-3 rounded-lg border p-2"><img src={form.image} alt="Current product photograph" className="h-20 w-20 shrink-0 rounded-md bg-card object-contain"/><p className="text-xs text-muted-foreground">Current image. Choose a new photograph only to replace it.</p></div>{demo&&<Input aria-label="Image path" className="mt-1 bg-card" value={form.image} onChange={e=>setForm({...form,image:e.target.value})}/>}
           </div>
-          {!demo&&<div className="sm:col-span-2 space-y-2 rounded border p-3"><Label>Additional product images ({form.gallery.length}/7)</Label><Input aria-label="Upload additional product image" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading||form.gallery.length>=7} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file,true);e.target.value="";}}/><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{form.gallery.map((url,i)=><div key={url} className="space-y-1 rounded border p-1"><img src={url} alt={"Gallery image "+(i+1)} className="aspect-square w-full object-contain"/><Button size="sm" variant="outline" onClick={()=>setForm(f=>({...f,image:url,gallery:f.gallery.map(v=>v===url?f.image:v)}))}>Set primary</Button><Button size="sm" variant="ghost" onClick={()=>setForm(f=>({...f,gallery:f.gallery.filter(v=>v!==url)}))}>Remove</Button><Button size="sm" variant="ghost" disabled={i===0} onClick={()=>setForm(f=>{const g=[...f.gallery];[g[i-1],g[i]]=[g[i],g[i-1]];return {...f,gallery:g};})}>Move up</Button></div>)}</div></div>}
+          {!demo&&<div className="sm:col-span-2 space-y-2 rounded border p-3"><Label>Additional product images ({form.gallery.length}/7)</Label><Input aria-label="Upload additional product image" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||uploading||form.gallery.length>=7} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file,true);e.target.value="";}}/><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{form.gallery.map((url,i)=><div key={url} className="space-y-1 rounded border p-1"><img src={url} alt={"Gallery image "+(i+1)} className="aspect-square w-full object-contain"/><Button size="sm" variant="outline" onClick={()=>setForm(f=>({...f,image:url,gallery:f.gallery.map(v=>v===url?f.image:v)}))}>Set primary</Button><Button size="sm" variant="ghost" onClick={()=>setForm(f=>({...f,gallery:f.gallery.filter(v=>v!==url)}))}>Remove</Button><Button size="sm" variant="ghost" disabled={i===0} onClick={()=>setForm(f=>{const g=[...f.gallery];[g[i-1],g[i]]=[g[i],g[i-1]];return {...f,gallery:g};})}>Move up</Button></div>)}</div></div>}
           <div className="sm:col-span-2">
             <Label className="text-xs text-muted-foreground">Tagline</Label>
             <Input className="mt-1 bg-card" value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} />

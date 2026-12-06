@@ -126,6 +126,8 @@ const patchSchema = z.object({
   batchId: z.string().min(1),
   action: z.enum(["adjust", "recall", "quarantine", "reactivate"]),
   delta: z.number().int().min(-100000).max(100000).optional(),
+  expectedQty:z.number().int().min(0).optional(),
+  expectedStatus:z.enum(["active","depleted","quarantined","recalled"]).optional(),
   reason:z.enum(["count_correction","damage","write_off"]).optional(), // adjust: signed quantity correction
   note: z.string().trim().max(300).optional(),
 });
@@ -145,7 +147,9 @@ export async function PATCH(req: Request) {
         return json({ error: "Provide a non-zero quantity adjustment" }, 400);
       if(!input.reason||!input.note||input.note.length<3)return json({error:"Adjustment reason and evidence are required"},400);
       if(input.delta>0&&input.reason!=="count_correction")return json({error:"Damage and write-off must reduce stock"},400);
+      if((input.expectedQty!==undefined&&input.expectedQty!==batch.qty)||(input.expectedStatus!==undefined&&input.expectedStatus!==batch.status))return json({error:"Stock changed since the form opened. Close, refresh and review the current quantity."},409);
       const newQty = batch.qty + input.delta;
+      if(newQty>100000)return json({error:"Batch quantity cannot exceed 100,000 units"},400);
       if (newQty < 0)
         return json({ error: `Adjustment would make stock negative (current ${batch.qty})` }, 400);
       const updated = await db.$transaction(async tx=>{

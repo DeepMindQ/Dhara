@@ -418,6 +418,46 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
   assert.equal((await db.productBatch.findUniqueOrThrow({where:{batchCode:"QA-ADMIN-FORM-LOT"}})).qty,12);await shot(p,"admin-real-stock-save");
   await go(p,"Product catalogue");await p.getByRole("button",{name:"Edit QA Admin form oil",exact:true}).click();await shot(p,"admin-product-editor-desktop");await p.keyboard.press("Escape");await p.getByRole("dialog").waitFor({state:"hidden"});
  },p);
+ await step("ADM02 actual stock adjustment, quarantine and reactivation",async()=>{
+  const lot=await db.productBatch.findUniqueOrThrow({where:{batchCode:"QA-ADMIN-FORM-LOT"}});
+  await go(p,"Inventory & batches");const row=()=>p.getByRole("row").filter({has:p.getByText(lot.batchCode,{exact:true})});
+  await row().getByRole("button",{name:"Increase "+lot.batchCode+" quantity",exact:true}).click();
+  let d=p.getByRole("dialog");await d.getByLabel("Quantity change",{exact:true}).fill("3");await d.getByLabel("Stock count evidence").fill("QA physical count 15 packs");
+  let saved=p.waitForResponse(r=>r.url().endsWith("/api/admin/batches")&&r.request().method()==="PATCH");
+  await d.getByRole("button",{name:"Save adjustment",exact:true}).click();assert.equal((await saved).status(),200);await d.waitFor({state:"hidden"});
+  assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:lot.id}})).qty,15);
+  await row().getByRole("button",{name:"Decrease "+lot.batchCode+" quantity",exact:true}).click();d=p.getByRole("dialog");
+  await d.getByLabel("Quantity change",{exact:true}).fill("-2");await d.getByLabel("Adjustment reason",{exact:true}).selectOption("damage");await d.getByLabel("Stock count evidence").fill("QA two damaged packs");
+  saved=p.waitForResponse(r=>r.url().endsWith("/api/admin/batches")&&r.request().method()==="PATCH");await d.getByRole("button",{name:"Save adjustment"}).click();assert.equal((await saved).status(),200);await d.waitFor({state:"hidden"});assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:lot.id}})).qty,13);
+  assert.equal((await p.request.patch(base+"/api/admin/batches",{data:{batchId:lot.id,action:"adjust",delta:1,reason:"count_correction",note:"QA stale form",expectedQty:12}})).status(),409);
+  for(const [label,state] of [["Quarantine","quarantined"],["Reactivate","active"]]){
+   p.once("dialog",x=>x.accept());saved=p.waitForResponse(r=>r.url().endsWith("/api/admin/batches")&&r.request().method()==="PATCH");
+   await row().getByRole("button",{name:label,exact:true}).click();assert.equal((await saved).status(),200);assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:lot.id}})).status,state);
+  }
+  await p.reload();await go(p,"Inventory & batches");await row().waitFor();assert.equal((await db.stockMovement.findMany({where:{batchId:lot.id}})).reduce((n,m)=>n+m.delta,0),13);
+  await shot(p,"adm02-online-stock-adjusted");
+ },p);
+ await step("ADM02 actual photo upload, gallery persistence and product visibility",async()=>{
+  const prod=await db.product.findUniqueOrThrow({where:{slug:"qa-admin-form-oil"}});
+  await go(p,"Product catalogue");await p.getByRole("button",{name:"Edit QA Admin form oil",exact:true}).click();let d=p.getByRole("dialog");
+  const sharp=(await import("sharp")).default;
+  for(const [label,color] of [["Upload product photograph","#d4b070"],["Upload additional product image","#47764c"]]){
+   const buffer=await sharp({create:{width:64,height:64,channels:3,background:color}}).png().toBuffer();
+   const upload=p.waitForResponse(r=>r.url().endsWith("/api/admin/catalogue-media")&&r.request().method()==="POST");
+   await d.getByLabel(label,{exact:true}).setInputFiles({name:"qa-product.png",mimeType:"image/png",buffer});assert.equal((await upload).status(),201);
+   await d.getByRole("button",{name:"Save product",exact:true}).waitFor();
+   await p.waitForFunction(()=>!document.querySelector('[role=dialog]')?.textContent.includes("Uploading…"));
+  }
+  await d.getByRole("img",{name:"Gallery image 1",exact:true}).waitFor();
+  const save=p.waitForResponse(r=>r.url().endsWith("/api/admin/products/"+prod.id)&&r.request().method()==="PATCH");
+  await d.getByRole("button",{name:"Save product",exact:true}).click();assert.equal((await save).status(),200);await d.waitFor({state:"hidden"});
+  const saved=await db.product.findUniqueOrThrow({where:{id:prod.id}});assert.ok(saved.image.startsWith("/api/catalogue-media/"));assert.equal(saved.gallery.length,1);
+  assert.equal((await p.request.get(base+saved.image)).status(),200);assert.equal((await cp.request.get(base+saved.image)).status(),404);
+  const show=p.waitForResponse(r=>r.url().endsWith("/api/admin/products/"+prod.id)&&r.request().method()==="PATCH");await p.getByRole("button",{name:"Show QA Admin form oil",exact:true}).click();assert.equal((await show).status(),200);
+  assert.equal((await cp.request.get(base+saved.image)).status(),200);
+  const hide=p.waitForResponse(r=>r.url().endsWith("/api/admin/products/"+prod.id)&&r.request().method()==="PATCH");await p.getByRole("button",{name:"Hide QA Admin form oil",exact:true}).click();assert.equal((await hide).status(),200);assert.equal((await cp.request.get(base+saved.image)).status(),404);
+  await p.reload();await go(p,"Product catalogue");await p.getByRole("button",{name:"Edit QA Admin form oil",exact:true}).click();d=p.getByRole("dialog");await d.getByRole("img",{name:"Gallery image 1",exact:true}).waitFor();assert.equal(await d.getByRole("img",{name:"Current product photograph"}).getAttribute("src"),saved.image);await shot(p,"adm02-gallery-persisted");await p.keyboard.press("Escape");
+ },p);
  await step("16-admin mobile navigation",async()=>{await p.setViewportSize({width:390,height:844});await p.getByRole("button",{name:"Open navigation"}).click();await nav(p).getByLabel("Find workspace",{exact:true}).fill("Overview");await nav(p).getByRole("button",{name:"Overview",exact:true}).click();await p.getByText("Reporting period",{exact:true}).waitFor();await fit(p);await shot(p,"admin-mobile");},p);
  await step("16a-live product CRUD and fresh storefront SEO",async()=>{const api=p.request;const created=await api.post(base+"/api/admin/products",{data:{name:"QA new product",slug:"qa-new-product",category:"oils",packs:[{id:"p1",label:"1 L",price:125.17}]}});assert.equal(created.status(),201);const product=(await created.json()).product;const path=base+"/api/admin/products/"+product.id;assert.equal((await api.get(path)).status(),200);const listing=await api.get(base+"/api/admin/products?q=QA%20NEW%20PRODUCT");assert.equal(listing.status(),200);const listed=(await listing.json()).products.find(p=>p.id===product.id);assert.equal(listed.stockByPack.p1,0);assert.equal((await api.get(base+"/api/admin/products?page=NaN")).status(),400);assert.equal((await api.get(base+"/api/admin/products?pageSize=1000")).status(),400);assert.equal((await api.get(base+"/products/"+product.slug)).status(),200);assert.ok((await api.get(base+"/sitemap.xml").then(r=>r.text())).includes("/products/"+product.slug));assert.equal((await api.patch(path,{data:{packs:[{id:"p1",label:"1 L",price:150.23}]}})).status(),200);assert.ok((await api.get(base+"/products/"+product.slug).then(r=>r.text())).includes("150.23"));assert.equal((await api.patch(path,{data:{isActive:false}})).status(),200);assert.equal((await api.get(base+"/products/"+product.slug)).status(),404);assert.ok(!(await api.get(base+"/sitemap.xml").then(r=>r.text())).includes("/products/"+product.slug));assert.equal((await api.delete(path)).status(),200);assert.equal((await api.get(path)).status(),404);},p);
  await step("16b-coupon CRUD validation and settings propagation",async()=>{const api=p.request,root=base+"/api/admin/coupons";const data={code:"QABROWSER",kind:"pct",value:10};assert.equal((await api.post(root,{data:{...data,value:101}})).status(),400);assert.equal((await api.post(root,{data:{...data,validFrom:"2026-02-30"}})).status(),400);const res=await api.post(root,{data});assert.equal(res.status(),201);const coupon=(await res.json()).coupon;assert.equal((await api.post(root,{data})).status(),409);assert.equal((await api.patch(root+"?id="+coupon.id,{data:{value:20}})).status(),200);assert.equal(await db.auditLog.count({where:{entityId:coupon.id,action:{in:["coupon.create","coupon.update"]}}}),2);assert.equal((await api.get(base+"/api/coupons?code=QABROWSER&subtotal=100.17").then(r=>r.json())).discount,20.03);assert.equal((await api.delete(root+"?id="+coupon.id)).status(),200);assert.equal((await api.get(base+"/api/coupons?code=QABROWSER&subtotal=100.17").then(r=>r.json())).valid,false);assert.equal((await api.patch(base+"/api/admin/settings",{data:{shippingFee:79,codEnabled:false}})).status(),200);const config=await api.get(base+"/api/store/checkout-config").then(r=>r.json());assert.equal(config.shippingFee,79);assert.equal(config.codEnabled,false);assert.equal((await api.patch(base+"/api/admin/settings",{data:{shippingFee:59,codEnabled:true}})).status(),200);},p);

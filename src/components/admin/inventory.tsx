@@ -99,6 +99,11 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
   const [creating, setCreating] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [delta, setDelta] = React.useState<Record<string, string>>({});
+  const [adjustment,setAdjustment]=React.useState<{batch:BatchRow;amount:number}|null>(null);
+  const [adjustReason,setAdjustReason]=React.useState("count_correction");
+  const [adjustNote,setAdjustNote]=React.useState("");
+  const [mutationError,setMutationError]=React.useState("");
+  const [affectedError,setAffectedError]=React.useState("");
   const [recallOpen, setRecallOpen] = React.useState<BatchRow | null>(null);
   const [recallNote, setRecallNote] = React.useState("");
   const [recallBusy, setRecallBusy] = React.useState(false);
@@ -121,16 +126,17 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
   React.useEffect(() => {
     if (!expanded || affected[expanded]) return;
     let cancelled = false;
-    setAffectedBusy(expanded);
+    setAffectedBusy(expanded);setAffectedError("");
     void (async () => {
-      const { data } = await api<{ affected?: AffectedLine[] }>("/api/admin/batches", {
+      try{const { ok,data } = await api<{ affected?: AffectedLine[] }>("/api/admin/batches", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ batchId: expanded }),
       });
       if (cancelled) return;
-      setAffected((m) => ({ ...m, [expanded]: data.affected ?? [] }));
-      setAffectedBusy(null);
+      if(!ok||!Array.isArray(data.affected))throw Error("Affected orders could not be loaded. Close and reopen this row to retry.");
+      setAffected((m) => ({ ...m, [expanded]: data.affected! }));
+      }catch(e){if(!cancelled)setAffectedError((e as Error).message);}finally{if(!cancelled)setAffectedBusy(null);}
     })();
     return () => {
       cancelled = true;
@@ -141,45 +147,49 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
 
   const rowDelta = (b: BatchRow) => Math.max(1, Number(delta[b.id] ?? "1") || 1);
 
-  const adjust = async (b: BatchRow, amount: number) => {
-    const reason=window.prompt(amount<0?"Reason: count_correction, damage or write_off":"Reason: count_correction","count_correction");
-    if(!reason)return;
-    const note=window.prompt("Enter stock count / damage evidence");if(!note||note.trim().length<3)return;
+  const adjust = (b:BatchRow,amount:number)=>{setMutationError("");setAdjustReason("count_correction");setAdjustNote("");setAdjustment({batch:b,amount});};
+  const saveAdjustment = async()=>{
+    if(!adjustment||busyId)return;
+    const {batch:b,amount}=adjustment;
+    setMutationError("");
+    if(!Number.isSafeInteger(amount)||!amount||Math.abs(amount)>100000||b.qty+amount<0||b.qty+amount>100000){setMutationError("Enter a whole-number adjustment resulting in 0–100,000 units.");return;}
+    if(adjustNote.trim().length<3){setMutationError("Enter the physical count or damage evidence.");return;}
     setBusyId(b.id);
+    try{
     const { ok, data } = await api<{ error?: string; batch?: { qty: number } }>("/api/admin/batches", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ batchId: b.id, action: "adjust", delta: amount,reason,note }),
+      body: JSON.stringify({ batchId: b.id, action: "adjust", delta: amount,reason:adjustReason,note:adjustNote.trim(),expectedQty:b.qty,expectedStatus:b.status }),
     });
-    setBusyId(null);
     if (ok) {
       toast.success(`${b.batchCode}: ${amount > 0 ? "+" : ""}${amount} → ${data.batch?.qty ?? "?"} units`);
-      void load();
-    } else toast.error(data.error ?? "Adjustment failed");
+      setAdjustment(null);void load();
+    } else setMutationError(data.error ?? "Adjustment failed");
+    }catch{setMutationError("Connection interrupted. Close and refresh stock before retrying to prevent duplicate adjustments.");}finally{setBusyId(null);}
   };
 
   const toggleAffected = (b: BatchRow) => {
-    setExpanded((cur) => (cur === b.id ? null : b.id));
+    setAffectedError("");setExpanded((cur) => (cur === b.id ? null : b.id));
   };
 
   const act = async (b: BatchRow, action: "quarantine" | "reactivate") => {
-    setBusyId(b.id);
-    const { ok, data } = await api<{ error?: string }>("/api/admin/batches", {
+    if(busyId)return;setMutationError("");setBusyId(b.id);
+    try{const { ok, data } = await api<{ error?: string }>("/api/admin/batches", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ batchId: b.id, action }),
     });
-    setBusyId(null);
     if (ok) {
       toast.success(`${b.batchCode} → ${action === "quarantine" ? "quarantined" : "active"}`);
       void load();
-    } else toast.error(data.error ?? "Failed");
+    } else setMutationError(data.error ?? "Failed");
+    }catch{setMutationError("Connection interrupted. Refresh the batch register before retrying.");}finally{setBusyId(null);}
   };
 
   const doRecall = async () => {
-    if (!recallOpen) return;
-    setRecallBusy(true);
-    const { ok, data } = await api<{ error?: string; affectedOrders?: number }>("/api/admin/batches", {
+    if (!recallOpen||recallBusy) return;
+    setMutationError("");setRecallBusy(true);
+    try{const { ok, data } = await api<{ error?: string; affectedOrders?: number }>("/api/admin/batches", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -188,14 +198,15 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
         note: recallNote.trim() || undefined,
       }),
     });
-    setRecallBusy(false);
     if (ok) {
       toast.success(`Recalled — ${data.affectedOrders ?? 0} orders affected`);
+      setAffected(m=>{const next={...m};delete next[recallOpen.id];return next;});
       setExpanded(recallOpen.id);
       setRecallOpen(null);
       setRecallNote("");
       void load();
-    } else toast.error(data.error ?? "Recall failed");
+    } else setMutationError(data.error ?? "Recall failed");
+    }catch{setMutationError("Connection interrupted. Refresh the batch register before retrying.");}finally{setRecallBusy(false);}
   };
 
   return (
@@ -224,6 +235,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
         quarantined, recalled or near-expiry batches — only active ones with shelf life left.
       </p>
 
+      {mutationError&&!adjustment&&!recallOpen&&<p role="alert" className="rounded border p-3 text-sm text-destructive">{mutationError}</p>}
       {error?<div role="alert" className="rounded border p-4">Batch register unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>:loading ? (
         <Loading />
       ) : (
@@ -289,7 +301,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
                             variant="ghost"
                             className="h-7 w-7"
                             aria-label={`Decrease ${b.batchCode} quantity`}
-                            disabled={busyId === b.id}
+                            disabled={!!busyId}
                             onClick={() => void adjust(b, -rowDelta(b))}
                           >
                             <Minus className="h-3.5 w-3.5" aria-hidden />
@@ -308,7 +320,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
                             variant="ghost"
                             className="h-7 w-7"
                             aria-label={`Increase ${b.batchCode} quantity`}
-                            disabled={busyId === b.id}
+                            disabled={!!busyId}
                             onClick={() => void adjust(b, rowDelta(b))}
                           >
                             <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -319,9 +331,9 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
                                 size="sm"
                                 variant="ghost"
                                 className="h-7 rounded-full px-2 text-destructive hover:text-destructive"
-                                disabled={busyId === b.id}
+                                disabled={!!busyId}
                                 onClick={() => {
-                                  setRecallNote("");
+                                  setMutationError("");setRecallNote("");
                                   setRecallOpen(b);
                                 }}
                               >
@@ -332,7 +344,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
                                 size="sm"
                                 variant="ghost"
                                 className="h-7 rounded-full px-2 text-gold-dark"
-                                disabled={busyId === b.id}
+                                disabled={!!busyId}
                                 onClick={() =>
                                   confirm(
                                     `Quarantine batch ${b.batchCode}? It stops being sold immediately (units stay on the lot).`,
@@ -350,7 +362,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
                               size="sm"
                               variant="ghost"
                               className="h-7 rounded-full px-2 text-leaf-dark"
-                              disabled={busyId === b.id}
+                              disabled={!!busyId}
                               onClick={() =>
                                 confirm(
                                   `Reactivate batch ${b.batchCode}? It becomes sellable again if shelf life remains.`,
@@ -384,7 +396,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
                           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                             Orders that received batch {b.batchCode}
                           </p>
-                          {affectedBusy === b.id ? (
+                          {affectedError?<p role="alert">{affectedError}</p>:affectedBusy === b.id ? (
                             <Loading />
                           ) : (affected[b.id] ?? []).length === 0 ? (
                             <p className="text-sm text-muted-foreground">
@@ -434,8 +446,9 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
         />
       )}
 
+      {canManage&&adjustment&&<Dialog open onOpenChange={o=>{if(!o&&!busyId){setAdjustment(null);setMutationError("");}}}><DialogContent className="rd15-editor max-w-md rounded-xl bg-background" showCloseButton={!busyId}><DialogHeader><DialogTitle>Adjust online stock</DialogTitle></DialogHeader><p className="text-sm">{adjustment.batch.productName} · {adjustment.batch.packLabel} · {adjustment.batch.batchCode}</p><div className="grid grid-cols-2 gap-2 rounded border p-3 text-sm"><div>Current units<strong className="block text-xl">{adjustment.batch.qty}</strong></div><div>After adjustment<strong className="block text-xl">{adjustment.batch.qty+adjustment.amount}</strong></div></div><label className="block text-sm">Quantity change<Input aria-label="Quantity change" type="number" step="1" value={adjustment.amount} disabled={!!busyId} onChange={e=>setAdjustment({...adjustment,amount:Number(e.target.value)})}/></label><label className="block text-sm">Adjustment reason<select aria-label="Adjustment reason" className="mt-1 w-full rounded border bg-card p-2" value={adjustReason} disabled={!!busyId} onChange={e=>setAdjustReason(e.target.value)}><option value="count_correction">Physical stock correction</option>{adjustment.amount<0&&<><option value="damage">Damaged packs</option><option value="write_off">Write-off</option></>}</select></label><label className="block text-sm">Stock count / evidence<Textarea aria-label="Stock count evidence" maxLength={300} value={adjustNote} disabled={!!busyId} onChange={e=>setAdjustNote(e.target.value)}/></label>{mutationError&&<p role="alert" className="text-sm text-destructive">{mutationError}</p>}<div className="flex justify-end gap-2"><Button variant="outline" disabled={!!busyId} onClick={()=>{setAdjustment(null);setMutationError("");}}>Cancel</Button><Button disabled={!!busyId} onClick={()=>void saveAdjustment()}>{busyId?"Saving…":"Save adjustment"}</Button></div></DialogContent></Dialog>}
       {canManage && recallOpen && (
-        <Dialog open onOpenChange={(o) => !o && setRecallOpen(null)}>
+        <Dialog open onOpenChange={(o) => {if(!o&&!recallBusy)setRecallOpen(null);}}>
           <DialogContent className="rd15-editor max-w-md rounded-2xl bg-background">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 font-display text-lg text-forest">
@@ -446,11 +459,11 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
             <div className="space-y-3 text-sm">
               <p className="rounded-xl border border-border/70 bg-secondary/30 p-3 text-forest/85">
                 {recallOpen.productName} · {recallOpen.packLabel} · {recallOpen.qty} units. Recalling stops
-                all sales of this lot immediately; affected customers are notified with a recall email.
+                all sales of this lot immediately; affected registered customers receive an account notification.
               </p>
               <div>
                 <Label htmlFor="recall-note" className="text-xs text-muted-foreground">
-                  Reason / note (sent to customers, kept on the batch)
+                  Reason / note (kept on the batch)
                 </Label>
                 <Textarea
                   id="recall-note"
@@ -461,6 +474,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
                   placeholder="e.g. quality deviation detected in this lot"
                 />
               </div>
+              {mutationError&&<p role="alert" className="text-sm text-destructive">{mutationError}</p>}
               <div className="flex gap-2">
                 <Button
                   variant="outline"
