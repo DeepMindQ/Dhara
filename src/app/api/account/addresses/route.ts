@@ -12,7 +12,7 @@ const addressSchema = z.object({
   line2: z.string().trim().max(200).optional().or(z.literal("")),
   city: z.string().trim().min(2).max(60),
   state: z.string().trim().max(60).optional().or(z.literal("")),
-  pincode: z.string().trim().regex(/^\d{6}$/),
+  pincode: z.string().trim().regex(/^[1-9]\d{5}$/),
   isDefault: z.boolean().default(false),
 });
 

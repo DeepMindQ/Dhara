@@ -23,6 +23,7 @@ type Pack = {
   perUnit?: string;
   sku?: string;
   mrp?: number;
+  costText?:string;
 };
 
 type AdminProduct = {
@@ -42,6 +43,8 @@ type AdminProduct = {
   taxRate: number;
   sortOrder: number;
   packs: Pack[];
+  stockByPack?:Record<string,number>;
+  costByPack?:Record<string,number|null>;
   ingredients?: string | null;
   allergens?: string | null;
   storageNote?: string | null;
@@ -59,32 +62,35 @@ export function ProductsTab({request=api,demo=false}:{request?:typeof api;demo?:
   const [q, setQ] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
+  const [error,setError]=React.useState(false);
+  const latest=React.useRef(0);
   const [edit, setEdit] = React.useState<AdminProduct | null>(null);
   const [creating, setCreating] = React.useState(false);
   const pageSize = 50;
 
   const load = React.useCallback(async () => {
-    setLoading(true);
-    const { data } = await request<{ products: AdminProduct[]; total: number;categories:{name:string;count:number}[] }>(
-      `/api/admin/products?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}&category=${encodeURIComponent(category)}&active=${active}`
-    );
-    setRows(data.products ?? []);setCategories(data.categories??[]);
-    setTotal(data.total ?? 0);
-    setLoading(false);
+    const seq=++latest.current;
+    setLoading(true);setError(false);
+    try{
+      const {ok,data}=await request<{products:AdminProduct[];total:number;categories:{name:string;count:number}[]}>(`/api/admin/products?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}&category=${encodeURIComponent(category)}&active=${active}`);
+      if(seq!==latest.current)return;
+      if(!ok||!Array.isArray(data.products))throw Error("Unavailable");
+      setRows(data.products);setCategories(data.categories??[]);setTotal(data.total??0);
+    }catch{if(seq===latest.current)setError(true);}finally{if(seq===latest.current)setLoading(false);}
   }, [q, page,category,active,request]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
-    return () => window.clearTimeout(t);
+    return () => {window.clearTimeout(t);latest.current++;};
   }, [load, q]);
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Catalogue records",total],["Visible on this page",rows.filter(p=>p.isActive).length],["Hidden on this page",rows.filter(p=>!p.isActive).length],["Variants on this page",rows.reduce((n,p)=>n+p.packs.length,0)]].map(([label,value])=><div key={label} className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-semibold tabular-nums">{value}</p></div>)}</div>
+      {!loading&&!error&&<div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Catalogue records",total],["Visible on this page",rows.filter(p=>p.isActive).length],["Hidden on this page",rows.filter(p=>!p.isActive).length],["Variants on this page",rows.reduce((n,p)=>n+p.packs.length,0)]].map(([label,value])=><div key={label} className="rd15-kpi min-w-0 rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="break-words text-xl font-semibold tabular-nums">{value}</p></div>)}</div>}
       <div className="flex flex-wrap gap-2"><select aria-label="Filter category" className="rounded border bg-card p-2 text-sm" value={category} onChange={e=>{setCategory(e.target.value);setPage(1);}}><option value="">All categories</option>{categories.map(c=><option key={c.name}>{c.name}</option>)}</select><select aria-label="Filter visibility" className="rounded border bg-card p-2 text-sm" value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="">All visibility</option><option value="active">Visible</option><option value="inactive">Hidden</option></select></div>
       <Toolbar
         q={q}
-        setQ={setQ}
+        setQ={value=>{setQ(value);setPage(1);}}
         placeholder="Search products…"
         extra={
           <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setCreating(true)}>
@@ -94,11 +100,11 @@ export function ProductsTab({request=api,demo=false}:{request?:typeof api;demo?:
         }
       />
 
-      {loading ? (
+      {error ? <div role="alert" className="rounded-xl border p-6"><p>Catalogue data could not be loaded. No figures are available.</p><Button variant="outline" onClick={()=>void load()} className="mt-2">Retry</Button></div> : loading ? (
         <Loading />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+          <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
             <table className="w-full min-w-[680px] text-sm">
               <thead>
                 <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -118,15 +124,14 @@ export function ProductsTab({request=api,demo=false}:{request?:typeof api;demo?:
                   rows.map((p) => (
                     <tr key={p.id} className="border-b border-border/40 last:border-0">
                       <td className="px-4 py-2.5">
-                        <p className="font-semibold text-forest">{p.name}</p>
-                        <p className="text-xs text-muted-foreground">{p.slug}</p>
+                        <div className="flex items-center gap-3"><img src={p.image} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg border object-contain"/><div><p className="font-semibold text-forest">{p.name}</p><p className="text-xs text-muted-foreground">{p.slug}</p></div></div>
                       </td>
                       <td className="px-4 py-2.5 text-forest/80">{p.category}</td>
                       <td className="px-4 py-2.5">
                         <span className="text-xs text-forest/80">
                           {p.packs.map((pk) => `${pk.label} · ${pk.sku ?? "—"}`).join(" | ")}
                         </span>
-                        <p className="text-[0.65rem] text-muted-foreground">Stock: manage via Inventory tab</p>
+                        <div className="mt-1 flex flex-wrap gap-1">{p.packs.map(pk=>{const stock=p.stockByPack?.[pk.id];return <span key={pk.id} className={"rounded border px-1.5 py-0.5 text-[10px] "+(stock===undefined?"text-muted-foreground":stock===0?"text-destructive":"text-leaf-dark")}>{pk.label}: {stock===undefined?"Not available":stock+" sellable"}</span>;})}</div><p className="mt-1 text-[0.65rem] text-muted-foreground">Eligible batch stock · manage in Inventory</p>
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums">{p.packs.length?rupees(Math.min(...p.packs.map(pk=>pk.price)))+(p.packs.length>1?" – "+rupees(Math.max(...p.packs.map(pk=>pk.price))):""):"—"}</td><td className="px-4 py-2.5 text-right tabular-nums text-forest/80">{p.taxRate}%</td>
                       <td className="px-4 py-2.5">
@@ -243,7 +248,7 @@ function ProductEditor({
     netQty: product?.netQty ?? "",
     hsnCode: product?.hsnCode ?? "",
     fssaiLicence: product?.fssaiLicence ?? "",
-    packs: (product?.packs ?? [{ id: "1l", label: "1 Litre", sub: "1 L", price: 400 }]) as Pack[],
+    packs: (product?.packs ?? [{ id: "1l", label: "1 Litre", sub: "1 L", price: 400 }]).map(pk=>({...pk,costText:product?.costByPack?.[pk.id]!=null?(product.costByPack[pk.id]!/100).toFixed(2):undefined})) as Pack[],
   });
   const [busy, setBusy] = React.useState(false);
   // Auto-expand the compliance section when the product already carries label data.
@@ -270,7 +275,10 @@ function ProductEditor({
     }));
 
   const save = async () => {
+    if(busy||uploading)return;
+    if(form.packs.some(p=>p.costText!==undefined&&p.costText!==""&&(!/^\d+(\.\d{1,2})?$/.test(p.costText)||Number(p.costText)>100000))){toast.error("Enter a valid pack cost with at most two decimal places");return;}
     setBusy(true);
+    try{
     const url = editing ? `/api/admin/products/${product!.id}` : "/api/admin/products";
     const { ok, data } = await request<{ error?: string }>(url, {
       method: editing ? "PATCH" : "POST",
@@ -280,23 +288,24 @@ function ProductEditor({
         slug: form.slug || undefined,
         packs: form.packs.map((p) => ({
           ...p,
+          ...(p.costText!==undefined?{costPaise:p.costText===""?null:Math.round(Number(p.costText)*100)}:{}),
           price: Number(p.price),
           mrp: p.mrp ? Number(p.mrp) : undefined,
         })),
       }),
     });
-    setBusy(false);
     if (ok) {
       toast.success(editing ? (demo?"Sample product saved":"Product saved — storefront updated") : "Product created");
       onSaved();
     } else {
       toast.error(data.error ?? "Could not save the product");
     }
+    }catch{toast.error("Connection interrupted. Refresh the catalogue before retrying to check whether the change was saved.");}finally{setBusy(false);}
   };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl bg-background">
+      <DialogContent className="rd15-editor max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl bg-background">
         <DialogHeader>
           <DialogTitle className="font-display text-xl text-forest">
             {editing ? `Edit — ${product!.name}` : "New product"}
@@ -352,7 +361,7 @@ function ProductEditor({
           {/* variants / packs */}
           <div className="sm:col-span-2">
             <div className="mb-1.5 flex items-center justify-between">
-              <Label className="text-xs text-muted-foreground">Variants (SKU · price · MRP)</Label>
+              <Label className="text-xs text-muted-foreground">Packs (SKU · selling price · MRP · cost)</Label>
               <Button
                 size="sm"
                 variant="outline"
@@ -370,13 +379,14 @@ function ProductEditor({
             </div>
             <div className="space-y-2">
               {form.packs.map((pk, i) => (
-                <div key={i} className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-secondary/30 p-2.5 sm:grid-cols-5">
+                <div key={i} className="rd15-variant-grid grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-secondary/30 p-2.5 sm:grid-cols-3">
                   <div className="col-span-2 sm:col-span-1">
                     <Input className="h-8 bg-card" placeholder="Label" value={pk.label} onChange={(e) => setPack(i, { label: e.target.value })} aria-label="Variant label" />
                   </div>
                   <Input className="h-8 bg-card" placeholder="SKU" value={pk.sku ?? ""} onChange={(e) => setPack(i, { sku: e.target.value })} aria-label="SKU" />
                   <Input className="h-8 bg-card" type="number" step="0.01" min="0.01" placeholder="₹" value={pk.price} onChange={(e) => setPack(i, { price: Number(e.target.value) })} aria-label="Selling price" />
                   <Input className="h-8 bg-card" type="number" placeholder="MRP" value={pk.mrp ?? ""} onChange={(e) => setPack(i, { mrp: e.target.value ? Number(e.target.value) : undefined })} aria-label="MRP" />
+                  <Input className="h-8 bg-card" inputMode="decimal" placeholder="Cost ₹" value={pk.costText??""} onChange={e=>setPack(i,{costText:e.target.value})} aria-label="Cost per pack (₹)" />
                   <Button
                     size="icon"
                     variant="ghost"

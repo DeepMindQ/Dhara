@@ -133,17 +133,17 @@ export function Toolbar({
   extra?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="rd15-filter-panel flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
       <Input
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder={placeholder}
-        className="h-9 w-full max-w-56 rounded-full bg-card text-sm"
+        className="h-10 w-full sm:max-w-72 rounded-md bg-card text-sm"
         aria-label={placeholder}
       />
       {statuses && setStatus && (
         <Select value={status ?? "all"} onValueChange={setStatus}>
-          <SelectTrigger className="h-9 w-40 rounded-full bg-card text-sm" aria-label="Filter by status">
+          <SelectTrigger className="h-10 w-40 rounded-md bg-card text-sm" aria-label="Filter by status">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -161,7 +161,7 @@ export function Toolbar({
           type="date"
           value={from ?? ""}
           onChange={(e) => setFrom(e.target.value)}
-          className="h-9 w-36 rounded-full bg-card text-sm"
+          className="h-10 w-36 rounded-md bg-card text-sm"
           aria-label="From date"
         />
       )}
@@ -170,7 +170,7 @@ export function Toolbar({
           type="date"
           value={to ?? ""}
           onChange={(e) => setTo(e.target.value)}
-          className="h-9 w-36 rounded-full bg-card text-sm"
+          className="h-10 w-36 rounded-md bg-card text-sm"
           aria-label="To date"
         />
       )}
@@ -193,7 +193,7 @@ export function Pager({
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (total === 0) return null;
   return (
-    <div className="flex items-center justify-between gap-2 pt-2 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
       <span>
         {total} row{total === 1 ? "" : "s"} · page {page} of {pages}
       </span>
@@ -201,7 +201,7 @@ export function Pager({
         <Button
           size="icon"
           variant="outline"
-          className="h-7 w-7 rounded-full"
+          className="h-9 w-9 rounded-md"
           disabled={page <= 1}
           onClick={() => onPage(page - 1)}
           aria-label="Previous page"

@@ -1,5 +1,6 @@
 "use client";
 import {visitHeader} from "@/lib/commerce-visit-client";
+import {trackConfirmedOrder} from "@/lib/analytics-client";
 
 import * as React from "react";
 import { toast } from "sonner";
@@ -34,6 +35,7 @@ import { Banknote, Smartphone, Loader2, PartyPopper, PackageCheck, Phone, Ticket
 import { useCart, cartSubtotal } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
 import {configuredShipping,useCheckoutConfig} from "@/lib/checkout-config";
+import {useBasketEvidence} from "@/lib/basket-evidence-client";
 import {verifyCheckoutCapture} from "@/lib/checkout-payment";
 import { COUPONS } from "@/lib/social";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
@@ -61,7 +63,7 @@ const formSchema = z.object({
   email: z.string().trim().email("Enter a valid email").optional().or(z.literal("")),
   address: z.string().trim().min(10, "Please enter your full address"),
   city: z.string().trim().min(2, "Please enter your city"),
-  pincode: z.string().trim().regex(/^\d{6}$/, "Enter a valid 6-digit pincode"),
+  pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a valid 6-digit PIN code"),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
   paymentMethod: z.enum(["cod", "upi", "razorpay"]),
   saveAddress: z.boolean().optional(),
@@ -125,6 +127,8 @@ export function CheckoutDialog({
   const clear = useCart((s) => s.clear);
   const user = useAuth((s) => s.user);
   const [submitting, setSubmitting] = React.useState(false);
+  const submissionLock=React.useRef(false),[submitError,setSubmitError]=React.useState("");
+  const evidence=useBasketEvidence(open,items);
   const checkoutAttempt = React.useRef<{payload:string;key:string}|null>(null);
   const [placed, setPlaced] = React.useState<PlacedOrder | null>(null);
   const [couponInput, setCouponInput] = React.useState("");
@@ -178,6 +182,12 @@ export function CheckoutDialog({
     },
   });
 
+  const pin=form.watch("pincode")??"";
+  const [pinRetry,setPinRetry]=React.useState(0);
+  const [pinResult,setPinResult]=React.useState<{pin:string;state:"available"|"unavailable"|"error"}|null>(null);
+  React.useEffect(()=>{setPinResult(null);if(!open||!BACKEND_ON||!(/^[1-9]\d{5}$/.test(pin)))return;const controller=new AbortController();const timer=window.setTimeout(()=>{fetch("/api/store/delivery-check?pin="+encodeURIComponent(pin),{signal:controller.signal,cache:"no-store"}).then(async r=>{if(!r.ok)throw Error();const d=await r.json();if(!controller.signal.aborted)setPinResult({pin,state:d.serviceable?"available":"unavailable"});}).catch(()=>{if(!controller.signal.aborted)setPinResult({pin,state:"error"});});},250);return()=>{window.clearTimeout(timer);controller.abort();};},[open,pin,pinRetry]);
+  const pinState=pinResult?.pin===pin?pinResult.state:null;
+  const deliveryValues=form.watch();const deliveryComplete=formSchema.safeParse(deliveryValues).success&&(!BACKEND_ON||pinState==="available");const checkoutStage=evidence.blocked||!config||requiresQuote&&!activeQuote?1:deliveryComplete?3:2;
   // Prefill from the logged-in account, and keep it fresh if the user
   // logs in while the dialog is closed.
   React.useEffect(() => {
@@ -198,12 +208,9 @@ export function CheckoutDialog({
 
   // Load saved addresses for one-tap selection (server mode, logged in).
   React.useEffect(() => {
-    if (!BACKEND_ON || !user) return;
-    fetch("/api/account/addresses")
-      .then((r) => r.json())
-      .then((d) => setAddresses((d.addresses ?? []) as AddressRow[]))
-      .catch(() => {});
-  }, [user]);
+    setAddresses([]);if(!BACKEND_ON||!user||!open)return;let alive=true;
+    fetch("/api/account/addresses",{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{if(alive)setAddresses(d.addresses??[]);}).catch(()=>{});return()=>{alive=false;};
+  }, [user,open]);
 
   const applyAddress = (a: AddressRow) => {
     form.setValue("customerName", a.name, { shouldValidate: true });
@@ -301,7 +308,7 @@ export function CheckoutDialog({
         setCouponInput("");
         setCouponMsg("");
         toast.success("Order placed!");
-        setSubmitting(false);
+        submissionLock.current=false;setSubmitting(false);
       } else {
         toast.error("Payment failed — the order is saved and awaiting payment");
         setSimFailed(true);
@@ -341,6 +348,9 @@ export function CheckoutDialog({
   };
 
   const onSubmit = async (values: FormValues) => {
+    if(submissionLock.current)return;
+    setSubmitError("");
+    if(BACKEND_ON&&(evidence.blocked||pinState!=="available")){setSubmitError("Review current basket availability and delivery PIN before ordering.");return;}
     if (BACKEND_ON && !user) { toast.error("Please sign in and verify your email before checkout"); return; }
     if(checkingCoupon){toast.info("Finish checking the coupon first");return;}
     if(requiresQuote&&!activeQuote){toast.info("Review the current price quotation first");return;}
@@ -349,7 +359,7 @@ export function CheckoutDialog({
       toast.error("Your basket is empty");
       return;
     }
-    setSubmitting(true);
+    submissionLock.current=true;setSubmitting(true);
 
     const finish = (orderNo: string, total: number) => {
       setPlaced({
@@ -363,7 +373,7 @@ export function CheckoutDialog({
       setCouponInput("");
       setCouponMsg("");
       toast.success("Order placed!");
-      setSubmitting(false);
+      submissionLock.current=false;setSubmitting(false);
     };
 
     // Server mode: the order is written to the database (prices recomputed
@@ -380,13 +390,14 @@ export function CheckoutDialog({
             pincode: values.pincode,
             notes: values.notes || "",
             paymentMethod: values.paymentMethod,
+            expectedShipping:shipping,
             couponCode: coupon?.code ?? "",
             ...(coupon?{expectedCouponDiscount:couponDiscount}:{}),
             ...(activeQuote?{expectedPromotionQuote:activeQuote.fingerprint}:{}),
             items: items.map((i) => ({
               productId: i.productId,
               packId: i.packId,
-              ...(i.productId.startsWith("bundle:")?{expectedUnitPrice:i.unitPrice}:{}),
+              expectedUnitPrice:activeQuote?.lines[items.indexOf(i)]?.unitPrice??i.unitPrice,
               qty: i.qty,
             })),
           });
@@ -394,10 +405,10 @@ export function CheckoutDialog({
         const res = await fetch("/api/orders",{method:"POST",headers:{"content-type":"application/json","idempotency-key":checkoutAttempt.current.key,...visitHeader()},body:payload});
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          setSubmitting(false);
+          submissionLock.current=false;setSubmitting(false);
           if(coupon){setCoupon(null);setCouponMsg("Review and apply your coupon again before retrying.");}
           setQuote(null);setRefreshQuote(v=>v+1);
-          toast.error(data.error ?? "Could not place the order — please try again");
+          setSubmitError(data.error??"Could not place the order. Review your details.");evidence.refresh();toast.error(data.error ?? "Could not place the order — please try again");
           return;
         }
 
@@ -428,7 +439,7 @@ export function CheckoutDialog({
             const rzData=(await rz.json()) as GatewayOrder;
             if(rz.ok&&rzData.gatewayOrderId&&rzData.mode==="simulation"){
               setSim({orderId:data.orderId,orderNo:data.orderNo,total:data.total,itemCount:data.itemCount??items.reduce((n,i)=>n+i.qty,0),phone:values.phone,expectedDelivery:data.expectedDelivery,gatewayOrderId:rzData.gatewayOrderId,amountPaise:rzData.amountPaise});
-              setSimFailed(false);setSubmitting(false);return;
+              setSimFailed(false);submissionLock.current=false;setSubmitting(false);return;
             }
             if(rz.ok&&rzData.mode==="razorpay"&&rzData.gatewayOrderId&&rzData.keyId&&rzData.amountPaise){
               type Constructor=new(o:Record<string,unknown>)=>{open:()=>void};
@@ -461,6 +472,7 @@ export function CheckoutDialog({
           } catch { /* The stored order remains the source of truth. */ }
         }
 
+        if(!paymentPending&&values.paymentMethod==="cod")trackConfirmedOrder(data.orderId,data.total);
         setPlaced({
           orderNo: data.orderNo,
           total: data.total,
@@ -475,11 +487,11 @@ export function CheckoutDialog({
         setCouponInput("");
         setCouponMsg("");
         if(paymentPending)toast.info("Order saved; payment not yet confirmed. Check My Account before paying again.");else toast.success(values.paymentMethod==="razorpay"?"Payment received — order confirmed!":"Order placed!");
-        setSubmitting(false);
+        submissionLock.current=false;setSubmitting(false);
         return;
       } catch {
-        setSubmitting(false);
-        toast.error("Server unreachable — please try again");
+        submissionLock.current=false;setSubmitting(false);
+        setSubmitError("Connection interrupted. Retry with the same order details, or check My Account if the result is uncertain.");toast.error("Server unreachable — please try again");
         return;
       }
     }
@@ -525,7 +537,7 @@ export function CheckoutDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-2xl sm:max-w-lg">
+      <DialogContent className="max-h-[94dvh] overflow-y-auto overscroll-contain rounded-2xl sm:max-w-2xl">
         {placed ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">
             <div className={"flex h-16 w-16 items-center justify-center rounded-full "+(placed.paymentPending?"bg-amber-100 text-amber-900":"bg-gradient-to-br from-gold to-gold-dark shadow-lg")}>
@@ -554,13 +566,13 @@ export function CheckoutDialog({
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-medium text-muted-foreground">Expected delivery</span>
                   <span className="font-semibold text-forest">
-                    {new Date(placed.expectedDelivery).toDateString()}
+                    {new Date(placed.expectedDelivery).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"})}
                   </span>
                 </div>
               )}
               <Separator />
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-forest">Amount</span>
+                <span className="font-semibold text-forest">Order amount</span>
                 <span className="font-display text-lg font-semibold tabular-nums text-forest">
                   {formatINR(placed.total)}
                 </span>
@@ -607,6 +619,8 @@ export function CheckoutDialog({
               </DialogDescription>
             </DialogHeader>
 
+            {!sim&&<ol aria-label="Checkout stages" className="grid grid-cols-3 gap-2 text-xs font-semibold">{["Basket review","Delivery details","Payment & confirm"].map((label,i)=><li key={label} aria-current={checkoutStage===i+1?"step":undefined} className={"rounded-lg border p-2 text-forest "+(checkoutStage===i+1?"bg-accent border-primary":"bg-card")}>{i+1} · {label}</li>)}</ol>}
+            {!sim&&evidence.blocked&&items.length>0&&<div role="status" className="rounded-lg border p-3 text-sm">{evidence.error?"Basket verification unavailable":!evidence.ready?"Checking current basket…":"Basket price or stock has changed. Return to the basket and review the changes."}<Button type="button" variant="outline" size="sm" className="ml-2" onClick={()=>{handleClose(false);useCart.getState().setCartOpen(true);}}>Review basket</Button></div>}
             {sim && (
               <div className="rounded-xl border-2 border-amber-400/70 bg-amber-50 p-4">
                 <div className="flex items-center justify-between gap-2">
@@ -683,7 +697,7 @@ export function CheckoutDialog({
             )}
 
             {!sim && items.length > 0 && (
-              <ul className="max-h-32 space-y-1.5 overflow-y-auto rounded-xl border border-border/70 bg-secondary/30 p-3 text-xs">
+              <ul className="space-y-2 rounded-xl border border-border/70 bg-card p-4 text-sm">
                 {items.map((i,index) => (
                   <li key={i.key} className="flex justify-between gap-2 text-muted-foreground">
                     <span className="truncate">
@@ -697,9 +711,10 @@ export function CheckoutDialog({
                 ))}
                 <Separator />
                 <li className="flex justify-between text-muted-foreground">
-                  <span>Delivery</span>
+                  <span>Merchandise subtotal</span><span>{formatINR(subtotal)}</span>
+                </li><li className="flex justify-between text-muted-foreground"><span>Delivery</span>
                   <span className="tabular-nums">
-                    {shipping === 0 ? "Free" : formatINR(shipping)}
+                    {!config?"Pending":shipping === 0 ? "Free" : formatINR(shipping)}
                   </span>
                 </li>
                 {activeQuote?.offers.map((offer,index)=><li key={index} className="flex justify-between gap-2 font-semibold text-leaf-dark"><span>{offer.name}</span><span className="tabular-nums">−{formatINR(offer.discount)}</span></li>)}
@@ -712,7 +727,7 @@ export function CheckoutDialog({
                   </li>
                 )}
                 <li className="flex justify-between font-semibold text-forest">
-                  <span>Total</span>
+                  <span>{config&&(!requiresQuote||activeQuote)?"Order total":"Estimated total"}</span>
                   <span className="tabular-nums">{formatINR(total)}</span>
                 </li>
                 <li className="text-[0.6rem] text-muted-foreground">
@@ -751,6 +766,7 @@ export function CheckoutDialog({
                     {checkingCoupon?"Checking…":"Apply"}
                   </Button>
                 </div>
+                {coupon&&<button type="button" className="mt-2 text-sm font-semibold underline underline-offset-4 text-leaf-dark" onClick={()=>{quoteSequence.current++;setCoupon(null);setCouponInput("");setCouponMsg("");setCheckingCoupon(false);setQuote(null);}}>Remove coupon</button>}
                 {(couponMsg||quotedCoupon&&!coupon) && (
                   <p
                     className={`mt-1.5 text-[0.66rem] font-semibold ${
@@ -770,6 +786,7 @@ export function CheckoutDialog({
                 className="space-y-4"
                 noValidate
               >
+                <h3 className="border-t border-border pt-4 font-display text-lg font-semibold text-forest">Delivery details</h3>
                 {/* saved addresses (server mode, logged in) */}
                 {BACKEND_ON && user && addresses.length > 0 && (
                   <div>
@@ -800,7 +817,7 @@ export function CheckoutDialog({
                       <FormItem className="col-span-2 sm:col-span-1">
                         <FormLabel>Full name *</FormLabel>
                         <FormControl>
-                          <Input placeholder="Sita Devi" {...field} />
+                          <Input autoComplete="name" maxLength={80} placeholder="Sita Devi" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -814,7 +831,7 @@ export function CheckoutDialog({
                         <FormLabel>Mobile number *</FormLabel>
                         <FormControl>
                           <Input
-                            inputMode="numeric"
+                            inputMode="tel" autoComplete="tel-national" maxLength={10}
                             placeholder="9876543210"
                             {...field}
                           />
@@ -833,7 +850,7 @@ export function CheckoutDialog({
                       <FormLabel>Email (optional)</FormLabel>
                       <FormControl>
                         <Input
-                          type="email"
+                          type="email" autoComplete="email"
                           placeholder="you@example.com"
                           {...field}
                         />
@@ -851,7 +868,7 @@ export function CheckoutDialog({
                       <FormLabel>Delivery address *</FormLabel>
                       <FormControl>
                         <Textarea
-                          rows={2}
+                          rows={2} autoComplete="street-address" maxLength={300}
                           placeholder="House / street / locality"
                           {...field}
                         />
@@ -869,7 +886,7 @@ export function CheckoutDialog({
                       <FormItem>
                         <FormLabel>City *</FormLabel>
                         <FormControl>
-                          <Input placeholder="Bengaluru" {...field} />
+                          <Input autoComplete="address-level2" maxLength={60} placeholder="Bengaluru" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -883,7 +900,7 @@ export function CheckoutDialog({
                         <FormLabel>Pincode *</FormLabel>
                         <FormControl>
                           <Input
-                            inputMode="numeric"
+                            inputMode="numeric" autoComplete="postal-code" maxLength={6}
                             placeholder="560001"
                             {...field}
                           />
@@ -894,6 +911,9 @@ export function CheckoutDialog({
                   />
                 </div>
 
+                {BACKEND_ON&&/^[1-9]\d{5}$/.test(pin)&&<p role="status" className={"text-sm "+(pinState==="unavailable"||pinState==="error"?"text-destructive":"text-leaf-dark")}>{pinState==="available"?"PIN code eligible under our delivery policy; courier coverage confirmed before dispatch.":pinState==="unavailable"?"Delivery is not available for this PIN code":pinState==="error"?"Delivery check unavailable. Please retry.":"Checking delivery availability…"}</p>}
+                {BACKEND_ON&&pinState==="error"&&<Button type="button" variant="outline" className="min-h-11" onClick={()=>{setPinResult(null);setPinRetry(v=>v+1);}}>Retry delivery check</Button>}
+                {BACKEND_ON&&user&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={saveAddress} onChange={e=>setSaveAddress(e.target.checked)} className="size-4 accent-primary"/>Save delivery address for next time</label>}
                 <FormField
                   control={form.control}
                   name="notes"
@@ -912,6 +932,7 @@ export function CheckoutDialog({
                   )}
                 />
 
+                <h3 className="border-t border-border pt-4 font-display text-lg font-semibold text-forest">Payment &amp; confirmation</h3>
                 <FormField
                   control={form.control}
                   name="paymentMethod"
@@ -922,9 +943,9 @@ export function CheckoutDialog({
                         <RadioGroup
                           onValueChange={field.onChange}
                           value={field.value}
-                          className="grid grid-cols-2 gap-3"
+                          className="grid grid-cols-1 gap-3 sm:grid-cols-2"
                         >
-                          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors has-[button[data-state=checked]]:border-leaf-dark has-[button[data-state=checked]]:bg-secondary/50">
+                          {config?.codEnabled&&<label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors has-[button[data-state=checked]]:border-leaf-dark has-[button[data-state=checked]]:bg-secondary/50">
                             <RadioGroupItem value="cod" disabled={!config?.codEnabled} className="mt-0.5" />
                             <span className="flex flex-col gap-0.5">
                               <span className="flex items-center gap-1.5 text-sm font-semibold text-forest">
@@ -935,9 +956,9 @@ export function CheckoutDialog({
                                 {config?.codEnabled?"Pay when the harvest arrives":"Cash on delivery unavailable"}
                               </span>
                             </span>
-                          </label>
+                          </label>}
                           <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 transition-colors has-[button[data-state=checked]]:border-leaf-dark has-[button[data-state=checked]]:bg-secondary/50">
-                            <RadioGroupItem value="upi" className="mt-0.5" />
+                            <RadioGroupItem value="upi" disabled={!config} className="mt-0.5" />
                             <span className="flex flex-col gap-0.5">
                               <span className="flex items-center gap-1.5 text-sm font-semibold text-forest">
                                 <Smartphone className="h-4 w-4" aria-hidden="true" />
@@ -972,9 +993,10 @@ export function CheckoutDialog({
                 />
 
                 {!config&&<p role="status" className="text-sm">{configError?"Checkout configuration unavailable. Close and reopen checkout to retry.":"Loading delivery and payment options…"}</p>}
+                {submitError&&<p role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">{submitError}</p>}
                 <Button
                   type="submit"
-                  disabled={submitting || checkingCoupon || (requiresQuote&&!activeQuote) || items.length === 0 || !config || (form.watch("paymentMethod")==="cod"&&!config.codEnabled)||(form.watch("paymentMethod")==="razorpay"&&config.onlineMode==="off")}
+                  disabled={submitting || (BACKEND_ON&&(evidence.blocked||pinState!=="available")) || checkingCoupon || (requiresQuote&&!activeQuote) || items.length === 0 || !config || (form.watch("paymentMethod")==="cod"&&!config.codEnabled)||(form.watch("paymentMethod")==="razorpay"&&config.onlineMode==="off")}
                   className="btn-sheen h-11 w-full rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_rgba(46,91,60,0.55),inset_0_-2px_0_rgba(0,0,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-leaf-dark hover:shadow-[0_14px_30px_-8px_rgba(46,91,60,0.65),inset_0_-2px_0_rgba(0,0,0,0.22)] active:translate-y-0 text-[0.95rem] font-bold disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

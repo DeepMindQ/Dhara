@@ -1,0 +1,163 @@
+name: Hosting recovery - npm browser acceptance
+on:
+  push:
+    branches: [hosting-runtime-recovery-20261206]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dhara-hosting-recovery-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  locks:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.4'
+      - name: Retrieve npm lock from successful exact recovery build
+        uses: actions/download-artifact@v4
+        with:
+          name: dhara-npm-hosting-acceptance
+          run-id: 47669833723
+          github-token: ${{ github.token }}
+          path: /tmp/tested-npm
+      - name: Reconcile dependency locks
+        run: |
+          cp /tmp/tested-npm/package-lock.json package-lock.json
+          node -e 'const p=require("./package.json"),l=require("./package-lock.json");for(const [k,v] of Object.entries(p.dependencies))if(l.packages[""].dependencies[k]!==v)throw Error("Lock mismatch: "+k)'
+          # npm ci validates the complete graph, including omitted development packages.
+          npm install --package-lock-only --include=dev --ignore-scripts --no-audit --no-fund
+          bun install --lockfile-only --ignore-scripts
+          # The browser matrix performs the actual frozen installation and postinstall.
+          git diff --exit-code -- package.json
+          sha256sum package-lock.json bun.lock
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reconciled-locks
+          path: |
+            package-lock.json
+            bun.lock
+          if-no-files-found: error
+  browser:
+    needs: locks
+    strategy:
+      fail-fast: false
+      matrix:
+        installer: [npm, bun]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dhara_ci
+          POSTGRES_PASSWORD: dhara_ci
+          POSTGRES_DB: dhara_browser
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U dhara_ci -d dhara_browser"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_browser
+      DIRECT_DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_browser
+      SESSION_SECRET: ci-only-not-a-production-secret-000000000000
+      APP_ENV: production
+      ALLOW_DEMO_SEED: 'false'
+      ALLOW_PAYMENT_SIMULATION: 'false'
+      RAZORPAY_MODE: 'off'
+      NEXT_TELEMETRY_DISABLED: '1'
+      SITE_URL: http://localhost:3132
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: reconciled-locks
+          path: .
+      - uses: oven-sh/setup-bun@v2
+        if: matrix.installer == 'bun'
+        with:
+          bun-version: '1.3.4'
+      - name: Reproduce locked managed hosting npm install
+        if: matrix.installer == 'npm'
+        run: npm ci --omit=dev --no-audit --no-fund
+      - name: Reproduce frozen Bun CI install
+        if: matrix.installer == 'bun'
+        run: bun install --frozen-lockfile
+      - name: Verify Bun unit tests and application type checks
+        if: matrix.installer == 'bun'
+        run: |
+          docker exec "${{ job.services.postgres.id }}" createdb -U dhara_ci dhara_unit
+          bun run db:generate
+          bun run db:deploy
+          bun run typecheck
+          bun run test
+        env:
+          NODE_ENV: test
+          APP_ENV: development
+          DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_unit
+          DIRECT_DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_unit
+      - name: Record installed framework versions
+        run: npm ls next react react-dom next-themes --depth=0
+      - run: npm run db:deploy
+      - run: npm run build
+      - name: Verify compiled assets exist
+        run: |
+          test -d .next/static/chunks
+          test -n "$(find .next/static/chunks -type f -name '*.js' -print -quit)"
+          test -n "$(find .next/static -type f -name '*.css' -print -quit)"
+      - name: Install isolated browser test tooling
+        run: |
+          npm install --prefix /tmp/dhara-browser-tools --no-audit --no-fund playwright@1.56.1 @axe-core/playwright@4.10.2
+          /tmp/dhara-browser-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Actual application browser acceptance
+        env:
+          PLAYWRIGHT_MODULE: /tmp/dhara-browser-tools/node_modules/playwright/index.mjs
+          AXE_MODULE: /tmp/dhara-browser-tools/node_modules/@axe-core/playwright/dist/index.mjs
+        run: node scripts/browser-acceptance.mjs
+      - name: Publish screen captures and acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dhara-locked-${{ matrix.installer }}-acceptance
+          path: |
+            qa/browser/
+            package-lock.json
+          if-no-files-found: warn
+          retention-days: 14
+  publish-tested-locks:
+    needs: [locks, browser]
+    if: github.ref == 'refs/heads/hosting-runtime-recovery-20261206'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: reconciled-locks
+          path: .
+      - name: Commit only the tested locks to the isolated recovery branch
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/hosting-runtime-recovery-20261206 | cut -f1)" = "$GITHUB_SHA"
+          git add -- package-lock.json bun.lock
+          git diff --cached --name-only
+          sha256sum package-lock.json bun.lock
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Commit exact npm and Bun dependency locks validated by both browser suites"
+          git push origin HEAD:refs/heads/hosting-runtime-recovery-20261206
+          echo "Validated recovery commit: $(git rev-parse HEAD)"

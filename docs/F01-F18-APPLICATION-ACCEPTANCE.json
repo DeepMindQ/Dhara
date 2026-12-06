@@ -1,0 +1,1499 @@
+{
+  "schemaVersion": 1,
+  "scope": "Complete application finalisation excluding Razorpay integration",
+  "branch": "rd16-consolidated-release",
+  "baseline": {
+    "commit": "b3831ee86ec1599a378c534f9e3e38c702526a2a",
+    "unitAndIntegration": {
+      "passed": 135,
+      "failed": 0,
+      "runId": 47540287239
+    },
+    "browser": {
+      "passed": 102,
+      "failed": 0,
+      "runId": 47540287217
+    },
+    "commercialResilience": {
+      "conclusion": "success",
+      "runId": 47540287247
+    },
+    "scope": "Isolated CI; not merchant hosted acceptance"
+  },
+  "targetRelease": null,
+  "releaseOwnerApproval": null,
+  "exclusions": [
+    "Razorpay configuration and live payment activation",
+    "Public production publication without separate explicit approval"
+  ],
+  "policy": "Source presence and historical CI are not acceptance. Each acceptance must identify the compiled release fingerprint, exact evidence, reviewer, date and decision. Merchant dependencies cannot be fabricated. No live merchant load tests or database modifications without authorised scope.",
+  "storefrontRegister": "docs/PREMIUM-304-ACCEPTANCE.json",
+  "adminWorkspaces": [
+    {
+      "id": "admin-overview",
+      "name": "Overview",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "02-owner password and authenticator login",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-orders",
+      "name": "Orders",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Orders",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-logistics-insights",
+      "name": "Order & Logistics Command Centre",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16l-logistics command centre reconciliation and export",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-fulfilment",
+      "name": "Fulfilment & dispatch",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Fulfilment & dispatch",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-products",
+      "name": "Product catalogue",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Product catalogue",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-catalogue-management",
+      "name": "Categories & catalogue import",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16s-RD06 category, product gallery, workbook import and lifecycle acceptance",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-bulk-prices",
+      "name": "Bulk price revisions",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16o-RD02 price revision approval, Excel import, schedule and conflict protection",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-bundle-plans",
+      "name": "Bundle management",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16n-commercial bundle checkout, exact pricing, idempotency and stock release",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-inventory",
+      "name": "Inventory & batches",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Inventory & batches",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-inventory-intelligence",
+      "name": "Inventory intelligence",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Inventory intelligence",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-supply-chain",
+      "name": "Supply chain & procurement",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16u-RD08 purchase order, concurrent goods receipts, supplier and stock planning",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      },
+      "launchScope": "excluded",
+      "scopeReason": "Single-store retail scope; supplier and procurement operations are expressly excluded. Historical records retained."
+    },
+    {
+      "id": "admin-customers",
+      "name": "Customer 360 & CRM",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Customer 360 & CRM",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-crm-intelligence",
+      "name": "Customer intelligence & retention",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16w-RD10 CRM lifetime evidence, segmentation, consent and follow-up concurrency",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-returns",
+      "name": "Returns & replacements",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Returns & replacements",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-tickets",
+      "name": "Support tickets",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Support tickets",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-reviews",
+      "name": "Reviews",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Reviews",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-coupons",
+      "name": "Coupons & offers",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Coupons & offers",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-coupon-intelligence",
+      "name": "Coupon redemption intelligence",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16q-RD04 private coupon eligibility, concurrent account and global caps, redemption report",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-promotion-rules",
+      "name": "Promotion engine",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16p-RD03 automatic targeted BOGO, tiered and coupon stacking acceptance",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-campaigns",
+      "name": "Campaigns & marketing",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Campaigns & marketing",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-marketing-intelligence",
+      "name": "Marketing intelligence & SEO",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16z-RD13 consent, actual checkout attribution, campaign reports and SEO readiness",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-sales-intelligence",
+      "name": "Sales & customer intelligence",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16i-sales intelligence scoped reconciliation and export",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-sales-advanced",
+      "name": "Advanced sales & retention",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16t-RD07 advanced sales attribution, hierarchy and retention acceptance",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-executive-report",
+      "name": "Executive reporting",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16za-RD14 executive comparisons, linked workbook and scheduled snapshot concurrency",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-reports",
+      "name": "Business intelligence",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Business intelligence",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-finance-insights",
+      "name": "Finance Command Centre",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16k-finance command centre reconciliation and export",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-financial-management",
+      "name": "Management finance & cashbook",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16v-RD09 cash journal, expense payments, procurement exposure and financial reconciliation",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-payments",
+      "name": "Payments & collections",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Payments & collections",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-profitability",
+      "name": "Finance & profitability",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Finance & profitability",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-refunds",
+      "name": "Refunds",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Refunds",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-tax-docs",
+      "name": "GST documents",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-GST documents",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-users",
+      "name": "Employees & access",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Employees & access",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-staff-governance",
+      "name": "Employee governance & accountability",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16x-RD11 employee governance, role restrictions, session revocation and accountability",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-audit",
+      "name": "Audit history",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Audit history",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-website-content",
+      "name": "Website content & banners",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "16r-RD05 zero-code website publication, private media, scheduled snapshot and rollback",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-settings",
+      "name": "Store settings",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Store settings",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "admin-email-outbox",
+      "name": "Email delivery",
+      "status": "review-required",
+      "source": "src/app/admin/page.tsx",
+      "requiredEvidence": [
+        "Hosted access as authorised role",
+        "Relevant operation and API permissions",
+        "Data/metric reconciliation where applicable",
+        "Responsive UI and error states"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "04-workspace-Email delivery",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    }
+  ],
+  "customerWorkspaces": [
+    {
+      "id": "customer-overview",
+      "name": "overview",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "09-customer storefront login on mobile",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "customer-orders",
+      "name": "orders",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "10-customer order tracking and isolation",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "customer-addresses",
+      "name": "addresses",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Addresses",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "customer-wishlist",
+      "name": "wishlist",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Wishlist",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "customer-returns",
+      "name": "returns",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Returns & Refunds",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "customer-support",
+      "name": "support",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Support",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "customer-profile",
+      "name": "profile",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Profile & Security",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    },
+    {
+      "id": "customer-notifications",
+      "name": "notifications",
+      "status": "review-required",
+      "source": "src/app/account/page.tsx",
+      "requiredEvidence": [
+        "Hosted customer workflow",
+        "Customer data isolation",
+        "Responsive and error recovery"
+      ],
+      "acceptance": null,
+      "isolatedBrowserEvidence": {
+        "revision": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+        "runId": 47545175645,
+        "jobId": 145752122672,
+        "test": "11-customer-Notifications",
+        "result": "pass",
+        "scope": "Recorded successful isolated workspace navigation or associated scenario; not exhaustive feature, hosted, security, or merchant acceptance."
+      }
+    }
+  ],
+  "workstreams": [
+    {
+      "id": "F01",
+      "name": "Premium storefront",
+      "nature": "engineering",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Close 304-point register; no fabricated ratings, stock or promotions",
+        "Complete discovery, shopping, mobile and basket requirements",
+        "Validate approved artwork, product data and both colour modes"
+      ],
+      "sources": [
+        "src/components/store/search.tsx",
+        "src/components/store/shop.tsx",
+        "src/components/store/pack-assistance.tsx",
+        "docs/PREMIUM-304-ACCEPTANCE.json"
+      ],
+      "baselineEvidence": [
+        "New source candidates: mobile search, direct pack add, filter sheet/sharing, product delivery and enquiries; current-revision regression outstanding"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F02",
+      "name": "Administration and Super Admin",
+      "nature": "engineering+merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Exercise every registered workspace using intended roles",
+        "Reconcile charts, KPIs, drilldowns, exports and actual operations",
+        "Resolve visual, data and permission defects"
+      ],
+      "sources": [
+        "src/app/admin/page.tsx",
+        "scripts/browser-acceptance.mjs",
+        "src/components/admin/console-workspace.tsx",
+        "src/components/admin/marketing-intelligence.tsx"
+      ],
+      "baselineEvidence": [
+        "Baseline browser RD02–RD15, staff creation, reporting, responsive admin"
+      ],
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Role-scoped workspace shortcuts, deferred module loading, focus management, stale marketing report suppression.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
+    },
+    {
+      "id": "F03",
+      "name": "Customer dashboard and support",
+      "nature": "engineering+merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Exercise all eight customer workspaces on host",
+        "Registration, recovery, orders, tracking, returns, support, address, wishlist and notification lifecycle",
+        "Validate cross-account isolation and error recovery"
+      ],
+      "sources": [
+        "src/app/account/page.tsx",
+        "src/components/store/account-drawer.tsx",
+        "docs/M11.11-E-CUSTOMER-EXPERIENCE.md",
+        "scripts/browser-acceptance.mjs"
+      ],
+      "baselineEvidence": [
+        "Baseline browser customer account, purchase history, repeat basket and isolation"
+      ],
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Labelled last successful snapshot on transient failures; authorization failures suppress it; deterministic order selection.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
+    },
+    {
+      "id": "F04",
+      "name": "Core commerce engine (excluding Razorpay integration)",
+      "nature": "hosted-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "COD and manual collection, stock and pricing, promotions, tax, cancellation, partial return, replacement and refunds",
+        "Repeat checkout, contention, interrupted transaction and recovery on disposable host-compatible database",
+        "No merchant/public load test without approved scope"
+      ],
+      "sources": [
+        "src/lib/server/checkout.ts",
+        "docs/M11-STABILISATION.md"
+      ],
+      "baselineEvidence": [
+        "Baseline 100 simultaneous checkout requests: 50 success, 50 expected stock conflicts; 25 replay requests: one new order"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F05",
+      "name": "Online inventory and batch safety",
+      "nature": "merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Merchant SKU, batch, expiry, physical stock and supplier reconciliation",
+        "Purchase order, goods receipt, FEFO allocation, reorder, return and dispatch acceptance",
+        "Verify actual carrier handover and tracking"
+      ],
+      "sources": [
+        "prisma/schema.prisma",
+        "src/app/admin/page.tsx",
+        "src/app/api/admin/inventory-intelligence/route.ts",
+        "src/components/admin/inventory-intelligence.tsx",
+        "scripts/browser-acceptance.mjs"
+      ],
+      "baselineEvidence": [
+        "Baseline browser RD08 goods receipt concurrency and stock planning"
+      ],
+      "acceptance": null,
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Read-only stock journal reconciliation, matched/review counts, full Excel export and mobile browser regression. Physical stock remains merchant-dependent.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      }
+    },
+    {
+      "id": "F06",
+      "name": "Finance and reporting",
+      "nature": "merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Reconcile GST, invoices, credits, cashbook, collections, refunds, expenses, costs and profitability",
+        "Verify Excel totals, exports and time periods",
+        "Accountant sign-off; not statutory filing certification"
+      ],
+      "sources": [
+        "prisma/schema.prisma",
+        "src/app/admin/page.tsx",
+        "src/lib/financial-management.ts",
+        "src/app/api/admin/financial-management/route.ts",
+        "src/components/admin/financial-management.tsx",
+        "tests/financial-management.test.ts"
+      ],
+      "baselineEvidence": [
+        "Baseline browser RD09 financial reconciliation and RD14 linked workbook"
+      ],
+      "acceptance": null,
+      "latestClosureEvidence": {
+        "sourceRevision": "2700502469838cd52bbd898568b301363796d04f",
+        "summary": "Two-sided settlement exception evidence, exactly one active journal record required, duplicate UI command guard, stale-report suppression, Excel columns and regression fixture.",
+        "qualification": "Implementation evidence; current revision CI, hosted or owner acceptance still open."
+      }
+    },
+    {
+      "id": "F07",
+      "name": "Analytics and conversion intelligence",
+      "nature": "engineering+configuration",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Extend consent-aware discovery, bundle, device and conversion event coverage",
+        "Audit duplicate-event protection and data minimisation",
+        "Reconcile measurement with confirmed orders; verify GA4 only if approved"
+      ],
+      "sources": [
+        "src/lib/analytics-client.ts",
+        "src/lib/commerce-visit-client.ts",
+        "src/components/admin/marketing-intelligence.tsx",
+        "src/lib/marketing-intelligence.ts",
+        "src/app/api/admin/marketing-intelligence/route.ts",
+        "tests/marketing-intelligence.test.ts"
+      ],
+      "baselineEvidence": [
+        "Baseline RD13 consent and actual order attribution; no live analytics data claimed"
+      ],
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Consent-gated discovery and COD events, coarse viewport segmentation, analytics failure isolation, mature checkout cohort, actual product-pack order attribution and workbook; product-view denominators and live GA4/refund validation remain open.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
+    },
+    {
+      "id": "F08",
+      "name": "SEO and merchant discovery",
+      "nature": "engineering+configuration",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Verify product metadata, structured data, canonicals, sitemap, robots, feed and staging isolation",
+        "Merchant content quality and image alternatives",
+        "After approval validate canonical domain, Search Console, Merchant Center and rich results; no index/rank promise"
+      ],
+      "sources": [
+        "src/lib/seo.ts",
+        "src/app/sitemap.ts",
+        "src/app/robots.ts",
+        "src/lib/merchant-feed.ts",
+        "src/components/seo/structured-data.tsx",
+        "src/app/products/[slug]/page.tsx",
+        "tests/seo.test.ts"
+      ],
+      "baselineEvidence": [
+        "Baseline browser SEO, crawler links and merchant settings"
+      ],
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Preview indexing guard, product copy and image URL validation, merchant SEO audit; final-domain crawl, external approval and content validation outstanding.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
+    },
+    {
+      "id": "F09",
+      "name": "Security and privacy",
+      "nature": "engineering+independent-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Dependency and licence review, authenticated API permission matrix, session/2FA, upload and abuse controls",
+        "Independent vulnerability assessment and remediation",
+        "Privacy, retention, deletion and recovery policy sign-off"
+      ],
+      "sources": [
+        "src/lib/server/auth.ts",
+        "src/lib/server/roles.ts",
+        "src/lib/server/attachments.ts",
+        "next.config.ts",
+        "src/lib/request-security.ts",
+        "src/app/api/store/commerce-visit/route.ts",
+        "tests/request-security.test.ts",
+        "src/app/api/admin/email-outbox/route.ts"
+      ],
+      "baselineEvidence": [
+        "Baseline tests for concurrent OTP/TOTP, staff roles, session revocation and customer isolation"
+      ],
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Private cache and indexing headers, authorization-aware customer recovery, streaming telemetry body limit and tests; independent assessment and full permission audit outstanding.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      },
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Email review and audit evidence are atomic; no security certification.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      },
+      "latestClosureEvidence": {
+        "sourceRevision": "e170190bd33940372bc1020634d944c9517ffc9a",
+        "summary": "Independent expected status matrix for 12 admin endpoints across anonymous, customer and four staff roles, including denied write requests; new test execution pending.",
+        "qualification": "Selected route matrix, not exhaustive API audit or independent penetration test."
+      }
+    },
+    {
+      "id": "F10",
+      "name": "Email and notifications",
+      "nature": "configuration+hosted-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Verify sender domain, real email OTP/reset, order and support communications",
+        "Verify queue, retry and terminal-failure handling; no secrets in logs",
+        "Verify executive report email and notification content"
+      ],
+      "sources": [
+        "src/lib/server/maintenance.ts",
+        "docs/GODADDY-MAINTENANCE.md",
+        "src/components/admin/email-outbox.tsx",
+        "src/app/api/admin/email-outbox/route.ts"
+      ],
+      "baselineEvidence": [
+        "Email infrastructure exists; real provider delivery unverified"
+      ],
+      "acceptance": null,
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Email queue filters, pending retry timing, guarded review controls; actual provider delivery unverified.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      }
+    },
+    {
+      "id": "F11",
+      "name": "Background processing and maintenance",
+      "nature": "configuration+hosted-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Approve exactly one scheduler and verify authorised heartbeat",
+        "Exercise price revisions, CMS publication, expired inventory, OTP/visit cleanup, email and report schedules",
+        "Monitor partial failures, overlap protection and retry"
+      ],
+      "sources": [
+        "src/app/api/cron/maintenance/route.ts",
+        "docs/GODADDY-MAINTENANCE.md",
+        "src/lib/server/maintenance.ts"
+      ],
+      "baselineEvidence": [
+        "Existing scheduler code and isolated tests; hosted scheduler not activated"
+      ],
+      "acceptance": null,
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Expired/already completed maintenance lease cannot report successful completion. Hosted scheduler activation outstanding.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      }
+    },
+    {
+      "id": "F12",
+      "name": "Application performance",
+      "nature": "engineering+measurement",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Measure storefront, product, customer and admin routes on representative devices and networks",
+        "Optimise images, JS, expensive queries, caching and deferred UI based on measurements",
+        "LCP/INP/CLS targets and measured host resources; record lab versus field evidence"
+      ],
+      "sources": [
+        "next.config.ts",
+        "docs/PREMIUM-304-ACCEPTANCE.json",
+        "src/app/admin/page.tsx",
+        "src/lib/server/catalogue.ts",
+        "scripts/browser-acceptance.mjs"
+      ],
+      "baselineEvidence": [
+        "Hosted performance measurements outstanding"
+      ],
+      "acceptance": null,
+      "currentImplementationEvidence": {
+        "sourceRevision": "2d8ccfe97d35175cbe3b91062f08c05589adad2d",
+        "summary": "Deferred 36 admin components, request-scoped catalogue reads, isolated four-route navigation and JavaScript resource measurement candidates; field Core Web Vitals and hosted performance unverified.",
+        "qualification": "Source and regression candidates; no final acceptance recorded. Fresh CI and hosted evidence required."
+      }
+    },
+    {
+      "id": "F13",
+      "name": "Database backup and disaster recovery",
+      "nature": "hosted-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Approved backup schedule and retention",
+        "Restore merchant backup to separate secured database; reconcile rows, stock, ledger and attachments",
+        "Document recovery objectives and rehearse rollback; no destructive changes"
+      ],
+      "sources": [
+        "docs/M11-STABILISATION.md",
+        "prisma/schema.prisma",
+        ".github/workflows/m11-resilience.yml",
+        "docs/F01-F18-OPERATOR-RUNBOOK.md"
+      ],
+      "baselineEvidence": [
+        "Baseline isolated PostgreSQL dump/restore passed; merchant restoration unverified"
+      ],
+      "acceptance": null,
+      "latestClosureEvidence": {
+        "sourceRevision": "2700502469838cd52bbd898568b301363796d04f",
+        "summary": "Enhanced disposable restoration verification with deterministic row counts and content digests for every public table; merchant restore not performed.",
+        "qualification": "Implementation evidence; current revision CI, hosted or owner acceptance still open."
+      }
+    },
+    {
+      "id": "F14",
+      "name": "Device compatibility and accessibility",
+      "nature": "engineering+qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Desktop, tablet, 320px+ mobile, Safari/iOS and Android Chrome",
+        "Keyboard, screen-reader, focus, contrast, zoom, touch and reduced-motion review",
+        "Resolve serious defects; document scope and accessibility limitations"
+      ],
+      "sources": [
+        "scripts/browser-acceptance.mjs",
+        "docs/PREMIUM-304-ACCEPTANCE.json"
+      ],
+      "baselineEvidence": [
+        "Baseline browser axe checks for owner overview and mobile customer reported no violations; not full WCAG certification"
+      ],
+      "acceptance": null,
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Added 320px inventory reconciliation browser regression; full device acceptance remains open.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      },
+      "latestClosureEvidence": {
+        "sourceRevision": "2700502469838cd52bbd898568b301363796d04f",
+        "summary": "New financial reconciliation tablet and mobile viewport regression; no claim of physical-device or Safari certification.",
+        "qualification": "Implementation evidence; current revision CI, hosted or owner acceptance still open."
+      }
+    },
+    {
+      "id": "F15",
+      "name": "Deployment governance",
+      "nature": "engineering+configuration",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Verify build fingerprint against approved CI and GoDaddy preview",
+        "Reconcile release PR and main only after approval",
+        "Document manual preview update, rollback, environment and migration responsibilities"
+      ],
+      "sources": [
+        "next.config.ts",
+        "src/app/api/health/route.ts",
+        ".github/workflows/ci.yml",
+        "docs/GODADDY-MAINTENANCE.md"
+      ],
+      "baselineEvidence": [
+        "New fingerprint candidate; hosted match not yet verified"
+      ],
+      "acceptance": null,
+      "latestOperationalEvidence": {
+        "sourceRevision": "2a94a3c4ba606d5524d59463dd15f2996a9c5b38",
+        "summary": "Managed TLS and CSR/private-key safety guidance; no certificate installation or DNS changes.",
+        "qualification": "New source candidates; latest CI and hosted acceptance required."
+      }
+    },
+    {
+      "id": "F16",
+      "name": "Operating documentation",
+      "nature": "engineering+merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Correct stale Vercel-first documentation",
+        "Provide owner, employee, customer and operational runbooks",
+        "Verify instructions with actual hosting and merchant roles"
+      ],
+      "sources": [
+        "README.md",
+        "docs/GODADDY-MAINTENANCE.md"
+      ],
+      "baselineEvidence": [
+        "Existing maintenance guide; remaining role-specific manuals required"
+      ],
+      "acceptance": null
+    },
+    {
+      "id": "F17",
+      "name": "Complete application acceptance",
+      "nature": "merchant-qa",
+      "status": "review-required",
+      "requiredEvidence": [
+        "Re-run CI on final code, all 37 admin and eight customer workspaces",
+        "Complete isolated and hosted end-to-end non-Razorpay workflows, including COD to return and refund",
+        "Document all open defects, dependency decisions, user acceptance and final evidence"
+      ],
+      "sources": [
+        "scripts/browser-acceptance.mjs",
+        "docs/M11-STABILISATION.md"
+      ],
+      "baselineEvidence": [
+        "Baseline 135 unit/integration and 102 browser tests, zero failures"
+      ],
+      "acceptance": null,
+      "latestClosureEvidence": {
+        "sourceRevision": "3b33e871a6cd534cf981f083acbc3f4122a52b78",
+        "summary": "All 37 registered administration and eight customer workspaces mapped to actual passed historical browser scenarios. Storefront register now contains 38 criterion-specific tested entries. Explicit six-persona route permission matrix and workspace navigation coverage guard committed; new execution pending.",
+        "qualification": "No final acceptance recorded; source evidence and historical fixture tests only."
+      }
+    },
+    {
+      "id": "F18",
+      "name": "Functional freeze",
+      "nature": "approval",
+      "status": "review-required",
+      "requiredEvidence": [
+        "All applicable F01–F17 criteria accepted or explicitly deferred by release owner",
+        "Zero unresolved critical/high release defects; verify approved build fingerprint",
+        "Preserve rollback baseline and record merchant approval; publication is separate"
+      ],
+      "sources": [
+        "docs/M11-STABILISATION.md"
+      ],
+      "baselineEvidence": [
+        "No freeze declared; gate open"
+      ],
+      "acceptance": null
+    }
+  ],
+  "interimEvidence": [
+    {
+      "commit": "733864e82a4cec247ffddabdde283b85afb38ed5",
+      "ci": "All three workflows passed",
+      "runIds": [
+        47542622820,
+        47542622826,
+        47542622850
+      ]
+    },
+    {
+      "commit": "17f87b82a5b7502711d2a1a553c9eb4c8ee8f4fe",
+      "ci": "Application CI and resilience passed; browser completion unverified before next revision",
+      "unitAndIntegration": {
+        "passed": 138,
+        "failed": 0
+      },
+      "runIds": [
+        47543800252,
+        47543800299,
+        47543800250
+      ]
+    },
+    {
+      "commit": "7534ebb093f2005a07a6527fe6aff8a892772efe",
+      "ci": "All three workflows passed",
+      "unitAndIntegration": {
+        "passed": 140,
+        "failed": 0,
+        "files": 59
+      },
+      "browser": {
+        "passed": 107,
+        "failed": 0,
+        "accessibility": [
+          {
+            "scope": "owner overview",
+            "violations": 0
+          },
+          {
+            "scope": "customer mobile",
+            "violations": 0
+          }
+        ]
+      },
+      "commercialResilience": {
+        "requests": 100,
+        "created": 50,
+        "expectedStockConflicts": 50,
+        "p95Ms": 759,
+        "restore": "aggregate counts and stock totals matched"
+      },
+      "runIds": [
+        47545175638,
+        47545175645,
+        47545175647
+      ]
+    }
+  ]
+}

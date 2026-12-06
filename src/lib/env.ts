@@ -2,8 +2,10 @@
 // SERVER-ONLY — never import this from a client component.
 // Every variable name lives in .env.example with setup instructions.
 import { z } from "zod";
+import { commercialSecurityRequired, configuredPreviewOrigin } from "./request-security";
 
-const isProduction = process.env.NODE_ENV === "production";
+// Commercial hosting may invoke next dev while APP_ENV remains production.
+const isProduction = commercialSecurityRequired(process.env);
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -30,12 +32,18 @@ const envSchema = z.object({
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
   // Site identity
   SITE_URL: z.string().url().optional(),
+  PREVIEW_ORIGIN: z.string().optional(),
   // Opt-in flags
   ALLOW_DEMO_SEED: z.string().optional(),
   ALLOW_PAYMENT_SIMULATION: z.string().optional(),
 });
 
-const parsed = envSchema.safeParse(process.env);
+// GoDaddy injects secrets only when running the compiled application.
+// This marker is scoped to the next build subprocess, never a hosting secret.
+// Importing a module during compilation must not require production credentials.
+// Explicit use of a missing credential still throws, including during build.
+const compiling = process.env.DHARA_BUILD_PHASE === "1" && process.env.NEXT_PHASE === "phase-production-build";
+const parsed = (compiling ? envSchema.partial({DATABASE_URL:true}) : envSchema).safeParse(process.env);
 if (!parsed.success) {
   const issues = parsed.error.issues
     .map((i) => `${i.path.join(".") || "env"}: ${i.message}`)
@@ -43,6 +51,8 @@ if (!parsed.success) {
   throw new Error(`Invalid environment configuration — ${issues}. See .env.example.`);
 }
 const e = parsed.data;
+const previewOrigin = configuredPreviewOrigin(e.PREVIEW_ORIGIN, process.env.SEO_INDEXING_ENABLED);
+if (e.PREVIEW_ORIGIN && !previewOrigin) throw new Error("PREVIEW_ORIGIN must be an exact HTTPS origin and indexing must remain disabled.");
 
 const appEnv = e.APP_ENV ?? (isProduction ? "production" : "development");
 
@@ -50,12 +60,12 @@ const appEnv = e.APP_ENV ?? (isProduction ? "production" : "development");
 // dev fallback allowed outside production so local sessions survive restarts.
 const sessionSecret =
   e.SESSION_SECRET ?? (isProduction ? undefined : "dhara-local-dev-secret-not-for-deployment");
-if (!sessionSecret) {
+if (!compiling && !sessionSecret) {
   throw new Error(
     "SESSION_SECRET is required in production. Generate one with `openssl rand -base64 48` and set it in encrypted hosting environment variables."
   );
 }
-if (isProduction && sessionSecret.length < 32) {
+if (isProduction && sessionSecret && sessionSecret.length < 32) {
   throw new Error("SESSION_SECRET must be at least 32 characters in production.");
 }
 
@@ -63,7 +73,15 @@ export const env = {
   ...e,
   isProduction,
   appEnv,
-  sessionSecret,
+  previewOrigin,
+  get DATABASE_URL(): string {
+    if (!e.DATABASE_URL) throw new Error("DATABASE_URL is required at runtime — set the Neon connection string.");
+    return e.DATABASE_URL;
+  },
+  get sessionSecret(): string {
+    if (!sessionSecret) throw new Error("SESSION_SECRET is required at runtime.");
+    return sessionSecret;
+  },
   siteUrl: (e.SITE_URL ?? (isProduction ? "https://dharanatural.com" : "http://localhost:3000")).replace(
     /\/$/,
     ""

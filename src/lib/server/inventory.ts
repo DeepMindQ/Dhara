@@ -142,11 +142,12 @@ export async function releaseBatches(
 /** Availability per pack for a set of products (storefront display). */
 export async function packAvailability(
   productIds: string[],
-  minShelfDays = 0
+  minShelfDays = 0,
+  client:Pick<Tx,"productBatch">=db
 ): Promise<Map<string, number>> {
   if (productIds.length === 0) return new Map();
   const cutoff = new Date(Date.now() + minShelfDays * 86400 * 1000);
-  const groups = await db.productBatch.groupBy({
+  const groups = await client.productBatch.groupBy({
     by: ["productId", "packId"],
     where: {
       productId: { in: productIds },

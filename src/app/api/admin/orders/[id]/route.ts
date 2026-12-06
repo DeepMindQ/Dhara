@@ -136,7 +136,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         });
         if (updated.count !== 1) throw json({error:"Order status changed; refresh and retry"},409);
         await tx.orderEvent.create({data:{orderId:order.id,kind:"status",status:input.status!,actorName:actor.name,detail:input.exceptionReason??input.handoverReference??input.deliveryReference??null}});
-        if(input.status==="shipped") await queueBusinessEmail(tx,"dispatch:"+order.id,order.email,"dispatched",{name:order.customerName,orderNo:order.orderNo,courier:input.courier??order.courier??"",tracking:input.trackingNumber??order.trackingNumber??"",eta:input.expectedDelivery?new Date(input.expectedDelivery).toDateString():order.expectedDelivery?.toDateString()??"Delivery date to be confirmed"});
+        await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"order.status",entity:"order",entityId:order.id,before:JSON.stringify({status:fresh.status}),after:JSON.stringify({status:input.status,trackingNumber:input.trackingNumber??fresh.trackingNumber,courier:input.courier??fresh.courier})}});
+        if(input.status==="shipped") await queueBusinessEmail(tx,"dispatch:"+order.id,order.email,"dispatched",{name:order.customerName,orderNo:order.orderNo,courier:input.courier??fresh.courier??"",tracking:input.trackingNumber??fresh.trackingNumber??"",eta:input.expectedDelivery!==undefined?(input.expectedDelivery?new Date(input.expectedDelivery).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"Delivery date to be confirmed"):fresh.expectedDelivery?.toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})??"Delivery date to be confirmed"});
         if(input.status==="delivered") await queueBusinessEmail(tx,"delivery:"+order.id,order.email,"delivered",{name:order.customerName,orderNo:order.orderNo,window:String(settings.returnWindowDays)});
       });
       await notify(
@@ -145,10 +146,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         `Order ${order.orderNo} — ${input.status.replace(/_/g, " ")}`,
         `Your order status is now: ${input.status.replace(/_/g, " ")}.`
       );
-      await audit(actor, "order.status", "order", order.id, {
-        before: { status: order.status },
-        after: { status: input.status },
-      });
+
     }
 
     if ((!input.status || input.status===order.status) && (input.trackingNumber !== undefined || input.courier !== undefined || input.expectedDelivery !== undefined || input.notes !== undefined || input.packing)) {

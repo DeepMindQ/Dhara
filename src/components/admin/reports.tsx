@@ -27,7 +27,7 @@ const REPORTS = [
   ["coupons", "Discount & coupon report"],
 ] as const;
 
-type Report = { columns: string[]; rows: Record<string, string | number>[]; summary: string; count: number };
+type Report = { columns: string[]; rows: Record<string, string | number>[]; summary: string; count: number;scope?:{asOf:string;dateBasis:string} };
 
 export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
   const [type, setType] = React.useState<string>("sales");
@@ -37,16 +37,17 @@ export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
   const [report, setReport] = React.useState<Report | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error,setError]=React.useState(false);
+  const sequence=React.useRef(0);
   const [sort, setSort] = React.useState<{ col: string; dir: 1 | -1 } | null>(null);
 
   const load = React.useCallback(async () => {
-    setLoading(true);
+    const seq=++sequence.current;setLoading(true);setError(false);setReport(null);
     const url = `/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}`;
-    try{const {ok,data}=await api<Report>(url);if(!ok)throw Error();setReport(data);setSort(null);setError(false);}catch{setError(true);setReport(null);}finally{setLoading(false);}
+    try{const {ok,data}=await api<Report>(url);if(seq!==sequence.current)return;if(!ok)throw Error();setReport(data);setSort(null);setError(false);}catch{if(seq===sequence.current){setError(true);setReport(null);}}finally{if(seq===sequence.current)setLoading(false);}
   }, [type, granularity, from, to]);
 
   React.useEffect(() => {
-    void load();
+    void load();return()=>{sequence.current++;};
   }, [load]);
 
   const rows = React.useMemo(() => {
@@ -78,9 +79,9 @@ export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="rd15-filter-panel flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
         <Select value={type} onValueChange={setType}>
-          <SelectTrigger className="h-9 w-72 rounded-full bg-card text-sm" aria-label="Report type">
+          <SelectTrigger className="h-9 w-full max-w-72 rounded-md bg-card text-sm" aria-label="Report type">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -117,6 +118,7 @@ export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
         <Button asChild size="sm" variant="outline"><a href={`/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}&format=xlsx`} download><Download className="mr-1 h-4 w-4"/>Export Excel (.xlsx)</a></Button>
       </div>
 
+      {report?.scope&&<p className="text-xs text-muted-foreground">{report.scope.dateBasis} · As of {new Date(report.scope.asOf).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}. Exports use a fresh snapshot.</p>}
       {report && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <FileBarChart className="h-3.5 w-3.5" aria-hidden />
@@ -124,11 +126,11 @@ export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
         </p>
       )}
 
-      {!loading&&report&&rows.length>0&&["sales","products","categories","order_status"].includes(type)&&<section className="rounded-xl border bg-card p-4"><h2 className="font-semibold">Visual analysis · {type==="sales"?"Order value less completed refunds":type==="order_status"?"Orders by status":"Gross merchandise value"}</h2><p className="text-xs text-muted-foreground">First 20 rows in current sort order.</p><div className="mt-4 h-72"><ResponsiveContainer width="100%" height="100%"><BarChart data={rows.slice(0,20)}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey={report.columns[0]} tick={{fontSize:10}}/><YAxis tick={{fontSize:11}}/><Tooltip/><Bar dataKey={type==="sales"?"net_sales":type==="order_status"?"orders":"revenue"} fill="#214334" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div></section>}
+      {!loading&&report&&rows.length>0&&["sales","products","categories","order_status"].includes(type)&&<section className="rounded-xl border bg-card p-4"><h2 className="font-semibold">Visual analysis · {type==="sales"?"Order value less completed refunds":type==="order_status"?"Orders by status":"Gross merchandise value"}</h2><p className="text-xs text-muted-foreground">First 20 rows in current sort order.</p><div className="mt-4 h-72"><ResponsiveContainer width="100%" height="100%"><BarChart data={rows.slice(0,20)}><CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false}/><XAxis dataKey={report.columns[0]} tick={{fontSize:10}}/><YAxis tick={{fontSize:11}}/><Tooltip/><Bar dataKey={type==="sales"?"net_sales":type==="order_status"?"orders":"revenue"} fill="#176b62" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div></section>}
       {error?<div className="rounded-xl border p-4">Report unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>:loading ? (
         <Loading />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+        <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
           <table className="w-full min-w-[520px] text-sm">
             <thead>
               <tr className="border-b border-border/70 bg-secondary/40 text-xs uppercase tracking-wide text-muted-foreground">
@@ -143,7 +145,7 @@ export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
                   <tr key={i} className="border-b border-border/40 last:border-0">
                     {report.columns.map((c) => (
                       <td key={c} className="px-4 py-2 text-forest/85">
-                        {typeof r[c] === "number" && /amount|revenue|spent|total|value|price|charges|settlement|discount|net|refund|taxable|cgst|sgst|tax/.test(c)
+                        {typeof r[c] === "number" && !/unknown|count|orders|uses|date|kind/.test(c) && /amount|revenue|spent|total|value|price|charges|bank_credit|settlement|discount|net|refund|taxable|cgst|sgst|tax/.test(c)
                           ? `₹${(r[c] as number).toLocaleString("en-IN")}`
                           : String(r[c] ?? "")}
                       </td>

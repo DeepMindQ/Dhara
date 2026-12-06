@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Copy, Save, ShieldCheck } from "lucide-react";
 import { Loading, api, useConfirm } from "./shared";
+import {IntegrationStatus} from "./integration-status";
 
 const STAFF_ROLES = ["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"];
 
@@ -28,6 +29,7 @@ type Settings = {
   merchantFeedApproved: boolean;
   companyName: string;
   companyAddress: string;
+  storeHours:string;
   companyPhone: string;
   companyEmail: string;
   dispatchAddress: string;
@@ -256,6 +258,7 @@ export function SettingsTab() {
         {field("Company name", "companyName")}
         {field("Company phone", "companyPhone")}
         {field("Company address", "companyAddress")}
+        {field("Store opening hours","storeHours")}
         {field("Company email", "companyEmail")}
         {field("Dispatch / return address", "dispatchAddress",{hint:"Verified physical sender address including PIN; printed on parcel labels."})}
         {field("Dispatch contact", "dispatchPhone")}
@@ -271,7 +274,15 @@ export function SettingsTab() {
         {field("Free shipping above (₹)", "freeShippingThreshold", { type: "number" })}
         {field("Shipping fee below threshold (₹)", "shippingFee", { type: "number" })}
         {field("Delivery SLA (days)", "deliverySlaDays", { type: "number" })}
-        {field("Serviceable PIN prefixes", "deliveryPinPrefixes", { hint:"Comma-separated 3–6 digit prefixes. Empty blocks production checkout until delivery areas are approved." })}
+        <div>
+          <Label htmlFor="delivery-coverage" className="text-xs text-muted-foreground">Delivery coverage</Label>
+          <select id="delivery-coverage" className="mt-1 h-10 w-full rounded-md border bg-card px-3 text-sm" value={form.deliveryPinPrefixes==="ALL_INDIA"?"ALL_INDIA":form.deliveryPinPrefixes==="DISABLED"?"DISABLED":"RESTRICTED"} onChange={e=>setForm({...form,deliveryPinPrefixes:e.target.value==="RESTRICTED"?"":e.target.value})}>
+            <option value="RESTRICTED">Selected PIN prefixes only</option>
+            <option value="ALL_INDIA">Pan-India delivery</option>
+            <option value="DISABLED">Temporarily suspend deliveries</option>
+          </select>
+          {form.deliveryPinPrefixes==="ALL_INDIA"?<p className="mt-1 text-xs text-muted-foreground">Accepts correctly formatted Indian PIN codes. Enable only after merchant approval; actual courier coverage must be confirmed before dispatch.</p>:form.deliveryPinPrefixes==="DISABLED"?<p className="mt-1 text-xs text-muted-foreground">New orders cannot be placed while deliveries are suspended.</p>:<div className="mt-2"><Label htmlFor="serviceable-prefixes" className="text-xs text-muted-foreground">Serviceable PIN prefixes</Label><Input id="serviceable-prefixes" className="mt-1 bg-card" value={form.deliveryPinPrefixes} onChange={e=>setForm({...form,deliveryPinPrefixes:e.target.value})}/><p className="mt-1 text-xs text-muted-foreground">Comma-separated 3–6 digit prefixes. Empty blocks commercial checkout.</p></div>}
+        </div>
         {field("Return window (days)", "returnWindowDays", { type: "number" })}
       </div>
 
@@ -300,6 +311,7 @@ export function SettingsTab() {
         ))}
       </div>
 
+      {role==="SUPER_ADMIN"&&<IntegrationStatus/>}
       {role==="SUPER_ADMIN"&&<section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Search & Merchant Centre</h2><div className="grid gap-3 sm:grid-cols-2">{field("Homepage search title","searchTitle",{hint:"Leave blank to retain brand default; suggested 50–60 characters."})}{field("Homepage search description","searchDescription",{hint:"Use accurate merchant-approved claims."})}{field("Google Search Console verification token","googleVerification",{hint:"HTML tag content value only; not the entire tag."})}{field("Bing Webmaster verification token","bingVerification",{hint:"HTML tag content value only."})}</div><p className="text-sm"><a className="underline" href="/sitemap.xml" target="_blank" rel="noreferrer">View XML sitemap</a> · <a className="underline" href="/robots.txt" target="_blank" rel="noreferrer">View robots.txt</a></p><p className="text-xs text-muted-foreground">Save settings, then verify the approved domain in your own search account. Verification does not enable indexing.</p><p className="text-sm text-muted-foreground">Download the current catalogue for review. Confirm product identifiers, prices, imagery, food labels, delivery and returns before publication. Public feed requires hosting-level SEO release approval as well.</p><a className="underline text-sm" href="/api/admin/merchant-feed">Download draft product feed (XML)</a><label className="flex items-center gap-3 text-sm"><Switch checked={form.merchantFeedApproved} onCheckedChange={v=>setForm({...form,merchantFeedApproved:v})}/>Approve public merchant feed (save settings to apply)</label><p className="text-xs text-muted-foreground">Feed path: /api/merchant-feed. Google account verification and acceptance are separate.</p></section>}
       {role==="SUPER_ADMIN"&&<section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Website analytics & privacy</h2>{field("Google Analytics measurement ID","analyticsMeasurementId",{hint:"G-… measurement ID; never enter a password or API secret."})}<label className="flex items-center gap-3 text-sm"><Switch checked={form.analyticsEnabled} onCheckedChange={v=>setForm({...form,analyticsEnabled:v})}/>Enable optional analytics (save to apply)</label><p className="text-xs text-muted-foreground">Requires commercial SEO release and visitor opt-in. Advertising is disabled. No customer contact or payment fields are sent. Configure the GA property and approved privacy notice before activation.</p></section>}
       {twoFA && STAFF_ROLES.includes(role) && (
