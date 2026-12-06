@@ -7,7 +7,7 @@ Scope: isolated admin-permissions-acceptance branch. Engineering acceptance is n
 | ADM01 Dashboard and KPIs | Accepted (authorised baseline) | 5cbf6c0da3d7ff0c4412f77f1165ebfe7026844d; 127/127 per authorised baseline |
 | ADM02 Products, pricing and inventory | Accepted (authorised baseline) | Same baseline |
 | ADM03 Orders, fulfilment and delivery | Engineering accepted | 4b14daacdc5538654f1b6c76d3ecf6f30d2a9c60; run 47691389557, job 146214441749; 131/131 |
-| ADM04 Bundles, discounts and coupons | Next | Dedicated acceptance pending |
+| ADM04 Bundles, discounts and coupons | In development | Coupon lifecycle and duplicate-create race regression added; CI pending |
 | ADM05 Customer administration, returns and support | Pending | Dedicated acceptance pending |
 | ADM06 Finance, payments, refunds and reconciliation | Pending | Dedicated acceptance pending |
 | ADM07 Reports and analytics | Pending | Dedicated acceptance pending |
@@ -30,3 +30,7 @@ Acceptance evidence in scripts/browser-acceptance.mjs:
 Limitations: disposable PostgreSQL and production-mode local browser build; no real payment or email provider credentials. Physical printing, actual courier movement, hosted GoDaddy acceptance, and live deployment are not verified. RTO stock receipt and paid-order refund handling require the appropriate downstream returns/finance workflows; no automatic stock restoration on courier status alone. This closure is scoped to the exercised engineering gates, not a claim of exhaustive absence of defects.
 
 Next iteration: ADM04 only. Preserve accepted behavior and tests. No production changes or publishing.
+
+## ADM04 development — 2026-12-07
+
+Baseline documentation revision e7c212efbe08c098d2efb401caca2d18eb9ec0cc verified in run 47704607641: 131/131. Coupon duplicate creation now maps unique constraint conflicts to HTTP 409; pause/delete handle interruption and busy state. Added actual Admin UI create/edit/pause/reactivate/delete with independent database/audit assertions and concurrent duplicate creation. New revision acceptance pending CI. Bundle and promotion UI transaction gates remain outstanding.

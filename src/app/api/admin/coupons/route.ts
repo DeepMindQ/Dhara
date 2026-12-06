@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 
 const validDate=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(+new Date(s))&&new Date(s).toISOString().slice(0,10)===s;
 const startDate=(s:string)=>new Date(s+"T00:00:00+05:30");
@@ -68,7 +69,7 @@ export async function POST(req: Request) {
       },
     });
       await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"coupon.create",entity:"coupon",entityId:created.id,after:JSON.stringify(created)}});return created;
-    });
+    }).catch(e=>{if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==="P2002")throw json({error:"Code already exists: "+input.code},409);throw e;});
     return json({ coupon }, 201);
   });
 }

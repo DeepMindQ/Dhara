@@ -69,7 +69,7 @@ export function CouponsTab({request=api,canManage=true}:{request?:typeof api;can
   }, [load, q]);
 
   const create = async () => {
-    if(busy)return;
+    if(busy||!canManage)return;
     if(privateOffer&&!eligibleIds.length){toast.error("Select at least one eligible customer");return;}
     setBusy(true);
     try{
@@ -170,7 +170,8 @@ export function CouponsTab({request=api,canManage=true}:{request?:typeof api;can
                           size="sm"
                           variant="outline"
                           className="h-7 rounded-full"
-                          onClick={async () => {
+                          disabled={busy} onClick={async () => {
+                            if(busy)return;setBusy(true);try{
                             const { ok, data } = await request<{ error?: string }>(`/api/admin/coupons?id=${c.id}`, {
                               method: "PATCH",
                               headers: { "content-type": "application/json" },
@@ -180,6 +181,7 @@ export function CouponsTab({request=api,canManage=true}:{request?:typeof api;can
                               toast.success(c.active ? "Coupon paused" : "Coupon re-activated");
                               void load();
                             } else toast.error(data.error ?? "Failed");
+                            }catch{toast.error("Connection interrupted. Refresh before retrying.");}finally{setBusy(false);}
                           }}
                         >
                           {c.active ? "Pause" : "Activate"}
@@ -188,9 +190,11 @@ export function CouponsTab({request=api,canManage=true}:{request?:typeof api;can
                           size="icon"
                           variant="ghost"
                           className="h-7 w-7 text-destructive"
-                          aria-label={`Delete ${c.code}`}
+                          aria-label={`Delete ${c.code}`} disabled={busy}
                           onClick={async () => {
+                            if(busy)return;
                             if (!window.confirm(`Delete coupon ${c.code}? (used coupons get deactivated instead)`)) return;
+                            setBusy(true);try{
                             const { ok, data } = await request<{ error?: string; deleted?: boolean; deactivated?: boolean }>(
                               `/api/admin/coupons?id=${c.id}`,
                               { method: "DELETE" }
@@ -199,6 +203,7 @@ export function CouponsTab({request=api,canManage=true}:{request?:typeof api;can
                               toast.success(data.deactivated ? "Deactivated (has usage)" : "Coupon deleted");
                               void load();
                             } else toast.error(data.error ?? "Failed");
+                            }catch{toast.error("Connection interrupted. Refresh before retrying.");}finally{setBusy(false);}
                           }}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -214,17 +219,17 @@ export function CouponsTab({request=api,canManage=true}:{request?:typeof api;can
       )}
 
       {canManage && open && (
-        <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
-          <DialogContent className="rd15-editor max-h-[90dvh] max-w-lg overflow-y-auto rounded-2xl bg-background">
+        <Dialog open onOpenChange={(o) => {if(!o&&!busy)setOpen(false);}}>
+          <DialogContent className="rd15-editor max-h-[90dvh] max-w-lg overflow-y-auto rounded-2xl bg-background" showCloseButton={!busy}>
             <DialogHeader>
               <DialogTitle className="font-display text-lg text-forest">{editing?"Edit coupon":"New coupon"}</DialogTitle>
             </DialogHeader>
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label className="text-xs text-muted-foreground">Code (A–Z, 0–9)</Label>
+                  <Label htmlFor="coupon-code" className="text-xs text-muted-foreground">Code (A–Z, 0–9)</Label>
                   <Input
-                    className="mt-1 bg-card font-mono uppercase"
+                    id="coupon-code" maxLength={20} className="mt-1 bg-card font-mono uppercase"
                     disabled={Boolean(editing)} value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })}
                     placeholder="FESTIVE10"
@@ -245,12 +250,12 @@ export function CouponsTab({request=api,canManage=true}:{request?:typeof api;can
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label className="text-xs text-muted-foreground">{form.kind === "flat" ? "Value (₹)" : "Value (%)"}</Label>
-                  <Input className="mt-1 bg-card" type="number" value={form.value} onChange={(e) => setForm({ ...form, value: Number(e.target.value) })} />
+                  <Label htmlFor="coupon-value" className="text-xs text-muted-foreground">{form.kind === "flat" ? "Value (₹)" : "Value (%)"}</Label>
+                  <Input id="coupon-value" className="mt-1 bg-card" type="number" value={form.value} onChange={(e) => setForm({ ...form, value: Number(e.target.value) })} />
                 </div>
                 <div>
-                  <Label className="text-xs text-muted-foreground">Min order (₹)</Label>
-                  <Input className="mt-1 bg-card" type="number" value={form.minSubtotal} onChange={(e) => setForm({ ...form, minSubtotal: Number(e.target.value) })} />
+                  <Label htmlFor="coupon-minimum" className="text-xs text-muted-foreground">Min order (₹)</Label>
+                  <Input id="coupon-minimum" className="mt-1 bg-card" type="number" value={form.minSubtotal} onChange={(e) => setForm({ ...form, minSubtotal: Number(e.target.value) })} />
                 </div>
                 <div>
                   <Label className="text-xs text-muted-foreground">Max discount (₹, optional)</Label>

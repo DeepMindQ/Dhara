@@ -1255,6 +1255,20 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
    await shot(p,"adm03-returned-to-origin");
   }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}})).status(),200);}
  },p);
+ await step("ADM04 actual coupon UI lifecycle and concurrent duplicate protection",async()=>{
+ const root=base+"/api/admin/coupons",api=p.request,code="QAADM04UI";
+ await go(p,"Coupons & offers");await p.getByRole("button",{name:"New coupon",exact:true}).click();
+ let d=p.getByRole("dialog");await d.getByLabel("Code (A–Z, 0–9)").fill(code);await d.getByLabel("Value (₹)").fill("15");await d.getByLabel("Min order (₹)").fill("0");
+ let response=p.waitForResponse(r=>r.url()===root&&r.request().method()==="POST");await d.getByRole("button",{name:"Create coupon",exact:true}).click();assert.equal((await response).status(),201);await d.waitFor({state:"hidden"});
+ const c=await db.coupon.findUniqueOrThrow({where:{code}});assert.equal(c.value,15);assert.equal(c.minSubtotal,0);
+ await p.getByPlaceholder("Search coupon code…").fill(code);const row=p.getByRole("row").filter({hasText:code});await row.getByRole("button",{name:"Edit",exact:true}).click();d=p.getByRole("dialog");await d.getByLabel("Value (₹)").fill("25");
+ response=p.waitForResponse(r=>r.url()===root+"?id="+c.id&&r.request().method()==="PATCH");await d.getByRole("button",{name:"Save coupon",exact:true}).click();assert.equal((await response).status(),200);await d.waitFor({state:"hidden"});assert.equal((await db.coupon.findUniqueOrThrow({where:{id:c.id}})).value,25);
+ await row.getByRole("button",{name:"Pause",exact:true}).click();await row.getByRole("button",{name:"Activate",exact:true}).waitFor();assert.equal((await db.coupon.findUniqueOrThrow({where:{id:c.id}})).active,false);
+ await row.getByRole("button",{name:"Activate",exact:true}).click();await row.getByRole("button",{name:"Pause",exact:true}).waitFor();assert.equal((await db.coupon.findUniqueOrThrow({where:{id:c.id}})).active,true);
+ assert.equal(await db.auditLog.count({where:{entityId:c.id,action:{in:["coupon.create","coupon.update"]}}}),4);
+ p.once("dialog",x=>x.accept());await row.getByRole("button",{name:"Delete "+code}).click();await row.waitFor({state:"hidden"});assert.equal(await db.coupon.count({where:{id:c.id}}),0);
+ const data={code:"QAADM04RACE",kind:"flat",value:10};const pair=await Promise.all([api.post(root,{data}),api.post(root,{data})]);assert.deepEqual(pair.map(r=>r.status()).sort(),[201,409]);const saved=await db.coupon.findUniqueOrThrow({where:{code:data.code}});assert.equal(await db.auditLog.count({where:{entityId:saved.id,action:"coupon.create"}}),1);assert.equal((await api.delete(root+"?id="+saved.id)).status(),200);
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
