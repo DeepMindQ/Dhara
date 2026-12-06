@@ -15,6 +15,7 @@ import { z } from "zod";
 import {validAwb} from "@/lib/tracking";
 
 const patchSchema = z.object({
+  expectedUpdatedAt:z.string().datetime().optional(),
   status: z.string().min(3).optional(),
   packing:z.object({itemsVerified:z.literal(true),conditionVerified:z.literal(true),labelAttached:z.literal(true),weightGrams:z.number().int().min(1).max(100000)}).optional(),
   handoverReference:z.string().trim().min(3).max(150).optional(),
@@ -68,6 +69,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const parsed = patchSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: "Invalid update" }, 400);
     const input = parsed.data;
+    if(input.expectedUpdatedAt&&input.expectedUpdatedAt!==order.updatedAt.toISOString())return json({error:"Order changed since this screen opened. Close and reopen to review the latest details."},409);
     if(input.trackingNumber!==undefined&&!validAwb(input.trackingNumber))return json({error:"Enter a valid courier AWB (3–40 letters, digits or hyphens)"},400);
     if(input.expectedDelivery&&(!Number.isFinite(+new Date(input.expectedDelivery))))return json({error:"Invalid expected delivery date"},400);
 
@@ -106,7 +108,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       await db.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
         const fresh=await tx.order.findUniqueOrThrow({where:{id:order.id}});
-        if(fresh.status!==order.status)throw json({error:"Order changed; refresh"},409);
+        if(fresh.status!==order.status||input.expectedUpdatedAt&&fresh.updatedAt.toISOString()!==input.expectedUpdatedAt)throw json({error:"Order changed; refresh"},409);
         if(input.packing&&!(fresh.status==="processing"&&input.status==="ready"))throw json({error:"Packing evidence is only recorded while packing or ready"},409);
         if(input.status!=="shipped"&&(input.trackingNumber!==undefined||input.courier!==undefined))throw json({error:"Save tracking separately before dispatch"},409);
         if(input.status==="shipped"){
@@ -153,7 +155,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       const updated = await db.$transaction(async tx=>{
         await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
         const fresh=await tx.order.findUniqueOrThrow({where:{id:order.id}});
-        if(fresh.status!==order.status)throw json({error:"Order changed; refresh"},409);
+        if(fresh.status!==order.status||input.expectedUpdatedAt&&fresh.updatedAt.toISOString()!==input.expectedUpdatedAt)throw json({error:"Order changed; refresh"},409);
         if(input.packing&&!["processing","ready"].includes(fresh.status))throw json({error:"Packing evidence can only be recorded before dispatch"},409);
         if(input.trackingNumber!==undefined||input.courier!==undefined){
           if(!["placed","confirmed","processing","ready"].includes(fresh.status))throw json({error:"Dispatched tracking is locked; contact administrator for correction"},409);
