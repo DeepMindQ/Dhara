@@ -169,11 +169,11 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bulk-prices",label:"Bulk price revisions",module:"products",group:"Commerce",node:<BulkPrices/>}]:[]),
     ...(["SUPER_ADMIN","OPERATIONS"].includes(me.role)?[{id:"bundle-plans",label:"Bundle management",module:"products",group:"Growth",node:<BundlePlans/>}]:[]),
     {id:"inventory",label:"Inventory & batches",module:"inventory",group:"Commerce",node:<InventoryTab canManage={manage.includes("inventory")}/>},
-    {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={manage.includes("inventory")}/>},
+    {id:"inventory-intelligence",label:"Inventory intelligence",module:"inventory",group:"Commerce",node:<InventoryIntelligence canManage={manage.includes("inventory")} initialFilter={target.status}/>},
     {id:"customers",label:"Customer 360 & CRM",module:"customers",group:"Customer experience",node:<CustomersTab canManage={manage.includes("customers")} onOrder={no=>navigate("orders","all",no)}/>},
     {id:"crm-intelligence",label:"Customer intelligence & retention",module:"customers",group:"Customer experience",node:<CrmIntelligenceTab onOrder={no=>navigate("orders","all",no)} onService={()=>navigate("tickets")}/>},
-    {id:"returns",label:"Returns & replacements",module:"returns",group:"Customer experience",node:<ReturnsTab canManage={manage.includes("returns")}/>},
-    {id:"tickets",label:"Support tickets",module:"support",group:"Customer experience",node:<TicketsTab canManage={manage.includes("support")}/>},
+    {id:"returns",label:"Returns & replacements",module:"returns",group:"Customer experience",node:<ReturnsTab canManage={manage.includes("returns")} initialStatus={target.status}/>},
+    {id:"tickets",label:"Support tickets",module:"support",group:"Customer experience",node:<TicketsTab canManage={manage.includes("support")} initialStatus={target.status}/>},
     {id:"reviews",label:"Reviews",module:"reviews",group:"Customer experience",node:<ReviewsTab canManage={manage.includes("reviews")}/>},
     {id:"coupons",label:"Coupons & offers",module:"coupons",group:"Growth",node:<CouponsTab canManage={manage.includes("coupons")}/>},
     ...(["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(me.role)?[{id:"coupon-intelligence",label:"Coupon redemption intelligence",module:"coupons",group:"Growth",node:<CouponIntelligenceTab/>}]:[]),
@@ -186,9 +186,9 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab restricted={!manage.includes("reports")}/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"finance-insights",label:"Finance Command Centre",module:"payments",group:"Finance",node:<FinanceInsightsTab onNavigate={navigate}/>}]:[]),
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"financial-management",label:"Management finance & cashbook",module:"payments",group:"Finance",node:<FinancialManagementTab/>}]:[]),
-    {id:"payments",label:"Payments & collections",module:"payments",group:"Finance",node:<PaymentsTab canManage={manage.includes("payments")}/>},
+    {id:"payments",label:"Payments & collections",module:"payments",group:"Finance",node:<PaymentsTab canManage={manage.includes("payments")} initialStatus={target.status}/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"profitability",label:"Finance & profitability",module:"payments",group:"Finance",node:<ProfitabilityTab/>}]:[]),
-    {id:"refunds",label:"Refunds",module:"refunds",group:"Finance",node:<RefundsTab canManage={manage.includes("refunds")}/>},
+    {id:"refunds",label:"Refunds",module:"refunds",group:"Finance",node:<RefundsTab canManage={manage.includes("refunds")} initialStatus={target.status}/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"tax-docs",label:"GST documents",module:"payments",group:"Finance",node:<TaxDocumentsTab/>}]:[]),
     {id:"users",label:"Employees & access",module:"users",group:"Administration",node:<StaffTab meId={me.id}/>},
     {id:"staff-governance",label:"Employee governance & accountability",module:"users",group:"Administration",node:<StaffGovernanceTab/>},
@@ -197,7 +197,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     {id:"settings",label:"Store settings",module:"settings",group:"Administration",node:<SettingsTab canManage={manage.includes("settings")}/>},
     ...(me.role==="SUPER_ADMIN"?[{id:"email-outbox",label:"Email delivery",module:"settings",group:"Administration",node:<EmailOutboxTab/>}]:[]),
   ].filter(e=>modules.includes(e.module)&&(!["catalogue-management","bulk-prices","bundle-plans","coupon-intelligence","promotion-rules","sales-intelligence","sales-advanced","finance-insights","financial-management","profitability","tax-docs","website-content","email-outbox","staff-governance","users"].includes(e.id)||manage.includes(e.module)));
-  return <ConsoleWorkspace entries={entries} active={target.id} version={target.version} name={me.name} role={me.role} onNavigate={navigate} onLogout={onLogout}/>;
+  return <ConsoleWorkspace entries={entries.map(e=>e.id==="overview"?{...e,node:<Overview onNavigate={navigate} allowedTargets={entries.map(x=>x.id)}/>}:e)} active={target.id} version={target.version} name={me.name} role={me.role} onNavigate={navigate} onLogout={onLogout}/>;
 }
 
 /* ——— login gate ——— */

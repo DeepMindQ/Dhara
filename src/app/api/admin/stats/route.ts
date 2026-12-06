@@ -3,7 +3,7 @@
 // inventory (FEFO-eligible quantity per pack).
 import { db } from "@/lib/db";
 import { json, guarded } from "@/lib/server/auth";
-import { requireRole } from "@/lib/server/roles";
+import { requireRole,can } from "@/lib/server/roles";
 import { packsOf } from "@/lib/server/orders";
 import { packAvailability } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
@@ -11,7 +11,8 @@ import {sumPaise,paise} from "@/lib/money";
 
 export async function GET(req:Request) {
   return guarded(async () => {
-    await requireRole("dashboard", "view");
+    const actor=await requireRole("dashboard", "view");
+    const canMargin=can(actor.role,"payments","manage",actor.staffAccess);
 
     const params=new URL(req.url).searchParams;
     const requested=params.get("period")??"30";
@@ -23,7 +24,7 @@ export async function GET(req:Request) {
     const start=days?new Date(+end-days*86400000):null;
     const previousStart=start?new Date(+start-days*86400000):null;
     const inPeriod=(d:Date|null)=>Boolean(d&&(!start||+d>=+start)&&+d<+end);
-    const {orders,customers,products,payments,returns,refunds,tickets,coupons,availability,rules,recent}=await db.$transaction(async tx=>{
+    const {orders,customers,products,payments,returns,refunds,tickets,coupons,availability,rules,recent,stockLots,marginEvidence}=await db.$transaction(async tx=>{
     const [orders, customers, products, payments, returns, refunds, tickets, coupons] =
       await Promise.all([
         tx.order.findMany({ select:{id:true,source:true,status:true,createdAt:true,expectedDelivery:true,total:true,userId:true,city:true,items:{select:{name:true,qty:true,qtyCancelled:true,lineTotal:true}}} }),
@@ -41,7 +42,10 @@ export async function GET(req:Request) {
       tx.reorderRule.findMany(),
       tx.order.findMany({orderBy:[{createdAt:"desc"},{id:"desc"}],take:8,include:{items:true}})
     ]);
-    return {orders,customers,products,payments,returns,refunds,tickets,coupons,availability,rules,recent};
+    const stockLots=await tx.productBatch.findMany({where:{qty:{gt:0}},select:{qty:true,bestBefore:true,status:true}});
+    const marginOrders=canMargin?await tx.order.findMany({where:{status:{in:["delivered","returned"]},deliveredAt:{...(start?{gte:start}:{}),lt:end}},select:{id:true,items:{select:{id:true,qty:true,qtyCancelled:true,unitPrice:true}}}}):[];
+    const marginCosts=canMargin&&marginOrders.length?await tx.orderItemCost.findMany({where:{orderId:{in:marginOrders.map(o=>o.id)}},select:{itemId:true,unitCostPaise:true}}):[];
+    return {orders,customers,products,payments,returns,refunds,tickets,coupons,availability,rules,recent,stockLots,marginEvidence:{orders:marginOrders,costs:marginCosts}};
     },{isolationLevel:"RepeatableRead",timeout:25000,maxWait:10000});
 
     const paidOrders = orders.filter(
@@ -117,8 +121,13 @@ export async function GET(req:Request) {
       for(const i of o.items){const qty=i.qty-i.qtyCancelled;if(qty<=0||i.qty<=0)continue;const v=productTotals.get(i.name)??{name:i.name,units:0,value:0};v.units+=qty;v.value+=Math.round(paise(i.lineTotal)*qty/i.qty);productTotals.set(i.name,v);}
     }
     const rank=<T extends {value:number}>(m:Map<string,T>)=>[...m.values()].sort((a,b)=>b.value-a.value).slice(0,10).map(v=>({...v,value:v.value/100}));
+    const marginById=new Map(marginEvidence.costs.map(c=>[c.itemId,c.unitCostPaise]));
+    let merchandisePaise=0,costPaise=0,units=0,missingUnits=0;
+    for(const o of marginEvidence.orders)for(const i of o.items){const q=Math.max(0,i.qty-i.qtyCancelled);units+=q;merchandisePaise+=paise(i.unitPrice)*q;const c=marginById.get(i.id);if(c===undefined)missingUnits+=q;else costPaise+=c*q;}
+    const expiry={sellable:[...availability.values()].reduce((n,v)=>n+v,0),expiring:stockLots.filter(b=>b.bestBefore&&+b.bestBefore>+now&&+b.bestBefore<=+now+30*86400000).reduce((n,b)=>n+b.qty,0),expired:stockLots.filter(b=>b.bestBefore&&+b.bestBefore<=+now).reduce((n,b)=>n+b.qty,0)};
     return json({
-      intelligence:{confirmedOrders:periodConfirmed.length,averageOrder:periodConfirmed.length?Math.round(grossPaise/periodConfirmed.length)/100:null,recordedCollections:[...collections.values()].reduce((n,v)=>n+v.value,0)/100,daily:[...dayBuckets.values()].map(d=>({...d,value:d.value/100})),products:rank(productTotals),cities:rank(cityTotals),asOf:now.toISOString()},
+      stock:expiry,margin:canMargin?{deliveredOrders:marginEvidence.orders.length,units,missingUnits,merchandisePaise,costPaise,marginPaise:units>0&&missingUnits===0?merchandisePaise-costPaise:null}:null,
+      intelligence:{confirmedOrders:periodConfirmed.length,averageOrder:periodConfirmed.length?Math.round(grossPaise/periodConfirmed.length)/100:null,recordedCollections:[...collections.values()].reduce((n,v)=>n+v.value,0)/100,daily:[...dayBuckets.values()].map(d=>({...d,value:d.value/100})),dailyDays:days||90,products:rank(productTotals),cities:rank(cityTotals),asOf:now.toISOString()},
       channelSeries:[...channel.values()].map(v=>({...v,value:v.value/100})),collectionSeries:[...collections.values()].map(v=>({...v,value:v.value/100})),
       period:{days,from:start?.toISOString()??null,to:end.toISOString(),previousGross,previousOrders:previousConfirmed.length},
       kpis: {

@@ -37,10 +37,10 @@ type PaymentRow = {
 };
 
 const exactMoney=(paise:number|null)=>paise===null?"—":(paise/100).toLocaleString("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
-export function PaymentsTab({canManage=true}:{canManage?:boolean}={}) {
+export function PaymentsTab({canManage=true,initialStatus="all"}:{canManage?:boolean;initialStatus?:string}={}) {
   const [rows, setRows] = React.useState<PaymentRow[]>([]);
   const [total, setTotal] = React.useState(0);
-  const [status, setStatus] = React.useState("all");
+  const [status, setStatus] = React.useState(initialStatus);
   const [q, setQ] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);

@@ -40,7 +40,7 @@ export async function GET(req: Request) {
         : {}),
       ...(["website","phone","whatsapp","walk_in"].includes(source??"")?{source:source!}:{}),
       ...(["cod","upi","razorpay"].includes(payment??"")?{paymentMethod:payment!}:{}),
-      ...(status==="overdue"?{status:{in:["shipped","out_for_delivery","delivery_failed"]},expectedDelivery:{lt:new Date()}}:status==="stale_packing"?{status:{in:["placed","confirmed","processing","ready"]},createdAt:{lt:new Date(Date.now()-2*86400000)}}:status==="exceptions"?{status:{in:["delivery_failed","returned_to_origin","partially_delivered"]}}:status && status !== "all" ? { status } : {}),
+      ...(status==="pending_fulfilment"?{status:{in:["placed","confirmed","processing","ready"]}}:status==="overdue"?{status:{in:["shipped","out_for_delivery","delivery_failed"]},expectedDelivery:{lt:new Date()}}:status==="stale_packing"?{status:{in:["placed","confirmed","processing","ready"]},createdAt:{lt:new Date(Date.now()-2*86400000)}}:status==="exceptions"?{status:{in:["delivery_failed","returned_to_origin","partially_delivered"]}}:status && status !== "all" ? { status } : {}),
       ...(from || to
         ? {
             createdAt: {

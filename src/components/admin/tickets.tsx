@@ -31,10 +31,10 @@ type TicketThread = Ticket & {
   user: { name: string; email: string; phone: string } | null;
 };
 
-export function TicketsTab({canManage=true}:{canManage?:boolean}={}) {
+export function TicketsTab({canManage=true,initialStatus="all"}:{canManage?:boolean;initialStatus?:string}={}) {
   const [rows, setRows] = React.useState<Ticket[]>([]);
   const [total, setTotal] = React.useState(0);
-  const [status, setStatus] = React.useState("all");
+  const [status, setStatus] = React.useState(initialStatus);
   const [q, setQ] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
@@ -84,7 +84,7 @@ export function TicketsTab({canManage=true}:{canManage?:boolean}={}) {
         q={q}
         setQ={v=>{setQ(v);setPage(1);}}
         placeholder="Search ticket no, subject, customer…"
-        statuses={["open", "in_progress", "resolved", "closed"]}
+        statuses={["open_queue","open", "in_progress", "resolved", "closed"]}
         status={status}
         setStatus={v=>{setStatus(v);setPage(1);}}
       />

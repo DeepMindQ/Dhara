@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     if(!Number.isSafeInteger(page)||page<1||page>100000||!Number.isSafeInteger(pageSize)||pageSize<5||pageSize>100)return json({error:"Invalid pagination"},400);
 
     const where: Prisma.RefundWhereInput = {
-      ...(status && status !== "all" ? { status } : {}),
+      ...(status==="open_queue"?{status:{in:["pending","approved","processing"]}}:status && status !== "all" ? { status } : {}),
     };
 
     const [total, refunds] = await Promise.all([

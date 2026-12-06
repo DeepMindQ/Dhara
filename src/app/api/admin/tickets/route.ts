@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     const ticketNo = url.searchParams.get("ticket");
     const actor=await requireRole("support","view");
     const filters=z.object({page:z.coerce.number().int().min(1).max(100000),pageSize:z.coerce.number().int().min(5).max(100),priority:z.enum(["all","low","normal","high"]),assignment:z.enum(["all","mine","unassigned"])}).safeParse({page:url.searchParams.get("page")??1,pageSize:url.searchParams.get("pageSize")??20,priority:url.searchParams.get("priority")??"all",assignment:url.searchParams.get("assignment")??"all"});
-    if(!filters.success||q.length>120||!["","all","open","in_progress","resolved","closed"].includes(status))return json({error:"Invalid support queue filters"},400);
+    if(!filters.success||q.length>120||!["","all","open_queue","open","in_progress","resolved","closed"].includes(status))return json({error:"Invalid support queue filters"},400);
     const {page,pageSize,priority,assignment}=filters.data;
 
     if (ticketNo) {
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
 
     const where: Prisma.SupportTicketWhereInput = {
       ...(priority!=="all"?{priority}:{}),...(assignment==="mine"?{assignedTo:actor.id}:assignment==="unassigned"?{assignedTo:null}:{}),
-      ...(status && status !== "all" ? { status } : {}),
+      ...(status==="open_queue"?{status:{in:["open","in_progress"]}}:status && status !== "all" ? { status } : {}),
       ...(q
         ? {
             OR: [

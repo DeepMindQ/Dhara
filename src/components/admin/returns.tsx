@@ -46,10 +46,10 @@ type RefundRow = {
   returnReq: { returnNo: string; type: string } | null;
 };
 
-export function ReturnsTab({canManage=true}:{canManage?:boolean}={}) {
+export function ReturnsTab({canManage=true,initialStatus="all"}:{canManage?:boolean;initialStatus?:string}={}) {
   const [rows, setRows] = React.useState<ReturnRow[]>([]);
   const [total, setTotal] = React.useState(0);
-  const [status, setStatus] = React.useState("all");
+  const [status, setStatus] = React.useState(initialStatus);
   const [q, setQ] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
@@ -258,10 +258,10 @@ const gatewayLinked = (r: RefundRow) =>
   (r.gatewayRefundId ?? "").startsWith("rfnd_") ||
   (r.reference ?? "").startsWith("rfnd_");
 
-export function RefundsTab({canManage=true}:{canManage?:boolean}={}) {
+export function RefundsTab({canManage=true,initialStatus="all"}:{canManage?:boolean;initialStatus?:string}={}) {
   const [rows, setRows] = React.useState<RefundRow[]>([]);
   const [total, setTotal] = React.useState(0);
-  const [status, setStatus] = React.useState("all");
+  const [status, setStatus] = React.useState(initialStatus);
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
   const [open, setOpen] = React.useState<RefundRow | null>(null);
@@ -305,7 +305,7 @@ export function RefundsTab({canManage=true}:{canManage?:boolean}={}) {
         q=""
         setQ={() => {}}
         placeholder=""
-        statuses={["pending", "approved", "processing", "completed", "failed"]}
+        statuses={["open_queue","pending", "approved", "processing", "completed", "failed"]}
         status={status}
         setStatus={setStatus}
       />

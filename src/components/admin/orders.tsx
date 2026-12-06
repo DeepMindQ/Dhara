@@ -125,7 +125,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,
         q={q}
         setQ={v=>{setQ(v);setPage(1);}}
         placeholder="Search order, customer, phone, invoice, AWB…"
-        statuses={[...ORDER_STATUSES,"exceptions","overdue","stale_packing"]}
+        statuses={[...ORDER_STATUSES,"pending_fulfilment","exceptions","overdue","stale_packing"]}
         status={status}
         setStatus={v=>{setStatus(v);setPage(1);}}
         from={from}

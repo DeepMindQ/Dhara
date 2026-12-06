@@ -111,6 +111,23 @@ try{
    assert.equal(await search.evaluate(el=>el===document.activeElement),true);
   }finally{try{assert.equal((await api.patch(root,{data:{deliveryPinPrefixes:prior}})).status(),200);}finally{await visitor.ctx.close();}}
  },p);
+ await step("ADM01 dashboard reconciliation and operational drilldowns",async()=>{
+  const root=base+"/api/admin/stats",d=await p.request.get(root+"?period=30").then(r=>r.json());
+  assert.equal(d.kpis.pendingOrders,await db.order.count({where:{status:{in:["placed","confirmed","processing","ready"]}}}));
+  assert.equal(d.actionRequired.newOrders,await db.order.count({where:{status:"placed"}}));
+  assert.equal(d.margin.marginPaise,null);
+  assert.equal(d.stock.sellable,20);
+  assert.equal(d.kpis.lowStockSkus,0);
+  assert.equal(d.intelligence.daily.reduce((n,x)=>n+Math.round(x.value*100),0),Math.round(d.kpis.grossSales*100));
+  assert.equal(d.intelligence.daily.reduce((n,x)=>n+x.orders,0),d.intelligence.confirmedOrders);
+  const response=p.waitForResponse(r=>r.url().includes("/api/admin/orders?")&&r.url().includes("status=pending_fulfilment")&&r.ok());
+  await p.getByRole("button",{name:/Pending fulfilment · current/}).click();assert.equal((await (await response).json()).total,d.kpis.pendingOrders);
+  await go(p,"Overview");
+  const all=p.waitForResponse(r=>r.url().includes("/api/admin/stats?period=all")&&r.ok());
+  await p.getByRole("button",{name:"All time",exact:true}).click();await all;await p.getByText(/latest 90 days only/).waitFor();
+  await p.getByRole("button",{name:"Low-stock packs · current",exact:false}).click();await p.getByText("Clear low stock filter",{exact:true}).waitFor();
+  await go(p,"Overview");await fit(p);await shot(p,"adm01-dashboard-desktop");
+ },p);
  await step("03-real charts and period filter",async()=>{await p.getByText("Confirmed order value (rolling 6 months)",{exact:true}).waitFor();await p.locator(".recharts-surface").first().waitFor();const r=p.waitForResponse(r=>r.url().includes("/api/admin/stats?period=7")&&r.ok());await p.getByRole("button",{name:"7 days",exact:true}).click();assert.equal((await (await r).json()).period.days,7);await p.getByText("Last 7 calendar days (IST)",{exact:true}).waitFor();},p);
  await step("F02 workspace shortcuts and role-safe navigation",async()=>{
    await p.getByRole("button",{name:"Pin workspace",exact:true}).click();

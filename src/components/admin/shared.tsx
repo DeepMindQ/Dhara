@@ -28,6 +28,8 @@ export const fmtDay = (s: string | Date) =>
   new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export const STATUS_LABEL: Record<string, string> = {
+  pending_fulfilment: "Pending fulfilment",
+  open_queue: "All open items",
   payment_pending: "Payment pending",
   placed: "Placed",
   confirmed: "Confirmed",
