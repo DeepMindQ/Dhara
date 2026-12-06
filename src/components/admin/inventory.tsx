@@ -141,11 +141,11 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
     return () => {
       cancelled = true;
     };
-  }, [expanded]);
+  }, [expanded,affected]);
 
   const rows=all;
 
-  const rowDelta = (b: BatchRow) => Math.max(1, Number(delta[b.id] ?? "1") || 1);
+  const rowDelta = (b: BatchRow) => Number(delta[b.id] ?? "1");
 
   const adjust = (b:BatchRow,amount:number)=>{setMutationError("");setAdjustReason("count_correction");setAdjustNote("");setAdjustment({batch:b,amount});};
   const saveAdjustment = async()=>{
@@ -153,6 +153,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
     const {batch:b,amount}=adjustment;
     setMutationError("");
     if(!Number.isSafeInteger(amount)||!amount||Math.abs(amount)>100000||b.qty+amount<0||b.qty+amount>100000){setMutationError("Enter a whole-number adjustment resulting in 0–100,000 units.");return;}
+    if(amount>0&&adjustReason!=="count_correction"){setMutationError("Increasing stock requires a physical stock correction.");return;}
     if(adjustNote.trim().length<3){setMutationError("Enter the physical count or damage evidence.");return;}
     setBusyId(b.id);
     try{
@@ -459,7 +460,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
             <div className="space-y-3 text-sm">
               <p className="rounded-xl border border-border/70 bg-secondary/30 p-3 text-forest/85">
                 {recallOpen.productName} · {recallOpen.packLabel} · {recallOpen.qty} units. Recalling stops
-                all sales of this lot immediately; affected registered customers receive an account notification.
+                all sales of this lot immediately. Account notifications are generated for affected registered customers; recall emails are queued for orders with an email address. Delivery is not guaranteed until email processing succeeds.
               </p>
               <div>
                 <Label htmlFor="recall-note" className="text-xs text-muted-foreground">
@@ -487,7 +488,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
                 <Button
                   variant="destructive"
                   className="flex-1 rounded-full"
-                  disabled={recallBusy}
+                  disabled={recallBusy||recallNote.trim().length<3}
                   onClick={() => void doRecall()}
                 >
                   {recallBusy ? "Recalling…" : "Recall batch"}

@@ -166,6 +166,16 @@ try{
    const report=p.waitForResponse(r=>r.url().includes("/api/admin/reports?")&&r.ok());await p.getByRole("button",{name:/^Confirmed order value/}).click();const url=new URL((await report).url());assert.equal(url.searchParams.get("from"),new Date(+new Date(stats.period.from)+19800000).toISOString().slice(0,10));assert.equal(url.searchParams.get("to"),local);
   }finally{await db.order.update({where:{id:secretOrder.id},data:{createdAt:original}});await go(p,"Overview");}
  },p);
+ await step("ADM01 interrupted refresh recovers without invented totals",async()=>{
+  await go(p,"Overview");
+  await p.route("**/api/admin/stats?period=30",route=>route.abort(),{times:1});
+  await p.getByRole("button",{name:"Refresh",exact:true}).click();
+  await p.getByText("Business data could not be loaded.",{exact:false}).waitFor();
+  assert.equal(await p.getByRole("button",{name:/^Total Orders/}).count(),0);
+  const response=p.waitForResponse(r=>r.url().includes("/api/admin/stats?period=30")&&r.ok());
+  await p.getByRole("button",{name:"Retry",exact:true}).click();const stats=await (await response).json();
+  await p.getByRole("button",{name:/^Total Orders/}).waitFor();assert.equal(stats.kpis.totalOrders,2);
+ },p);
  await step("03-real charts and period filter",async()=>{await p.getByText("Confirmed order value (rolling 6 months)",{exact:true}).waitFor();await p.locator(".recharts-surface").first().waitFor();const r=p.waitForResponse(r=>r.url().includes("/api/admin/stats?period=7")&&r.ok());await p.getByRole("button",{name:"7 days",exact:true}).click();assert.equal((await (await r).json()).period.days,7);await p.getByText("Last 7 calendar days (IST)",{exact:true}).waitFor();},p);
  await step("F02 workspace shortcuts and role-safe navigation",async()=>{
    await p.getByRole("button",{name:"Pin workspace",exact:true}).click();
@@ -490,6 +500,35 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
   assert.equal((await db.productBatch.findUniqueOrThrow({where:{batchCode:"QA-ADMIN-FORM-LOT"}})).qty,13);
   const free=await db.product.create({data:{name:"QA disposable draft",slug:"qa-disposable-draft",category:"oils",image:"/logo.png",packs:JSON.stringify([{id:"p1",label:"1 L",price:100}]),isActive:false}});
   await p.reload();await go(p,"Product catalogue");p.once("dialog",x=>x.accept());const del=p.waitForResponse(r=>r.url().endsWith("/api/admin/products/"+free.id)&&r.request().method()==="DELETE");await p.getByRole("button",{name:"Delete QA disposable draft",exact:true}).click();assert.equal((await del).status(),200);assert.equal(await db.product.findUnique({where:{id:free.id}}),null);
+ },p);
+ await step("ADM02 interrupted stock save, threshold-to-dashboard and recall protection",async()=>{
+  const lot=await db.productBatch.findUniqueOrThrow({where:{batchCode:"QA-ADMIN-FORM-LOT"}}),prod=await db.product.findUniqueOrThrow({where:{id:lot.productId}}),root=base+"/api/admin/batches",stats=()=>p.request.get(base+"/api/admin/stats").then(r=>r.json());
+  await go(p,"Inventory & batches");const row=()=>p.getByRole("row").filter({has:p.getByText(lot.batchCode,{exact:true})});
+  await row().getByRole("button",{name:"Increase "+lot.batchCode+" quantity",exact:true}).click();
+  let d=p.getByRole("dialog");await d.getByLabel("Stock count evidence").fill("QA interrupted physical count");
+  await p.route("**/api/admin/batches",route=>route.abort(),{times:1});await d.getByRole("button",{name:"Save adjustment",exact:true}).click();
+  await d.getByRole("alert").getByText(/Connection interrupted/).waitFor();assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:lot.id}})).qty,13);
+  await d.getByRole("button",{name:"Cancel",exact:true}).click();await d.waitFor({state:"hidden"});
+  const original=await stats();
+  assert.equal((await p.request.patch(base+"/api/admin/products/"+prod.id,{data:{isActive:true}})).status(),200);
+  try{
+   const published=await stats();assert.equal(published.stock.sellable,original.stock.sellable+13);
+   await go(p,"Inventory intelligence");const pack=p.getByRole("row").filter({has:p.getByText("QA Admin form oil · 1 Litre",{exact:true})});
+   await pack.getByRole("button",{name:"Set threshold",exact:true}).click();d=p.getByRole("dialog");await d.getByLabel("Minimum available units").fill("13");
+   const response=p.waitForResponse(r=>r.url().endsWith("/api/admin/inventory-intelligence")&&r.request().method()==="POST");await d.getByRole("button",{name:"Save threshold",exact:true}).click();assert.equal((await response).status(),200);await d.waitFor({state:"hidden"});
+   assert.equal((await db.reorderRule.findUniqueOrThrow({where:{productId_packId:{productId:prod.id,packId:lot.packId}}})).minimum,13);
+   assert.equal((await stats()).kpis.lowStockSkus,published.kpis.lowStockSkus+1);
+   await go(p,"Overview");await p.getByRole("button",{name:/^Low-stock packs · current/}).click();await p.getByText("QA Admin form oil · 1 Litre",{exact:true}).waitFor();
+   await go(p,"Inventory & batches");await row().getByRole("button",{name:"Recall",exact:true}).click();d=p.getByRole("dialog");
+   assert.ok(await d.getByRole("button",{name:"Recall batch",exact:true}).isDisabled());
+   await d.getByLabel("Reason / note (kept on the batch)",{exact:true}).fill("QA traceability recall");
+   const recall=p.waitForResponse(r=>r.url()===root&&r.request().method()==="PATCH");await d.getByRole("button",{name:"Recall batch",exact:true}).click();assert.equal((await recall).status(),200);await d.waitFor({state:"hidden"});
+   assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:lot.id}})).status,"recalled");
+   assert.equal((await stats()).stock.sellable,published.stock.sellable-13);
+   assert.equal((await p.request.patch(root,{data:{batchId:lot.id,action:"reactivate"}})).status(),409);
+   assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:lot.id}})).qty,13);
+   await shot(p,"adm02-recalled-stock");
+  }finally{assert.equal((await p.request.patch(base+"/api/admin/products/"+prod.id,{data:{isActive:false}})).status(),200);}
  },p);
  await step("16-admin mobile navigation",async()=>{await p.setViewportSize({width:390,height:844});await p.getByRole("button",{name:"Open navigation"}).click();await nav(p).getByLabel("Find workspace",{exact:true}).fill("Overview");await nav(p).getByRole("button",{name:"Overview",exact:true}).click();await p.getByText("Reporting period",{exact:true}).waitFor();await fit(p);await shot(p,"admin-mobile");},p);
  await step("16a-live product CRUD and fresh storefront SEO",async()=>{const api=p.request;const created=await api.post(base+"/api/admin/products",{data:{name:"QA new product",slug:"qa-new-product",category:"oils",packs:[{id:"p1",label:"1 L",price:125.17}]}});assert.equal(created.status(),201);const product=(await created.json()).product;const path=base+"/api/admin/products/"+product.id;assert.equal((await api.get(path)).status(),200);const listing=await api.get(base+"/api/admin/products?q=QA%20NEW%20PRODUCT");assert.equal(listing.status(),200);const listed=(await listing.json()).products.find(p=>p.id===product.id);assert.equal(listed.stockByPack.p1,0);assert.equal((await api.get(base+"/api/admin/products?page=NaN")).status(),400);assert.equal((await api.get(base+"/api/admin/products?pageSize=1000")).status(),400);assert.equal((await api.get(base+"/products/"+product.slug)).status(),200);assert.ok((await api.get(base+"/sitemap.xml").then(r=>r.text())).includes("/products/"+product.slug));assert.equal((await api.patch(path,{data:{packs:[{id:"p1",label:"1 L",price:150.23}]}})).status(),200);assert.ok((await api.get(base+"/products/"+product.slug).then(r=>r.text())).includes("150.23"));assert.equal((await api.patch(path,{data:{isActive:false}})).status(),200);assert.equal((await api.get(base+"/products/"+product.slug)).status(),404);assert.ok(!(await api.get(base+"/sitemap.xml").then(r=>r.text())).includes("/products/"+product.slug));assert.equal((await api.delete(path)).status(),200);assert.equal((await api.get(path)).status(),404);},p);

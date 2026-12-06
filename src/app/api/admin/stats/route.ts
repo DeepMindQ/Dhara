@@ -124,7 +124,7 @@ export async function GET(req:Request) {
     const marginById=new Map(marginEvidence.costs.map(c=>[c.itemId,c.unitCostPaise]));
     let merchandisePaise=0,costPaise=0,units=0,missingUnits=0;
     for(const o of marginEvidence.orders)for(const i of o.items){const q=Math.max(0,i.qty-i.qtyCancelled);units+=q;merchandisePaise+=paise(i.unitPrice)*q;const c=marginById.get(i.id);if(c===undefined)missingUnits+=q;else costPaise+=c*q;}
-    const expiry={sellable:[...availability.values()].reduce((n,v)=>n+v,0),expiring:stockLots.filter(b=>b.bestBefore&&+b.bestBefore>+now&&+b.bestBefore<=+now+30*86400000).reduce((n,b)=>n+b.qty,0),expired:stockLots.filter(b=>b.bestBefore&&+b.bestBefore<=+now).reduce((n,b)=>n+b.qty,0)};
+    const expiry={sellable:products.reduce((n,p)=>n+packsOf(p).reduce((s,pk)=>s+(availability.get(p.id+":"+pk.id)??0),0),0),expiring:stockLots.filter(b=>b.bestBefore&&+b.bestBefore>+now&&+b.bestBefore<=+now+30*86400000).reduce((n,b)=>n+b.qty,0),expired:stockLots.filter(b=>b.bestBefore&&+b.bestBefore<=+now).reduce((n,b)=>n+b.qty,0)};
     return json({
       stock:expiry,margin:canMargin?{deliveredOrders:marginEvidence.orders.length,units,missingUnits,merchandisePaise,costPaise,marginPaise:units>0&&missingUnits===0?merchandisePaise-costPaise:null}:null,
       intelligence:{confirmedOrders:periodConfirmed.length,averageOrder:periodConfirmed.length?Math.round(grossPaise/periodConfirmed.length)/100:null,recordedCollections:[...collections.values()].reduce((n,v)=>n+v.value,0)/100,daily:[...dayBuckets.values()].map(d=>({...d,value:d.value/100})),dailyDays:days||90,products:rank(productTotals),cities:rank(cityTotals),asOf:now.toISOString()},

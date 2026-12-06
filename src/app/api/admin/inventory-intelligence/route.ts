@@ -1,6 +1,7 @@
 import {db} from "@/lib/db";
 import {json,guarded} from "@/lib/server/auth";
 import {requireRole} from "@/lib/server/roles";
+import {canReadPackCost} from "@/lib/server/pack-costs";
 import {getSettings} from "@/lib/server/settings";
 import {env} from "@/lib/env";
 import {catalogueLock} from "@/lib/server/catalogue-management";
@@ -33,7 +34,7 @@ export async function GET(req:Request){
   const avail=new Map<string,number>(),cutoff=now+settings.minShelfLifeDays*day;
   for(const b of batches){if(b.status==="active"&&(b.bestBefore?+b.bestBefore>cutoff:!env.isProduction)){const key=b.productId+":"+b.packId;avail.set(key,(avail.get(key)??0)+b.qty);}}
   const ruleMap=new Map(rules.map(r=>[r.productId+":"+r.packId,r.minimum]));
-  const canCost=["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(actor.role);
+  const canCost=canReadPackCost(actor);
   const demand=new Map<string,number>();
   for(const i of delivered){if(!i.productId||!i.batch)continue;const k=i.productId+":"+i.batch.packId;demand.set(k,(demand.get(k)??0)+i.qty-i.qtyCancelled);}
   const packs=products.flatMap(p=>packsOf(p).map(pk=>({productId:p.id,product:p.name,packId:pk.id,pack:pk.label,stock:avail.get(p.id+":"+pk.id)??0,minimum:ruleMap.get(p.id+":"+pk.id)??5}))).map(p=>{const delivered30=demand.get(p.productId+":"+p.packId)??0;return {...p,delivered30,coverageDays:delivered30?Math.floor(p.stock*30/delivered30):null,...replenishment(p.stock,p.minimum,delivered30,targetDays),slowMoving:p.stock>0&&!delivered30&&batches.some(b=>b.productId===p.productId&&b.packId===p.packId&&b.qty>0&&now-+b.createdAt>=30*day)};});
