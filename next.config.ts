@@ -32,6 +32,7 @@ const releaseId=hash.digest("hex").slice(0,24);
 
 const nextConfig: NextConfig = {
   ...(isPagesExport ? { output: "export" as const, basePath: "/Dhara" } : {}),
+  ...(!isPagesExport ? { deploymentId: releaseId } : {}),
   images: { unoptimized: true },
   env: {
     NEXT_PUBLIC_DHARA_RELEASE_ID:releaseId,
