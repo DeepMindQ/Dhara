@@ -577,7 +577,7 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  assert.equal((await api.post(root+"batches",{data:payload})).status(),201);
  assert.deepEqual(await counts(),baseline);
  const after=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});assert.equal(after._sum.qty,(before._sum.qty??0)+10);
- await go(p,"Inventory intelligence");await p.getByRole("button",{name:"Stock levels",exact:true}).waitFor();assert.equal(await p.getByRole("button",{name:"Suppliers",exact:true}).count(),0);assert.equal(await p.getByRole("button",{name:"Purchase receipts",exact:true}).count(),0);assert.equal(await p.getByRole("heading",{name:/Supplier receipt activity/}).count(),0);await shot(p,"retail-online-stock");
+ await go(p,"Inventory intelligence");await p.getByRole("button",{name:"Stock levels",exact:true}).waitFor();assert.equal(await p.getByRole("button",{name:"Suppliers",exact:true}).count(),0);assert.equal(await p.getByRole("button",{name:"Purchase receipts",exact:true}).count(),0);assert.equal(await p.getByRole("heading",{name:/Supplier receipt activity/}).count(),0);const inventoryResponse=await api.get(root+"inventory-intelligence");assert.equal(inventoryResponse.status(),200);assert.equal("supplierActivity" in (await inventoryResponse.json()).insights,false);await shot(p,"retail-online-stock");
  },p);
  await step("16v-RD09 cash journal, expense payments and financial reconciliation",async()=>{
  const url=base+"/api/admin/cash-journal",reportUrl=base+"/api/admin/financial-management",expenseUrl=base+"/api/admin/profitability",api=p.request,day=new Date(Date.now()+19800000).toISOString().slice(0,10),scope="?from="+day+"&to="+day+"&account=qa-bank";
