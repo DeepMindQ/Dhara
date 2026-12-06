@@ -1181,6 +1181,80 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
   await go(p,"Product catalogue");await shot(p,"retail-product-cost-catalogue");
  }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});await api.patch(settings,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}});}
  },p);
+ await step("ADM03 actual cancellation, paid-order protection and atomic audit",async()=>{
+  const api=p.request,settings=base+"/api/admin/settings",prior=(await api.get(settings).then(r=>r.json())).settings;
+  const prod=await db.product.create({data:{name:"QA ADM03 fulfilment oil",slug:"qa-adm03-fulfilment-oil",category:"oils",image:"/logo.png",packs:JSON.stringify([{id:"p1",label:"1 L",price:125.17}])}});
+  const lot=await db.productBatch.create({data:{productId:prod.id,packId:"p1",packLabel:"1 L",sku:"QA-ADM03",batchCode:"QA-ADM03-LOT",qty:20,bestBefore:new Date(Date.now()+180*86400000),mfgDate:new Date(Date.now()-86400000)}});
+  const qty=async()=>(await db.productBatch.findUniqueOrThrow({where:{id:lot.id}})).qty;
+  const create=async name=>{const res=await cp.request.post(base+"/api/orders",{headers:{"idempotency-key":randomUUID()},data:{customerName:name,phone:"9999999999",address:"QA ADM03 <parcel> address",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items:[{productId:prod.id,packId:"p1",qty:2,expectedUnitPrice:125.17}],expectedShipping:59}});assert.equal(res.status(),201,await res.text());const {orderId}=await res.json();return db.order.findUniqueOrThrow({where:{id:orderId}});};
+  const open=async o=>{await go(p,"Orders");await p.getByPlaceholder("Search order, customer, phone, invoice, AWB…").fill(o.orderNo);await p.getByRole("button",{name:o.orderNo,exact:true}).click();const d=p.getByRole("dialog");await d.getByRole("heading",{name:new RegExp(o.orderNo)}).waitFor();return d;};
+  try{
+   assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:"ALL_INDIA",codEnabled:true,shippingFee:59,freeShippingThreshold:999}})).status(),200);
+   const order=await create("QA ADM03 cancellation");assert.equal(await qty(),18);const url=base+"/api/admin/orders/"+order.id;
+   let d=await open(order);await d.getByRole("button",{name:"Cancel order",exact:true}).click();let cancel=p.getByRole("dialog",{name:"Cancel order "+order.orderNo+"?"});
+   assert.ok(await cancel.getByRole("button",{name:"Yes, cancel & release stock"}).isDisabled());
+   await cancel.getByLabel("Reason (stored on the order + audit log)").fill("QA buyer requested cancellation");
+   const saved=p.waitForResponse(r=>r.url()===url&&r.request().method()==="PATCH");await cancel.getByRole("button",{name:"Yes, cancel & release stock"}).click();assert.equal((await saved).status(),200);await cancel.waitFor({state:"hidden"});await d.waitFor({state:"hidden"});
+   const cancelled=await db.order.findUniqueOrThrow({where:{id:order.id},include:{items:true,payments:true}});
+   assert.equal(cancelled.status,"cancelled");assert.ok(cancelled.cancelledAt);assert.equal(cancelled.cancelReason,"QA buyer requested cancellation");assert.equal(cancelled.items[0].qtyCancelled,2);assert.equal(cancelled.payments[0].status,"failed");assert.equal(await qty(),20);
+   assert.equal(await db.orderEvent.count({where:{orderId:order.id,status:"cancelled",actorName:owner.name}}),1);
+   assert.equal(await db.auditLog.count({where:{entityId:order.id,action:"order.admin_cancel",actorId:owner.id}}),1);
+   assert.equal(await db.notification.count({where:{userId:buyer.id,type:"cancellation",title:"Order "+order.orderNo+" cancelled"}}),1);
+   assert.equal((await api.patch(url,{data:{action:"cancel",cancelReason:"QA duplicate"}})).status(),409);assert.equal(await qty(),20);
+   assert.equal((await api.get(base+"/api/admin/fulfilment/print?kind=label&ids="+order.id)).status(),409);
+   d=await open(order);await d.getByText("Cancelled: QA buyer requested cancellation",{exact:true}).waitFor();assert.equal(await d.getByRole("button",{name:"Cancel order",exact:true}).count(),0);await p.keyboard.press("Escape");await d.waitFor({state:"hidden"});
+   const paid=await create("QA ADM03 paid protection");const paidUrl=base+"/api/admin/orders/"+paid.id;
+   await db.payment.updateMany({where:{orderId:paid.id},data:{status:"success",collectedAt:new Date()}});
+   assert.equal((await api.patch(paidUrl,{data:{action:"cancel",cancelReason:"QA paid cancellation"}})).status(),409);assert.equal(await qty(),18);
+   d=await open(paid);assert.equal(await d.getByRole("button",{name:"Cancel order",exact:true}).count(),0);await p.keyboard.press("Escape");await d.waitFor({state:"hidden"});
+   const concurrent=await create("QA ADM03 concurrent cancellation");assert.equal(await qty(),16);const cUrl=base+"/api/admin/orders/"+concurrent.id;
+   const pair=await Promise.all([1,2].map(i=>api.patch(cUrl,{data:{action:"cancel",cancelReason:"QA concurrent attempt "+i,expectedUpdatedAt:concurrent.updatedAt.toISOString()}})));
+   assert.deepEqual(pair.map(r=>r.status()).sort(),[200,409]);assert.equal(await qty(),18);assert.equal(await db.orderEvent.count({where:{orderId:concurrent.id,status:"cancelled"}}),1);
+   assert.equal((await db.stockMovement.aggregate({where:{batchId:lot.id},_sum:{delta:true}}))._sum.delta,await qty());
+   await shot(p,"adm03-cancellation-register");
+  }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}})).status(),200);}
+ },p);
+ await step("ADM03 real print documents, duplicate AWB, blocked dispatch and delivery exceptions",async()=>{
+  const api=p.request,settings=base+"/api/admin/settings",prior=(await api.get(settings).then(r=>r.json())).settings;
+  const prod=await db.product.create({data:{name:"QA ADM03 dispatch oil",slug:"qa-adm03-dispatch-oil",category:"oils",image:"/logo.png",packs:JSON.stringify([{id:"p1",label:"1 L",price:100}])}});
+  const lot=await db.productBatch.create({data:{productId:prod.id,packId:"p1",packLabel:"1 L",sku:"QA-ADM03-D",batchCode:"QA-ADM03-DISPATCH",qty:10,bestBefore:new Date(Date.now()+180*86400000),mfgDate:new Date(Date.now()-86400000)}});
+  try{
+   assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:"ALL_INDIA",codEnabled:true,shippingFee:59,freeShippingThreshold:999}})).status(),200);
+   const made=await cp.request.post(base+"/api/orders",{headers:{"idempotency-key":randomUUID()},data:{customerName:"QA ADM03 dispatch",phone:"9999999999",address:"QA ADM03 <parcel> address",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items:[{productId:prod.id,packId:"p1",qty:1,expectedUnitPrice:100}],expectedShipping:59}});
+   assert.equal(made.status(),201,await made.text());const {orderId}=await made.json(),order=await db.order.findUniqueOrThrow({where:{id:orderId}}),url=base+"/api/admin/orders/"+order.id;
+   const qty=async()=>(await db.productBatch.findUniqueOrThrow({where:{id:lot.id}})).qty;assert.equal(await qty(),9);
+   await go(p,"Orders");await p.getByPlaceholder("Search order, customer, phone, invoice, AWB…").fill(order.orderNo);
+   const open=async()=>{await p.getByRole("button",{name:order.orderNo,exact:true}).click();const d=p.getByRole("dialog");await d.getByRole("heading",{name:new RegExp(order.orderNo)}).waitFor();return d;};
+   const act=async(d,name)=>{const saved=p.waitForResponse(r=>r.url()===url&&r.request().method()==="PATCH");await d.getByRole("button",{name,exact:true}).click();const res=await saved;assert.equal(res.status(),200,await res.text());await d.waitFor({state:"hidden"});};
+   let d=await open();await act(d,"confirmed");d=await open();await act(d,"processing");d=await open();
+   assert.ok(await d.getByRole("button",{name:"Verify packing & mark ready"}).isDisabled());
+   for(const [name,filename] of [["A4 address label","a4"],["4 × 6 address label","thermal"],["Picking slip","picking"],["Packing slip","packing"]]){
+    const href=await d.getByRole("link",{name,exact:true}).getAttribute("href"),page=await p.context().newPage();
+    try{const res=await page.goto(base+href);assert.equal(res.status(),200);await page.getByText(order.orderNo,{exact:false}).first().waitFor();
+     const html=await page.content();assert.ok(html.includes("QA ADM03")||html.includes("QA-ADM03"));assert.ok(html.includes("500001")||filename==="picking");assert.equal(await page.locator("script").count(),0);
+     if(filename==="a4"||filename==="thermal"){assert.ok(html.includes("&lt;parcel&gt;"));assert.ok(html.includes("COD")&&html.includes("159.00"));}
+     const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true,path:dir+"/adm03-"+filename+".pdf"});assert.equal(pdf.subarray(0,4).toString(),"%PDF");
+    }finally{await page.close();}
+   }
+   for(const name of ["Product and batch quantities checked","Seal and packaging condition verified","Address label attached"])await d.getByRole("checkbox",{name}).check();
+   await d.getByLabel("Parcel weight (grams)").fill("1000");await act(d,"Verify packing & mark ready");d=await open();
+   await d.getByLabel("AWB / tracking no.").fill("qa-awb-01");
+   let save=p.waitForResponse(r=>r.url()===url&&r.request().method()==="PATCH");await d.getByRole("button",{name:"Save tracking & notify buyer"}).click();assert.equal((await save).status(),409);await d.getByRole("alert").waitFor();assert.equal((await db.order.findUniqueOrThrow({where:{id:order.id}})).trackingNumber,null);
+   await d.getByLabel("AWB / tracking no.").fill("QA-ADM03-UNIQUE");await act(d,"Save tracking & notify buyer");d=await open();
+   const manifest=await api.get(base+"/api/admin/fulfilment/print?kind=manifest&ids="+order.id);assert.equal(manifest.status(),200);assert.ok((await manifest.text()).includes("QA-ADM03-UNIQUE"));
+   assert.equal((await api.patch(base+"/api/admin/batches",{data:{batchId:lot.id,action:"quarantine"}})).status(),200);
+   await d.getByLabel("Courier handover reference").fill("QA handover proof");p.once("dialog",x=>x.accept());save=p.waitForResponse(r=>r.url()===url&&r.request().method()==="PATCH");await d.getByRole("button",{name:"Confirm courier handover"}).click();assert.equal((await save).status(),409);await d.getByRole("alert").waitFor();assert.equal((await db.order.findUniqueOrThrow({where:{id:order.id}})).status,"ready");assert.equal(await qty(),9);
+   assert.equal((await api.patch(base+"/api/admin/batches",{data:{batchId:lot.id,action:"reactivate"}})).status(),200);
+   p.once("dialog",x=>x.accept());await act(d,"Confirm courier handover");d=await open();await act(d,"out for delivery");d=await open();
+   assert.ok(await d.getByRole("button",{name:"delivery failed",exact:true}).isDisabled());await d.getByLabel("Delivery exception reason").fill("QA recipient unavailable");await act(d,"delivery failed");
+   d=await open();await d.getByLabel("Delivery exception reason").fill("QA courier returning parcel");await act(d,"returned to origin");
+   const final=await db.order.findUniqueOrThrow({where:{id:order.id}});assert.equal(final.status,"returned_to_origin");assert.equal(final.trackingNumber,"QA-ADM03-UNIQUE");assert.ok(final.dispatchedAt);assert.equal(await qty(),9);assert.equal((await db.orderItem.findFirstOrThrow({where:{orderId:order.id}})).qtyCancelled,0);
+   const events=await db.orderEvent.findMany({where:{orderId:order.id,kind:"status"}});assert.ok(events.some(e=>e.status==="delivery_failed"&&e.detail==="QA recipient unavailable"));assert.ok(events.some(e=>e.status==="returned_to_origin"&&e.detail==="QA courier returning parcel"));
+   const exceptions=await api.get(base+"/api/admin/orders?status=exceptions&q="+encodeURIComponent(order.orderNo)).then(r=>r.json());assert.equal(exceptions.total,1);assert.equal(exceptions.orders[0].id,order.id);
+   assert.equal((await api.patch(url,{data:{action:"cancel",cancelReason:"QA invalid RTO cancel"}})).status(),409);assert.equal(await qty(),9);
+   await shot(p,"adm03-returned-to-origin");
+  }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}})).status(),200);}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);

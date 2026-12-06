@@ -52,11 +52,11 @@ export async function GET(req: Request) {
         : {}),
     };
 
-    const [total, orders] = await Promise.all([
-      db.order.count({ where }),
-      db.order.findMany({
+    const [total, orders] = await db.$transaction(async tx=>Promise.all([
+      tx.order.count({ where }),
+      tx.order.findMany({
         where,
-        orderBy: sort.startsWith("-") ? { [sort.slice(1)]: "desc" } : { [sort]: "asc" },
+        orderBy: [sort.startsWith("-") ? { [sort.slice(1)]: "desc" } : { [sort]: "asc" },{id:"asc"}],
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: {
@@ -65,7 +65,7 @@ export async function GET(req: Request) {
           returnRequests: { select: { returnNo: true, status: true } },
         },
       }),
-    ]);
+    ]),{isolationLevel:"RepeatableRead",timeout:20000,maxWait:10000});
 
     return json({
       orders,

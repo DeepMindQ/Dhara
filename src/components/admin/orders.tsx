@@ -106,6 +106,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",initialFrom="",in
     try {const {ok,data}=await api<{orders:AdminOrder[];total:number}>(url);if(seq!==listSequence.current)return;if(!ok)throw Error("Unavailable");setRows(data.orders??[]);setTotal(data.total??0);setError(false);}catch{if(seq===listSequence.current)setError(true);}finally{if(seq===listSequence.current)setLoading(false);}
   }, [q, status, from, to, page,source,payment,sort]);
 
+  React.useEffect(()=>{setSelected([]);},[q,status,from,to,page,source,payment,sort]);
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
     return () => {window.clearTimeout(t);listSequence.current++;};
@@ -122,7 +123,7 @@ export function OrdersTab({initialStatus="all",initialQuery="",initialFrom="",in
 
   return (
     <div className="space-y-4">
-      {fulfilment&&<div className="rounded-xl border bg-card p-4"><h2 className="text-lg font-semibold text-forest">Online order fulfilment</h2><p className="mt-1 text-sm text-muted-foreground">Pick, pack, print and register the courier handover. Use Xpressbees for live movement.</p><div className="mt-3 flex flex-wrap gap-2">{[["confirmed","Pick"],["processing","Pack"],["ready","Ready to dispatch"],["shipped","Dispatched"],["out_for_delivery","Out for delivery"],["exceptions","Exceptions"],["delivered","Delivered"]].map(([id,label])=><Button key={id} size="sm" variant={status===id?"default":"outline"} aria-pressed={status===id} onClick={()=>{setStatus(id);setPage(1);}}>{label}</Button>)}</div></div>}
+      {fulfilment&&<div className="rounded-xl border bg-card p-4"><h2 className="text-lg font-semibold text-forest">Online order fulfilment</h2><p className="mt-1 text-sm text-muted-foreground">Pick, pack, print and record the courier handover. Tracking movement is checked on the courier website; delivery status is updated here from courier evidence.</p><div className="mt-3 flex flex-wrap gap-2">{[["confirmed","Pick"],["processing","Pack"],["ready","Ready to dispatch"],["shipped","Dispatched"],["out_for_delivery","Out for delivery"],["exceptions","Exceptions"],["delivered","Delivered"]].map(([id,label])=><Button key={id} size="sm" variant={status===id?"default":"outline"} aria-pressed={status===id} onClick={()=>{setStatus(id);setPage(1);}}>{label}</Button>)}</div></div>}
       {fulfilment&&<form className="rd15-filter-panel flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3" onSubmit={e=>{e.preventDefault();if(scan.trim()){setQ(scan.trim());setStatus("all");setSource("");setPayment("");setFrom("");setTo("");setPage(1);setScan("");}}}><Input className="max-w-xs" aria-label="Scan internal order barcode" value={scan} onChange={e=>setScan(e.target.value)} placeholder="Scan or enter order reference"/><Button type="submit" disabled={!scan.trim()}>Find scanned order</Button><span className="text-xs text-muted-foreground">Keyboard-wedge barcode scanner or manual entry.</span></form>}
       <Toolbar
         q={q}
@@ -392,7 +393,7 @@ function OrderDetail({
           <section className="rounded-xl border bg-card p-4"><h3 className="font-semibold text-forest">Order 360 · recorded activity</h3><p className="text-xs text-muted-foreground">Created {fmtDate(order.createdAt)}. Only recorded events are shown; older orders may have incomplete history.</p>{order.dispatchedAt&&<p className="mt-2 text-xs">Dispatched {fmtDate(order.dispatchedAt)} · {order.handoverReference}</p>}{order.deliveredAt&&<p className="text-xs">Delivered {fmtDate(order.deliveredAt)} · {order.deliveryReference}</p>}<ol className="mt-3 space-y-2 border-l pl-4">{order.events?.map(event=><li key={event.id} className="text-sm"><StatusChip status={event.status}/> <span className="text-xs text-muted-foreground">{fmtDate(event.createdAt)} · {event.actorName} · {event.kind}</span>{event.detail&&<p className="text-xs">{event.detail}</p>}</li>)}</ol></section>
           {canManage&&["processing","ready"].includes(order.status)&&<section className="space-y-2 rounded-xl border bg-card p-4"><h3 className="font-semibold">Packing verification</h3>{order.packingEvidence&&<p className="text-xs text-leaf-dark">Packing evidence recorded.</p>}{["Product and batch quantities checked","Seal and packaging condition verified","Address label attached"].map((label,i)=><label key={label} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={checks[i]} onChange={e=>setChecks(prev=>prev.map((v,j)=>i===j?e.target.checked:v))}/>{label}</label>)}<Label htmlFor="parcel-weight">Parcel weight (grams)</Label><Input id="parcel-weight" type="number" min="1" max="100000" value={grams} onChange={e=>setGrams(e.target.value)}/><Button disabled={busy||!packingValid} onClick={()=>void patch({packing,...(order.status==="processing"?{status:"ready"}:{})},"Packing evidence recorded")}>{order.status==="processing"?"Verify packing & mark ready":"Save packing evidence"}</Button></section>}
           {transitions.includes("delivered")&&<section className="space-y-2 rounded-xl border p-3"><Label htmlFor="delivery-reference">Delivery confirmation (courier evidence reference)</Label><Input id="delivery-reference" value={delivery} onChange={e=>setDelivery(e.target.value)} placeholder="Courier delivery acknowledgement"/><Button disabled={busy||delivery.trim().length<3} onClick={()=>void patch({status:"delivered",deliveryReference:delivery},"Delivery confirmed")}>Confirm delivered</Button></section>}
-          {transitions.some(t=>["delivery_failed","returned_to_origin","partially_delivered"].includes(t))&&<section className="space-y-2 rounded-xl border p-3"><Label>Delivery exception reason</Label><Textarea value={exception} onChange={e=>setException(e.target.value)}/><div className="flex flex-wrap gap-2">{transitions.filter(t=>["delivery_failed","returned_to_origin","partially_delivered"].includes(t)).map(t=><Button key={t} size="sm" variant="outline" disabled={busy||exception.trim().length<3} onClick={()=>void patch({status:t,exceptionReason:exception},"Exception recorded")}>{t.replaceAll("_"," ")}</Button>)}</div></section>}
+          {transitions.some(t=>["delivery_failed","returned_to_origin","partially_delivered"].includes(t))&&<section className="space-y-2 rounded-xl border p-3"><Label htmlFor="delivery-exception">Delivery exception reason</Label><Textarea id="delivery-exception" maxLength={300} value={exception} onChange={e=>setException(e.target.value)}/><div className="flex flex-wrap gap-2">{transitions.filter(t=>["delivery_failed","returned_to_origin","partially_delivered"].includes(t)).map(t=><Button key={t} size="sm" variant="outline" disabled={busy||exception.trim().length<3} onClick={()=>void patch({status:t,exceptionReason:exception},"Exception recorded")}>{t.replaceAll("_"," ")}</Button>)}</div></section>}
           {/* lifecycle transitions */}
           {transitions.length > 0 && (
             <div>
@@ -487,7 +488,7 @@ function OrderDetail({
 
         {cancelOpen && (
           <Dialog open onOpenChange={(o) => {if(!o&&!busy)setCancelOpen(false);}}>
-            <DialogContent className="rd15-editor max-w-md rounded-2xl bg-background">
+            <DialogContent className="rd15-editor max-w-md rounded-2xl bg-background" showCloseButton={!busy}>
               <DialogHeader>
                 <DialogTitle className="text-lg text-forest">Cancel order {order.orderNo}?</DialogTitle>
               </DialogHeader>
@@ -495,13 +496,14 @@ function OrderDetail({
                 Reason (stored on the order + audit log)
               </Label>
               <Textarea
-                id="adm-cancel"
+                id="adm-cancel" maxLength={300}
                 className="bg-card"
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 placeholder="e.g. stock issue, buyer request…"
               />
               {saveError&&<p role="alert" className="text-sm text-destructive">{saveError}</p>}
+              <p className="text-xs text-muted-foreground">Reserved stock will be released. This action does not issue a payment refund.</p>
               <Button
                 className="bg-destructive text-white"
                 disabled={busy || cancelReason.trim().length < 3}

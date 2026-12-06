@@ -6,7 +6,7 @@ import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { audit, snap } from "@/lib/server/audit";
 import { canTransition, TRANSITIONS, nextInvoiceNo } from "@/lib/server/orders";
-import { cancelUnpaidOrder } from "@/lib/server/cancellation";
+import { cancelUnpaidOrder, PRE_DISPATCH } from "@/lib/server/cancellation";
 import { dispatchBatchesEligible } from "@/lib/server/inventory";
 import { getSettings } from "@/lib/server/settings";
 import { notify } from "@/lib/server/notify";
@@ -76,14 +76,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (input.action === "cancel" || input.status === "cancelled") {
       if (["delivered", "cancelled", "returned"].includes(order.status))
         return json({ error: `Cannot cancel an order that is ${order.status}` }, 409);
-      const reason = input.cancelReason ?? "cancelled by store";
-      if (!await cancelUnpaidOrder(order.id,reason)) return json({error:"Cannot cancel paid or dispatched orders through this route; contact finance"},409);
-
-      await notify(order.userId, "cancellation", `Order ${order.orderNo} cancelled`, `Cancelled by the store (${reason}). No payment refund was initiated.`);
-      await audit(actor, "order.admin_cancel", "order", order.id, {
-        before: { status: order.status },
-        after: { status: "cancelled", reason },
-      });
+      if(!input.cancelReason)return json({error:"Record a cancellation reason"},400);
+      if (!await cancelUnpaidOrder(order.id,input.cancelReason,PRE_DISPATCH,{expectedUpdatedAt:input.expectedUpdatedAt,actor})) return json({error:"Order changed, is paid or has been dispatched; refresh and use the appropriate support or refund workflow."},409);
       return json({ ok: true, status: "cancelled" });
     }
 
@@ -176,7 +170,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       await tx.orderEvent.create({data:{orderId:order.id,kind:input.packing?"packing":"details",status:fresh.status,actorName:actor.name,detail:input.packing?"Packing verified":null}});
       return result;
       });
-      if (input.trackingNumber) {
+      if (input.trackingNumber && input.trackingNumber!==order.trackingNumber) {
         await notify(
           order.userId,
           "shipment",
