@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 20)));
 
     const where: Prisma.PaymentWhereInput = {
-      ...(status && status !== "all" ? { status } : {}),
+      ...(status==="unreconciled"?{reconciled:false,status:{in:["success","partially_refunded","refunded"]}}:status && status !== "all" ? { status } : {}),
       ...(method && method !== "all" ? { method } : {}),
       ...(q
         ? {

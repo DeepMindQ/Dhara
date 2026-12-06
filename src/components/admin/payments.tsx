@@ -135,7 +135,7 @@ export function PaymentsTab({canManage=true,initialStatus="all"}:{canManage?:boo
         q={q}
         setQ={setQ}
         placeholder="Search payment id, order no, customer…"
-        statuses={["created", "pending", "success", "failed", "partially_refunded","refunded"]}
+        statuses={["unreconciled","created", "pending", "success", "failed", "partially_refunded","refunded"]}
         status={status}
         setStatus={setStatus}
       />

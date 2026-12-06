@@ -30,6 +30,7 @@ export const fmtDay = (s: string | Date) =>
 export const STATUS_LABEL: Record<string, string> = {
   pending_fulfilment: "Pending fulfilment",
   open_queue: "All open items",
+  unreconciled: "Captured, unreconciled",
   payment_pending: "Payment pending",
   placed: "Placed",
   confirmed: "Confirmed",
