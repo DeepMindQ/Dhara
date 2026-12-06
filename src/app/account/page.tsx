@@ -6,6 +6,10 @@
 // Runs on the server-mode backend; the static export shows a notice.
 import * as React from "react";
 import Link from "next/link";
+import {OfficialLogo} from "@/components/store/logo";
+import {asset} from "@/lib/asset";
+import {formatINR} from "@/lib/format";
+import {buyerCancelEligible} from "@/lib/checkout-policy";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth, BACKEND_ON } from "@/lib/auth";
@@ -56,7 +60,8 @@ import {
 
 /* ——— shared helpers ——— */
 
-const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const rupees=formatINR;
+const ist=(value:string)=>new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});
 
 const PIPELINE = ["placed", "confirmed", "processing", "ready", "shipped", "out_for_delivery", "delivered"];
 const STATUS_LABEL: Record<string, string> = {
@@ -96,7 +101,7 @@ type Order = {
   pincode: string;
   invoiceNo: string | null;
   cancelReason: string | null;
-  items: { id: string; name: string; packLabel: string; qty: number; unitPrice: number; lineTotal: number; qtyCancelled:number; qtyReturned: number }[];
+  items: { id: string; image?:string|null; name: string; packLabel: string; qty: number; unitPrice: number; lineTotal: number; qtyCancelled:number; qtyReturned: number }[];
   payments: { id: string; method: string; status: string; gatewayPaymentId: string | null; amount: number }[];
   returnRequests: { id: string; returnNo: string; status: string; type: string }[];
   refunds: { id: string; refundNo: string; amount: number; status: string; reference: string | null }[];
@@ -158,10 +163,8 @@ type NotificationRow = {
   createdAt: string;
 };
 
-const api = async <T,>(url: string, init?: RequestInit): Promise<{ ok: boolean; data: T }> => {
-  const res = await fetch(url, init);
-  const data = (await res.json().catch(() => ({}))) as T;
-  return { ok: res.ok, data };
+const api = async <T,>(url: string, init?: RequestInit): Promise<{ ok: boolean; data: T; status:number }> => {
+  try{const res=await fetch(url,{cache:"no-store",...init});const data=(await res.json().catch(()=>({}))) as T;return {ok:res.ok,data,status:res.status};}catch{return {ok:false,data:{error:"Connection interrupted. Please retry."} as T,status:0};}
 };
 
 /* ——— status progress tracker (the order timeline) ——— */
@@ -179,9 +182,9 @@ function StatusTrack({ status }: { status: string }) {
   const idx = PIPELINE.indexOf(status);
   const terminal = status === "returned" ? 6 : idx;
   return (
-    <ol className="flex items-center gap-1" aria-label="Order progress">
+    <ol className="grid grid-cols-2 gap-2 sm:grid-cols-7" aria-label="Order progress">
       {PIPELINE.map((s, i) => (
-        <li key={s} className="flex flex-1 flex-col items-center gap-1">
+        <li key={s} aria-current={i===terminal?"step":undefined} className="flex min-w-0 flex-col items-center gap-1 rounded-md border border-border/60 px-1 py-2 sm:border-0">
           <div className="flex w-full items-center">
             <span
               className={`h-0.5 flex-1 ${i === 0 ? "bg-transparent" : i <= terminal ? "bg-leaf-dark" : "bg-forest/15"}`}
@@ -202,7 +205,7 @@ function StatusTrack({ status }: { status: string }) {
               aria-hidden
             />
           </div>
-          <span className={`text-center text-[0.6rem] leading-tight ${i <= terminal ? "font-semibold text-forest" : "text-forest/80"}`}>
+          <span className={`text-center text-xs leading-tight ${i <= terminal ? "font-semibold text-forest" : "text-forest/80"}`}>
             {STATUS_LABEL[s]}
           </span>
         </li>
@@ -236,7 +239,7 @@ export default function AccountPage() {
 
   return (
     <React.Suspense fallback={<div className="min-h-screen bg-linen" />}>
-      <AccountInner onShop={() => router.push("/#shop")} />
+      <AccountGate onShop={() => router.push("/#shop")} />
     </React.Suspense>
   );
 }
@@ -260,11 +263,13 @@ function StaticNotice() {
   );
 }
 
+function AccountGate({onShop}:{onShop:()=>void}){const user=useAuth(s=>s.user),refresh=useAuth(s=>s.refresh);const [ready,setReady]=React.useState(false);React.useEffect(()=>{let alive=true;void refresh().finally(()=>{if(alive)setReady(true);});return()=>{alive=false;};},[refresh]);if(!ready)return <main className="p-8" role="status">Checking your session…</main>;return <AccountInner key={user?.email??"anonymous"} onShop={onShop}/>;}
 function AccountInner({ onShop }: { onShop: () => void }) {
-  const { user, logout, refresh } = useAuth();
+  const { user, logout } = useAuth();
   const params = useSearchParams();
   const add = useCart((s) => s.add);
   const [tab, setTab] = React.useState(validTab(params.get("tab")));
+  const [selectedOrder,setSelectedOrder]=React.useState<string|null>(params.get("order"));
 
   const [orders, setOrders] = React.useState<Order[]>([]);
   const [addresses, setAddresses] = React.useState<AddressRow[]>([]);
@@ -279,8 +284,16 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   const [notificationTotal,setNotificationTotal]=React.useState(0);
   const [loaded, setLoaded] = React.useState(false);
   const [loadError,setLoadError]=React.useState(false);
+  const [refreshing,setRefreshing]=React.useState(false),[lastUpdated,setLastUpdated]=React.useState<string|null>(null);
 
+
+  const requestSequence=React.useRef(0),notificationSequence=React.useRef(0);
+  const email=user?.email;
   const loadAll = React.useCallback(async () => {
+    const seq=++requestSequence.current;notificationSequence.current++;
+    if(!email){setLoaded(true);return;}
+    setRefreshing(true);
+    const current=()=>seq===requestSequence.current&&useAuth.getState().user?.email===email;
     try{const [o, a, w, r, t, n, p] = await Promise.all([
       api<{ orders: Order[] }>("/api/orders"),
       api<{ addresses: AddressRow[] }>("/api/account/addresses"),
@@ -290,8 +303,10 @@ function AccountInner({ onShop }: { onShop: () => void }) {
       api<{ notifications: NotificationRow[]; unread: number; total:number }>("/api/account/notifications"),
       api<PurchaseOverview>("/api/account/purchases"),
     ]);
+    if(!current())return;
+    if([o,a,w,r,t,n,p].some(r=>r.status===401||r.status===403)){setLastUpdated(null);setLoadError(true);void useAuth.getState().refresh();return;}
     if(![o,a,w,r,t,n,p].every(r=>r.ok)){setLoadError(true);return;}
-    setLoadError(false);
+    setLoadError(false);setLastUpdated(new Date().toISOString());
     setOrders(o.data.orders ?? []);
     setAddresses(a.data.addresses ?? []);
     setWishlist(w.data.items ?? []);
@@ -299,26 +314,25 @@ function AccountInner({ onShop }: { onShop: () => void }) {
     setTickets(t.data.tickets ?? []);
     setNotifications(n.data.notifications ?? []);
     setUnread(n.data.unread ?? 0);setNotificationTotal(n.data.total??0);setNotificationPage(1);setOnlyUnread(false);setPurchase(p.data);
-    }catch{setLoadError(true);}finally{setLoaded(true);}
-  }, []);
+    }catch{if(current())setLoadError(true);}finally{if(current()){setLoaded(true);setRefreshing(false);}}
+  }, [email]);
 
-  React.useEffect(() => {
-    void (async()=>{await refresh();await loadAll();})();
-  }, [loadAll, refresh]);
+  React.useEffect(()=>{void loadAll();return()=>{requestSequence.current++;notificationSequence.current++;};},[loadAll]);
 
   React.useEffect(() => {
     const deep = params.get("tab");
     if (deep) setTab(validTab(deep));
+    setSelectedOrder(params.get("order"));
   }, [params]);
 
-  async function loadNotifications(page:number,unreadOnly:boolean){try{const {ok,data}=await api<{notifications:NotificationRow[];unread:number;total:number}>("/api/account/notifications?page="+page+"&unread="+(unreadOnly?"1":"0"));if(!ok)throw Error();setNotifications(data.notifications);setUnread(data.unread);setNotificationTotal(data.total);setOnlyUnread(unreadOnly);setNotificationPage(page);}catch{toast.error("Could not refresh notifications");}}
+  async function loadNotifications(page:number,unreadOnly:boolean){const seq=++notificationSequence.current;try{const {ok,data}=await api<{notifications:NotificationRow[];unread:number;total:number}>("/api/account/notifications?page="+page+"&unread="+(unreadOnly?"1":"0"));if(seq!==notificationSequence.current||useAuth.getState().user?.email!==email)return;if(!ok)throw Error();setNotifications(data.notifications);setUnread(data.unread);setNotificationTotal(data.total);setOnlyUnread(unreadOnly);setNotificationPage(page);}catch{toast.error("Could not refresh notifications");}}
   async function markNotifications(ids?:string[]){try{const r=await api("/api/account/notifications",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify(ids?{ids}:{all:true})});if(!r.ok)throw Error();await loadNotifications(1,onlyUnread);}catch{toast.error("Could not update notifications");}}
   if (!user && loaded) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-linen p-6">
         <div className="max-w-md rounded-2xl border border-cream bg-background p-8 text-center shadow-sm">
-          <h1 className="font-display text-2xl text-forest">Please log in</h1>
-          <p className="mt-2 text-sm text-forest/70">Your dashboard lives behind the login.</p>
+          <OfficialLogo className="mx-auto mb-4 w-40"/><h1 className="font-display text-2xl text-forest">Please log in</h1>
+          <p className="mt-2 text-sm text-forest/70">Sign in to view your own orders, saved addresses and support conversations.</p>
           <div className="mt-5 flex justify-center gap-3">
             <Button asChild className="bg-leaf-dark text-cream">
               <Link href="/">Go to the storefront</Link>
@@ -330,7 +344,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
   }
 
   if(!loaded)return <main className="p-8" role="status">Loading your account…</main>;
-  if(loadError)return <main className="mx-auto max-w-xl p-8"><h1 className="text-xl font-semibold">Account information unavailable</h1><p className="my-3">We could not retrieve your complete account information. Please retry.</p><Button onClick={()=>void loadAll()}>Retry</Button></main>;
+  if(loadError&&!lastUpdated)return <main className="mx-auto max-w-xl p-8"><h1 className="text-xl font-semibold">Account information unavailable</h1><p className="my-3">We could not retrieve your complete account information. Please retry.</p><div className="flex flex-wrap gap-2"><Button disabled={refreshing} onClick={()=>void loadAll()}>{refreshing?"Retrying…":"Retry"}</Button><Button asChild variant="outline"><Link href="/">Storefront</Link></Button></div></main>;
   /* derived KPIs */
   const live = orders.filter((o) => !["cancelled", "payment_failed", "payment_pending"].includes(o.status));
   const inTransit = orders.filter((o) => ["shipped", "out_for_delivery", "ready", "processing", "confirmed", "placed"].includes(o.status));
@@ -341,31 +355,31 @@ function AccountInner({ onShop }: { onShop: () => void }) {
     .reduce((s, f) => s + f.amount, 0);
 
   const stats = [
-    { label: "Total Orders", value: String(live.length), icon: Package },
-    { label: "Active Orders", value: String(inTransit.length), icon: Truck },
-    { label: "Delivered", value: String(delivered.length), icon: BadgeCheck },
-    { label: "Wishlist", value: String(wishlist.length), icon: Heart },
-    { label: "Active Returns", value: String(activeReturns.length), icon: RotateCcw },
-    { label: "Pending Refund", value: rupees(pendingRefund), icon: IndianRupee },
+    { label: "Total Orders", value: String(live.length), icon: Package, target:"orders" },
+    { label: "Active Orders", value: String(inTransit.length), icon: Truck, target:"orders" },
+    { label: "Delivered", value: String(delivered.length), icon: BadgeCheck, target:"orders" },
+    { label: "Wishlist", value: String(wishlist.length), icon: Heart, target:"wishlist" },
+    { label: "Active Returns", value: String(activeReturns.length), icon: RotateCcw, target:"returns" },
+    { label: "Pending Refund", value: rupees(pendingRefund), icon: IndianRupee, target:"returns" },
   ];
 
   return (
     <div className="min-h-screen bg-linen pb-20">
       {/* top bar */}
       <header className="border-b border-cream bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <div>
+        <div className="mx-auto flex min-w-0 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 flex-wrap items-center gap-3"><Link href="/" aria-label="Dhara Naturals storefront"><OfficialLogo className="w-28 sm:w-36"/></Link><div className="min-w-0">
             <p className="font-display text-2xl text-forest">My Dhara</p>
             <p className="text-sm text-forest/70">
-              {user ? `Namaste, ${user.name.split(" ")[0]}` : "…"} · {user?.email}
+              {user ? `Namaste, ${user.name.split(" ")[0]}` : "…"}
             </p>
-          </div>
-          <div className="flex items-center gap-2">
+          </div></div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
-                void loadAll();
+                void loadNotifications(1,false);
                 setTab("notifications");
               }}
               className="relative border-cream bg-linen"
@@ -397,21 +411,24 @@ function AccountInner({ onShop }: { onShop: () => void }) {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
-        {tab==="overview"&&<><section className="mb-5 rounded-2xl bg-[#214334] p-5 text-white sm:p-7"><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#e1d1aa]">Your everyday essentials</p><h1 className="mt-2 font-display text-2xl sm:text-3xl">Welcome to My Dhara</h1><p className="mt-1 text-sm text-[#dce8df]">Track deliveries, manage your orders and get help in one place.</p></section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{lastUpdated?"Account snapshot: "+new Date(lastUpdated).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+" IST":"Account information"}</span><Button size="sm" variant="outline" disabled={refreshing} onClick={()=>void loadAll()}>{refreshing?"Refreshing…":"Refresh account"}</Button></div>
+        {loadError&&<div role="alert" className="mb-4 rounded-xl border border-amber-600/60 bg-card p-3 text-sm"><strong>Unable to refresh account information.</strong><p>Showing your last successful snapshot. Current order, refund and stock information may have changed. Refresh before relying on these details.</p></div>}
+        {tab==="overview"&&<><section className="mb-5 rounded-2xl bg-primary p-5 text-primary-foreground sm:p-7"><p className="text-xs font-semibold uppercase tracking-[.18em]">Your everyday essentials</p><h1 className="mt-2 font-display text-2xl sm:text-3xl">Welcome to My Dhara</h1><p className="mt-1 text-sm text-primary-foreground/90">Track deliveries, manage your orders and get help in one place.</p></section>
         {/* KPI cards */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-xl border border-cream bg-background p-3.5 shadow-sm">
+            <button type="button" key={s.label} aria-label={s.label+": "+s.value+" — open "+(s.target==="returns"?"returns and refunds":s.target)} onClick={()=>setTab(s.target)} className="min-w-0 rounded-xl border border-cream bg-background p-3.5 text-left shadow-sm transition-colors hover:border-leaf focus-visible:outline-2 focus-visible:outline-offset-2">
               <s.icon className="h-4 w-4 text-leaf-dark" aria-hidden />
-              <p className="mt-2 font-display text-xl leading-none text-forest">{s.value}</p>
+              <p className="mt-2 break-words text-xl font-semibold tabular-nums leading-tight text-forest">{s.value}</p>
               <p className="mt-1 text-xs text-forest/70">{s.label}</p>
-            </div>
+              <span className="mt-2 block text-xs font-medium text-leaf-dark">View {s.target==="returns"?"details":s.target} →</span>
+            </button>
           ))}
         </div>
 
         </>}
         <Tabs value={tab} onValueChange={setTab} className={tab==="overview"?"mt-6":"mt-0"}>
-          <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-cream/60 p-1">
+          <TabsList className="grid h-auto w-full min-w-0 max-w-full grid-cols-2 gap-1 rounded-xl border border-cream bg-cream/60 p-1 sm:grid-cols-4 xl:grid-cols-8">
             {[
               ["overview", "Overview"],
               ["orders", `Orders (${live.length})`],
@@ -422,8 +439,8 @@ function AccountInner({ onShop }: { onShop: () => void }) {
               ["profile", "Profile & Security"],
               ["notifications", "Notifications"],
             ].map(([k, label]) => (
-              <TabsTrigger key={k} value={k} className="data-[state=active]:bg-background">
-                {label}
+              <TabsTrigger key={k} value={k} className="h-auto min-h-11 w-full min-w-0 flex-wrap gap-1 whitespace-normal break-words px-1.5 text-center text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:font-semibold">
+                <span className="min-w-0 break-words">{label}</span>{k==="notifications"&&unread>0&&<span aria-hidden="true" className="shrink-0 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{unread>99?"99+":unread}</span>}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -467,11 +484,8 @@ function AccountInner({ onShop }: { onShop: () => void }) {
                         size="sm"
                         className="mt-3 border-leaf/40 text-leaf-dark"
                         onClick={() => {
+                          setSelectedOrder(o.id);
                           setTab("orders");
-                          window.setTimeout(
-                            () => window.dispatchEvent(new CustomEvent("dhara:open-order", { detail: o.id })),
-                            60
-                          );
                         }}
                       >
                         View details
@@ -511,7 +525,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
 
           {/* ——— Orders ——— */}
           <TabsContent value="orders" className="mt-5">
-            <OrdersTab orders={orders} onChanged={loadAll} eligible={purchase?.returnEligible??[]} returnWindowDays={purchase?.returnWindowDays??0} initialOrder={params.get("order")}/>
+            <OrdersTab orders={orders} onChanged={loadAll} eligible={purchase?.returnEligible??[]} returnWindowDays={purchase?.returnWindowDays??0} initialOrder={selectedOrder}/>
           </TabsContent>
 
           {/* ——— Addresses ——— */}
@@ -536,34 +550,36 @@ function AccountInner({ onShop }: { onShop: () => void }) {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {wishlist.map((w) => (
                   <div key={w.id} className="flex gap-3 rounded-xl border border-cream bg-background p-3 shadow-sm">
-                    <img src={w.product.image} alt={w.product.name} className="h-20 w-20 rounded-lg object-cover" />
+                    <img src={asset(w.product.image)} alt={w.product.name} className="h-20 w-20 shrink-0 rounded-lg bg-sand object-contain" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-forest">{w.product.name}</p>
+                      <Link className="break-words font-semibold text-forest underline-offset-4 hover:underline" href={"/products/"+encodeURIComponent(w.product.slug)}>{w.product.name}</Link>
                       <p className="text-sm text-forest/85">
-                        from {rupees(Math.min(...w.product.packs.map((p) => p.price)))}
+                        {w.product.packs.length?`from ${rupees(Math.min(...w.product.packs.map(p=>p.price)))}`:"No packs available"}
                       </p>
-                      <div className="mt-2 flex gap-2">
+                      <div className="mt-2 flex flex-wrap gap-2">
                         <Button
                           size="sm"
                           className="bg-leaf-dark text-cream"
-                          disabled={!w.product.isActive}
+                          disabled={!w.product.isActive||!w.product.packs.some(pk=>(pk.stock??0)>0)}
                           onClick={() => {
-                            add(w.product, w.product.packs[0]);
-                            toast.success("Moved to your basket");
+                            const pack=w.product.packs.find(pk=>(pk.stock??0)>0);
+                            if(!pack||!w.product.isActive||!add(w.product,pack)){toast.info("Pack unavailable or basket limit reached");return;}
+                            toast.success(`${pack.label} added to your basket`);
                           }}
                         >
-                          Move to cart
+                          {w.product.isActive&&w.product.packs.some(pk=>(pk.stock??0)>0)?"Add to basket":"Unavailable"}
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
                           className="border-cream"
                           onClick={async () => {
-                            await api("/api/account/wishlist", {
+                            const {ok}=await api("/api/account/wishlist", {
                               method: "DELETE",
                               headers: { "content-type": "application/json" },
                               body: JSON.stringify({ productId: w.product.id }),
                             });
+                            if(!ok){toast.error("Could not remove item. Please retry.");return;}
                             setWishlist((ws) => ws.filter((x) => x.id !== w.id));
                             toast.success("Removed from wishlist");
                           }}
@@ -631,7 +647,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
 
           {/* ——— Support ——— */}
           <TabsContent value="support" className="mt-5">
-            <SupportTab tickets={tickets} onChanged={loadAll} />
+            <SupportTab tickets={tickets} orders={orders} onChanged={loadAll} />
           </TabsContent>
 
           {/* ——— Profile & security ——— */}
@@ -642,7 +658,7 @@ function AccountInner({ onShop }: { onShop: () => void }) {
           {/* ——— Notifications ——— */}
           <TabsContent value="notifications" className="mt-5 space-y-3">
  <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-forest">{unread} unread notifications</p><div className="flex flex-wrap gap-2"><Button size="sm" variant={onlyUnread?"outline":"default"} onClick={()=>void loadNotifications(1,false)}>All notifications</Button><Button size="sm" variant={onlyUnread?"default":"outline"} onClick={()=>void loadNotifications(1,true)}>Unread only</Button><Button size="sm" variant="outline" disabled={!unread} onClick={()=>void markNotifications()}>Mark all read</Button></div></div>
- {notifications.length===0?<EmptyState icon={Bell} title="All quiet" body="Order and delivery updates land here."/>:<div className="space-y-2">{notifications.map(n=><div key={n.id} className={`rounded-xl border p-3.5 shadow-sm ${n.read?"border-cream bg-background":"border-leaf/40 bg-leaf/5"}`}><div className="flex flex-wrap items-baseline justify-between gap-2"><p className="font-semibold text-forest">{n.title}</p><p className="text-xs text-forest/80">{new Date(n.createdAt).toLocaleString("en-IN")}</p></div><p className="mt-0.5 text-sm text-forest/80">{n.body}</p>{!n.read&&<Button className="mt-2" size="sm" variant="outline" onClick={()=>void markNotifications([n.id])}>Mark as read</Button>}</div>)}</div>}
+ {notifications.length===0?<EmptyState icon={Bell} title="All quiet" body="Order and delivery updates land here."/>:<div className="space-y-2">{notifications.map(n=><div key={n.id} className={`rounded-xl border p-3.5 shadow-sm ${n.read?"border-cream bg-background":"border-leaf/40 bg-leaf/5"}`}><div className="flex flex-wrap items-baseline justify-between gap-2"><p className="font-semibold text-forest">{n.title}</p><p className="text-xs text-forest/80">{ist(n.createdAt)}</p></div><p className="mt-0.5 text-sm text-forest/80">{n.body}</p>{!n.read&&<Button className="mt-2" size="sm" variant="outline" onClick={()=>void markNotifications([n.id])}>Mark as read</Button>}</div>)}</div>}
  <div className="flex items-center justify-between"><p className="text-xs">{notificationTotal} matching · Page {notificationPage}</p><div className="flex gap-2"><Button size="sm" variant="outline" disabled={notificationPage===1} onClick={()=>void loadNotifications(notificationPage-1,onlyUnread)}>Previous</Button><Button size="sm" variant="outline" disabled={notificationPage*50>=notificationTotal} onClick={()=>void loadNotifications(notificationPage+1,onlyUnread)}>Next</Button></div></div>
  </TabsContent>
         </Tabs>
@@ -658,11 +674,7 @@ function OrdersTab({orders,onChanged,eligible,returnWindowDays,initialOrder}:{or
   const [query,setQuery]=React.useState(""),[filter,setFilter]=React.useState("all"),[page,setPage]=React.useState(1);
   const matching=orders.filter(o=>(filter==="all"||filter==="documents"&&!!o.invoiceNo&&!["payment_pending","payment_failed","cancelled"].includes(o.status)||filter==="active"&&["placed","confirmed","processing","ready","shipped","out_for_delivery"].includes(o.status)||filter===o.status)&&(!query||(o.orderNo+" "+o.items.map(i=>i.name+" "+i.packLabel).join(" ")).toLowerCase().includes(query.toLowerCase())));
 
-  React.useEffect(() => {
-    const handler = (e: Event) => setOpenId((e as CustomEvent).detail as string);
-    window.addEventListener("dhara:open-order", handler);
-    return () => window.removeEventListener("dhara:open-order", handler);
-  }, []);
+
 
   const order = orders.find((o) => o.id === openId) ?? null;
 
@@ -670,7 +682,7 @@ function OrdersTab({orders,onChanged,eligible,returnWindowDays,initialOrder}:{or
     <>
       <div className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border bg-background p-3"><label className="flex-1 text-xs">Search purchase history<Input value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} placeholder="Order number, product or pack"/></label><label className="text-xs">Order filter<select className="mt-1 block rounded border bg-background p-2 text-sm" value={filter} onChange={e=>{setFilter(e.target.value);setPage(1);}}>{[["all","All orders"],["active","Active orders"],["delivered","Delivered"],["returned","Returned"],["payment_pending","Payment pending"],["payment_failed","Payment failed"],["cancelled","Cancelled"],["documents","Invoices available"]].map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></label><Button variant="outline" onClick={onChanged}>Refresh orders</Button></div>
       {matching.length === 0 ? (
-        <EmptyState icon={Package} title="No orders yet" body="Your order history will appear here." />
+        <EmptyState icon={Package} title={orders.length?"No matching orders":"No orders yet"} body={orders.length?"Try another search or filter.":"Your order history will appear here."} action={orders.length?<Button variant="outline" onClick={()=>{setQuery("");setFilter("all");setPage(1);}}>Clear filters</Button>:undefined}/>
       ) : (
         <div className="space-y-2">
           {matching.slice((page-1)*20,page*20).map((o) => (
@@ -689,9 +701,10 @@ function OrdersTab({orders,onChanged,eligible,returnWindowDays,initialOrder}:{or
                 </p>
                 <StatusBadge status={o.status} />
               </div>
-              <p className="mt-1 truncate text-sm text-forest/70">
+              <div className="mt-3 flex flex-wrap gap-2">{o.items.filter(i=>i.image).slice(0,4).map(i=><img key={i.id} src={asset(i.image!)} alt="" loading="lazy" className="h-12 w-12 rounded-md border bg-sand object-contain"/>)}</div>
+              <p className="mt-1 break-words text-sm text-forest/70">
                 {o.items.map((i) => `${i.name} (${i.packLabel}) × ${i.qty}`).join(" · ")}
-              </p>
+              </p><p className="mt-2 text-xs font-semibold text-leaf-dark">View order details & tracking →</p>
             </button>
           ))}
         </div>
@@ -729,14 +742,14 @@ function OrderDialog({
 
         <div className="space-y-5">
           <StatusTrack status={order.status} />
-          {Boolean(order.events?.length)&&<details className="rounded-xl border bg-background p-3"><summary className="cursor-pointer text-sm font-semibold">Recorded order updates</summary><ol className="mt-2 space-y-1 text-xs">{order.events?.map((event,i)=><li key={i}>{STATUS_LABEL[event.status]??event.status} · {new Date(event.createdAt).toLocaleString("en-IN")}</li>)}</ol></details>}
+          {Boolean(order.events?.length)&&<details className="rounded-xl border bg-background p-3"><summary className="cursor-pointer text-sm font-semibold">Recorded order updates</summary><ol className="mt-2 space-y-1 text-xs">{order.events?.map((event,i)=><li key={i}>{STATUS_LABEL[event.status]??event.status} · {ist(event.createdAt)}</li>)}</ol></details>}
 
           {(order.trackingNumber || order.expectedDelivery) && (
             <div className="rounded-xl border border-cream bg-background p-3.5">
               <ShipmentTracking courier={order.courier} awb={order.trackingNumber}/>
               {order.expectedDelivery && (
                 <p className="mt-1 text-sm text-forest/70">
-                  Expected delivery: {new Date(order.expectedDelivery).toDateString()}
+                  Expected delivery: {new Date(order.expectedDelivery).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"})}
                 </p>
               )}
             </div>
@@ -747,9 +760,9 @@ function OrderDialog({
             <ul className="mt-2 space-y-2">
               {order.items.map((i) => (
                 <li key={i.id} className="flex justify-between gap-3 text-sm text-forest/85">
-                  <span>
+                  {i.image&&<img src={asset(i.image)} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-md bg-sand object-contain"/>}<span className="min-w-0 flex-1 break-words">
                     {i.name} <span className="text-forest/85">({i.packLabel})</span> × {i.qty}
-                    {i.qtyReturned > 0 && (
+                    {i.qtyCancelled>0&&<span className="ml-1 text-xs text-destructive">({i.qtyCancelled} cancelled)</span>}{i.qtyReturned > 0 && (
                       <span className="ml-1 text-xs text-red-800">({i.qtyReturned} in return)</span>
                     )}
                   </span>
@@ -809,7 +822,7 @@ function OrderDialog({
                 </a>
               </Button>
             )}
-            {["placed", "confirmed", "processing", "payment_pending"].includes(order.status) && !paid && (
+            {buyerCancelEligible(order.status) && !paid && (
               <Button
                 variant="outline"
                 className="border-red-900/30 text-red-800"
@@ -1097,7 +1110,7 @@ function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onCha
     line1: "",
     line2: "",
     city: "",
-    state: "Andhra Pradesh",
+    state: "",
     pincode: "",
     isDefault: false,
   });
@@ -1125,7 +1138,7 @@ function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onCha
             line1: "",
             line2: "",
             city: "",
-            state: "Andhra Pradesh",
+            state: "",
             pincode: "",
             isDefault: addresses.length === 0,
           }
@@ -1260,6 +1273,7 @@ function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onCha
                   </Label>
                   <Input
                     id={`addr-${k}`}
+                    autoComplete={k==="name"?"name":k==="phone"?"tel-national":k==="line1"?"address-line1":k==="line2"?"address-line2":k==="city"?"address-level2":k==="state"?"address-level1":"postal-code"}
                     className="mt-1 bg-linen"
                     value={form[k]}
                     placeholder={ph}
@@ -1276,7 +1290,7 @@ function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onCha
                   />
                 </div>
               ))}
-              <Button className="w-full bg-leaf-dark text-cream" disabled={busy} onClick={save}>
+              <Button className="w-full bg-leaf-dark text-cream" disabled={busy||form.name.trim().length<2||!(/^[6-9]\d{9}$/.test(form.phone))||form.line1.trim().length<5||!form.city.trim()||!(/^[1-9]\d{5}$/.test(form.pincode))} onClick={save}>
                 {busy ? "Saving…" : "Save address"}
               </Button>
             </div>
@@ -1289,28 +1303,30 @@ function AddressesTab({ addresses, onChanged }: { addresses: AddressRow[]; onCha
 
 /* ——— Support tab ——— */
 
-function SupportTab({ tickets, onChanged }: { tickets: TicketRow[]; onChanged: () => void }) {
+function SupportTab({ tickets,orders,onChanged }: { tickets: TicketRow[];orders:Order[]; onChanged: () => void }) {
   const [open, setOpen] = React.useState(false);
   const [thread, setThread] = React.useState<string | null>(null);
   const [subject, setSubject] = React.useState("");
   const [category, setCategory] = React.useState("order");
   const [message, setMessage] = React.useState("");
+  const [orderNo,setOrderNo]=React.useState(""),[filter,setFilter]=React.useState("all");
+  const visible=tickets.filter(t=>filter==="all"||(filter==="active"?["open","in_progress"].includes(t.status):t.status===filter));
   const [busy, setBusy] = React.useState(false);
 
   return (
     <>
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"><div><h2 className="font-display text-xl text-forest">Customer support</h2><p className="text-sm text-muted-foreground">{tickets.filter(t=>["open","in_progress"].includes(t.status)).length} active requests</p></div><label className="text-sm">Ticket status <select value={filter} onChange={e=>setFilter(e.target.value)} className="rounded border bg-background p-2"><option value="all">All</option><option value="active">Active</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
         <Button size="sm" className="bg-leaf-dark text-cream" onClick={() => setOpen(true)}>
           <LifeBuoy className="mr-1 h-4 w-4" aria-hidden />
           New ticket
         </Button>
       </div>
 
-      {tickets.length === 0 ? (
-        <EmptyState icon={LifeBuoy} title="No tickets" body="Questions about an order? We reply within a day." />
+      {visible.length === 0 ? (
+        <EmptyState icon={LifeBuoy} title="No matching tickets" body="Raise a request for help with an order, delivery or product." />
       ) : (
         <div className="space-y-2">
-          {tickets.map((t) => (
+          {visible.map((t) => (
             <button
               key={t.ticketNo}
               onClick={() => setThread(t.ticketNo)}
@@ -1354,12 +1370,13 @@ function SupportTab({ tickets, onChanged }: { tickets: TicketRow[]; onChanged: (
                   </SelectContent>
                 </Select>
               </div>
+              <div><Label htmlFor="ticket-order" className="text-xs">Related order (optional)</Label><select id="ticket-order" value={orderNo} onChange={e=>setOrderNo(e.target.value)} className="mt-1 w-full rounded-lg border bg-background p-2 text-sm"><option value="">No order selected</option>{orders.map(o=><option key={o.id} value={o.orderNo}>{o.orderNo}</option>)}</select></div>
               <div>
                 <Label htmlFor="t-subject" className="text-xs text-forest/70">
                   Subject
                 </Label>
                 <Input
-                  id="t-subject"
+                  id="t-subject" maxLength={120}
                   className="mt-1 bg-linen"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
@@ -1371,7 +1388,7 @@ function SupportTab({ tickets, onChanged }: { tickets: TicketRow[]; onChanged: (
                   Message
                 </Label>
                 <Textarea
-                  id="t-message"
+                  id="t-message" maxLength={2000}
                   className="mt-1 bg-linen"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
@@ -1386,11 +1403,11 @@ function SupportTab({ tickets, onChanged }: { tickets: TicketRow[]; onChanged: (
                   const { ok, data } = await api<{ error?: string }>("/api/support/tickets", {
                     method: "POST",
                     headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ subject, category, message }),
+                    body: JSON.stringify({ subject, category, message,orderNo }),
                   });
                   setBusy(false);
                   if (ok) {
-                    toast.success("Ticket raised — we reply within a day");
+                    toast.success("Support request submitted");setOrderNo("");
                     setOpen(false);
                     setSubject("");
                     setMessage("");
@@ -1427,13 +1444,14 @@ function TicketThread({
   const [reply, setReply] = React.useState("");
   const [busy, setBusy] = React.useState(false);
 
+  const [loadError,setLoadError]=React.useState(false);
+  const seq=React.useRef(0);
   const load = React.useCallback(async () => {
-    const { data } = await api<{ ticket: Ticket }>(`/api/support/tickets?ticket=${ticketNo}`);
-    setTicket(data.ticket ?? null);
-  }, [ticketNo]);
+    const id=++seq.current;const {ok,data}=await api<{ticket:Ticket}>(`/api/support/tickets?ticket=${encodeURIComponent(ticketNo)}`);if(id!==seq.current)return;setLoadError(!ok);if(ok)setTicket(data.ticket??null);
+  },[ticketNo]);
 
   React.useEffect(() => {
-    void load();
+    void load();return()=>{seq.current++;};
   }, [load]);
 
   return (
@@ -1442,7 +1460,7 @@ function TicketThread({
         <DialogHeader>
           <DialogTitle className="text-lg text-forest">{ticket?.subject ?? ticketNo}</DialogTitle>
         </DialogHeader>
-        {ticket ? (
+        {loadError?<div role="alert">Conversation unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>:ticket ? (
           <div className="space-y-3">
             <p className="text-sm text-forest/85">
               {ticket.ticketNo} · {ticket.category}
@@ -1458,7 +1476,7 @@ function TicketThread({
                   }`}
                 >
                   <p className="text-xs font-semibold text-forest/70">
-                    {m.authorName} · {new Date(m.createdAt).toLocaleString("en-IN")}
+                    {m.authorName} · {ist(m.createdAt)}
                   </p>
                   <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
                 </div>
@@ -1470,7 +1488,7 @@ function TicketThread({
                   className="bg-linen"
                   value={reply}
                   onChange={(e) => setReply(e.target.value)}
-                  placeholder="Reply…"
+                  placeholder="Reply…" maxLength={2000}
                   aria-label="Reply to ticket"
                 />
                 <Button
@@ -1478,13 +1496,13 @@ function TicketThread({
                   disabled={busy || !reply.trim()}
                   onClick={async () => {
                     setBusy(true);
-                    await api(`/api/support/tickets?ticket=${ticketNo}`, {
+                    const {ok,data}=await api<{error?:string}>(`/api/support/tickets?ticket=${encodeURIComponent(ticketNo)}`, {
                       method: "POST",
                       headers: { "content-type": "application/json" },
                       body: JSON.stringify({ message: reply }),
                     });
+                    setBusy(false);if(!ok){toast.error(data.error??"Reply not sent. Please retry.");await load();return;}
                     setReply("");
-                    setBusy(false);
                     await load();
                     onChanged();
                   }}

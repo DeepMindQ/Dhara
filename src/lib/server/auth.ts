@@ -7,6 +7,7 @@ import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypt
 import { cookies, headers } from "next/headers";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { requestOriginAllowed } from "@/lib/request-security";
 
 const SESSION_TTL_DAYS = 30;
 const STAFF_TTL_MS = 8 * 3600 * 1000;
@@ -180,7 +181,7 @@ export function setSessionCookie(response: Response, token: string) {
       "HttpOnly",
       "SameSite=Lax",
       `Max-Age=${Math.max(0, Math.floor(((verifySessionToken(token)?.exp ?? Date.now()) - Date.now()) / 1000))}`,
-      process.env.NODE_ENV === "production" ? "Secure" : "",
+      env.isProduction ? "Secure" : "",
     ]
       .filter(Boolean)
       .join("; ")
@@ -202,7 +203,7 @@ export async function guarded(fn: () => Promise<Response>): Promise<Response> {
   try {
     const h = await headers();
     const origin = h.get("origin");
-    if (h.get("sec-fetch-site") === "cross-site" || (origin && origin !== new URL(env.siteUrl).origin && (env.isProduction || origin !== "http://" + h.get("host")))) {
+    if (!requestOriginAllowed({origin, fetchSite:h.get("sec-fetch-site"), host:h.get("host"), siteUrl:env.siteUrl, previewOrigin:env.previewOrigin, production:env.isProduction})) {
       return json({ error: "Cross-origin request rejected" }, 403);
     }
     return await fn();

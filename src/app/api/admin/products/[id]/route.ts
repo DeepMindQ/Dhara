@@ -1,5 +1,6 @@
 // Product update (variants/SKU/MRP/stock/pricing/tax), activation, delete.
 import { db } from "@/lib/db";
+import {canReadPackCost,publicPacks,savePackCosts} from "@/lib/server/pack-costs";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { snap } from "@/lib/server/audit";
@@ -16,6 +17,7 @@ const packSchema = z.object({
   perUnit: z.string().trim().max(40).optional(),
   sku: z.string().trim().max(40).optional(),
   mrp: z.number().min(1).max(100000).refine(validMoney,"Use at most two decimal places").optional(),
+  costPaise:z.number().int().min(0).max(10000000).nullable().optional(),
   stock: z.number().int().min(0).max(100000).optional(),
 });
 
@@ -45,11 +47,12 @@ const patchSchema = z.object({
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return guarded(async () => {
-    await requireRole("products", "view");
+    const actor=await requireRole("products", "view");
     const { id } = await params;
     const product = await db.product.findFirst({ where: { OR: [{ id }, { slug: id }] } });
     if (!product) return json({ error: "Product not found" }, 404);
-    return json({ product: { ...product, packs: JSON.parse(product.packs) } });
+    const costs=canReadPackCost(actor)?await db.productPackCost.findMany({where:{productId:product.id}}):null;
+    return json({ product: { ...product, packs: JSON.parse(product.packs),...(costs?{costByPack:Object.fromEntries(costs.map(c=>[c.packId,c.unitCostPaise]))}:{}) } });
   });
 }
 
@@ -67,7 +70,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const input = parsed.data;
 
     await ensureCategory(tx,input.category??product.category,input.isActive??product.isActive);await validateCatalogueMedia(tx,input.image??product.image,input.gallery??product.gallery);
-    if(input.packs){const old=JSON.parse(product.packs) as {id:string}[];const removed=old.filter(pk=>!input.packs!.some(n=>n.id===pk.id)).map(pk=>pk.id);if(removed.length&&(await tx.productBatch.count({where:{productId:product.id,packId:{in:removed}}})||await tx.orderItem.count({where:{productId:product.id}})||await tx.purchaseOrderLine.count({where:{productId:product.id,packId:{in:removed}}})))return json({error:"Cannot remove a variant with batch or order history"},409);}
+    if(input.packs){const old=JSON.parse(product.packs) as {id:string}[];const removed=old.filter(pk=>!input.packs!.some(n=>n.id===pk.id)).map(pk=>pk.id);if(removed.length&&(await tx.productBatch.count({where:{productId:product.id,packId:{in:removed}}})||await tx.orderItem.count({where:{productId:product.id}})))return json({error:"Cannot remove a variant with batch or order history"},409);}
     const updated = await tx.product.update({
       where: { id: product.id },
       data: {
@@ -84,7 +87,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(input.taxRate !== undefined ? { taxRate: input.taxRate } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
-        ...(input.packs !== undefined ? { packs: JSON.stringify(input.packs) } : {}),
+        ...(input.packs !== undefined ? { packs: JSON.stringify(publicPacks(input.packs)) } : {}),
         ...(input.ingredients !== undefined ? { ingredients: input.ingredients || null } : {}),
         ...(input.allergens !== undefined ? { allergens: input.allergens || null } : {}),
         ...(input.storageNote !== undefined ? { storageNote: input.storageNote || null } : {}),
@@ -94,10 +97,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       },
     });
 
+    if(input.packs)await savePackCosts(tx,actor,product.id,input.packs);
+    const costs=await tx.productPackCost.findMany({where:{productId:product.id}});
     await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"product.update",entity:"product",entityId:product.id,before:JSON.stringify(snap(product as unknown as Record<string,unknown>)),after:JSON.stringify(snap(updated as unknown as Record<string,unknown>))}});
-    return json({ product: { ...updated, packs: JSON.parse(updated.packs) } });
+    return json({ product: { ...updated, packs: JSON.parse(updated.packs),costByPack:Object.fromEntries(costs.map(c=>[c.packId,c.unitCostPaise])) } });
     });
   });
 }
 
-export async function DELETE(_req:Request,{params}:{params:Promise<{id:string}>}){return guarded(async()=>{const actor=await requireRole("products","manage"),{id}=await params;return db.$transaction(async tx=>{await catalogueLock(tx);const found=await tx.product.findFirst({where:{OR:[{id},{slug:id}]}});if(!found)return json({error:"Product not found"},404);await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${found.id} FOR UPDATE`;const product=await tx.product.findUniqueOrThrow({where:{id:found.id}});const inOrders=await tx.orderItem.count({where:{productId:product.id}}),hasBatches=await tx.productBatch.count({where:{productId:product.id}});const retain=Boolean(inOrders||hasBatches||await tx.purchaseOrderLine.count({where:{productId:product.id}})||await tx.review.count({where:{productId:product.id}})||await tx.wishlistItem.count({where:{productId:product.id}}));if(retain)await tx.product.update({where:{id:product.id},data:{isActive:false}});else await tx.product.delete({where:{id:product.id}});await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:retain?"product.deactivate":"product.delete",entity:"product",entityId:product.id,before:JSON.stringify({name:product.name,slug:product.slug}),after:JSON.stringify({retained:retain})}});return json(retain?{ok:true,deactivated:true}:{ok:true,deleted:true});});});}
+export async function DELETE(_req:Request,{params}:{params:Promise<{id:string}>}){return guarded(async()=>{const actor=await requireRole("products","manage"),{id}=await params;return db.$transaction(async tx=>{await catalogueLock(tx);const found=await tx.product.findFirst({where:{OR:[{id},{slug:id}]}});if(!found)return json({error:"Product not found"},404);await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${found.id} FOR UPDATE`;const product=await tx.product.findUniqueOrThrow({where:{id:found.id}});const inOrders=await tx.orderItem.count({where:{productId:product.id}}),hasBatches=await tx.productBatch.count({where:{productId:product.id}});const retain=Boolean(inOrders||hasBatches||await tx.review.count({where:{productId:product.id}})||await tx.wishlistItem.count({where:{productId:product.id}}));if(retain)await tx.product.update({where:{id:product.id},data:{isActive:false}});else await tx.product.delete({where:{id:product.id}});await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:retain?"product.deactivate":"product.delete",entity:"product",entityId:product.id,before:JSON.stringify({name:product.name,slug:product.slug}),after:JSON.stringify({retained:retain})}});return json(retain?{ok:true,deactivated:true}:{ok:true,deleted:true});});});}

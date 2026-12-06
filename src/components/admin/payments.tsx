@@ -143,7 +143,7 @@ export function PaymentsTab() {
         <Loading />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+          <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
             <table className="w-full min-w-[880px] text-sm">
               <thead>
                 <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -260,7 +260,7 @@ export function PaymentsTab() {
 
       {open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(null)}>
-          <DialogContent className="max-w-md rounded-2xl bg-background">
+          <DialogContent className="rd15-editor max-w-md rounded-2xl bg-background">
             <DialogHeader>
               <DialogTitle className="font-display text-lg text-forest">
                 Reconcile — {open.order.orderNo}

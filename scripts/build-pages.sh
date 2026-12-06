@@ -54,6 +54,7 @@ if(!original.includes(marker))throw Error("Product route export marker missing")
 fs.writeFileSync(p,original.replace(marker,'import {CATALOG} from "@/lib/catalog";\nexport function generateStaticParams(){return CATALOG.map(p=>({slug:p.slug}));}'));
 JS
 # Use the supported webpack compiler consistently for server and static builds.
+node scripts/build-header-logo.mjs
 PAGES_EXPORT=1 next build --webpack
 touch out/.nojekyll
 

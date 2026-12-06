@@ -18,8 +18,9 @@ export async function GET(req: Request) {
     await requireRole("refunds", "view");
     const url = new URL(req.url);
     const status = url.searchParams.get("status") ?? "";
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-    const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 20)));
+    const page = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("pageSize") ?? 20);
+    if(!Number.isSafeInteger(page)||page<1||page>100000||!Number.isSafeInteger(pageSize)||pageSize<5||pageSize>100)return json({error:"Invalid pagination"},400);
 
     const where: Prisma.RefundWhereInput = {
       ...(status && status !== "all" ? { status } : {}),
@@ -70,12 +71,12 @@ export async function PATCH(req: Request) {
     const realGateway = refund.order.paymentMethod === "razorpay" && !refund.payment?.gatewayPaymentId?.startsWith("sim_");
     if (realGateway && input.status === "completed") return json({error:"Gateway refund completion requires verified provider evidence"},409);
     if (realGateway && input.status === "processing" && (!razorpayEnabled() || !refund.payment?.gatewayPaymentId)) return json({error:"Gateway refund is unavailable"},503);
-    if (input.status === "completed" && !input.reference && !refund.reference && !refund.payment?.gatewayPaymentId?.startsWith("sim_")) return json({error:"Manual payout reference required"},400);
     const updated = await db.$transaction(async tx=>{
       await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${refund.orderId} FOR UPDATE`;
       const current=await tx.refund.findUniqueOrThrow({where:{id},include:{payment:true}});
       const allowed:Record<string,string[]>={pending:["approved","failed"],approved:["processing","failed"],processing:realGateway?[]:["completed"],failed:[]};
       if (!(allowed[current.status]??[]).includes(input.status)) throw json({error:"Refund transition unavailable; reconcile uncertain gateway outcomes before retrying"},409);
+      if(input.status==="completed"&&!(input.reference??current.reference)?.trim()&&!current.payment?.gatewayPaymentId?.startsWith("sim_"))throw json({error:"Manual payout reference required"},400);
       if (input.status==="processing" || input.status==="completed") {
         const payment=current.payment;
         if (!payment || payment.orderId!==current.orderId || !["success","partially_refunded"].includes(payment.status) || !validMoney(current.amount) || current.amount<=0) throw json({error:"Captured payment required"},409);
