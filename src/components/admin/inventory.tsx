@@ -90,7 +90,7 @@ const nearExpiry = (s: string | null) => {
   return new Date(s).getTime() - Date.now() < 60 * 86400 * 1000;
 };
 
-export function InventoryTab() {
+export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
   const [all, setAll] = React.useState<BatchRow[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [q, setQ] = React.useState("");
@@ -210,10 +210,10 @@ export function InventoryTab() {
               <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden />
               Refresh
             </Button>
-            <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setCreating(true)}>
+            {canManage&&<Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setCreating(true)}>
               <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
               New batch
-            </Button>
+            </Button>}
           </>
         }
       />
@@ -284,7 +284,7 @@ export function InventoryTab() {
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
+                          {canManage&&<><Button
                             size="icon"
                             variant="ghost"
                             className="h-7 w-7"
@@ -362,6 +362,7 @@ export function InventoryTab() {
                               Reactivate
                             </Button>
                           )}
+                          </>}
                           {(true) && (
                             <Button
                               size="sm"
@@ -423,7 +424,7 @@ export function InventoryTab() {
 
       {!loading&&!error&&<Pager page={page} pageSize={pageSize} total={total} onPage={setPage}/>}
 
-      {creating && (
+      {canManage && creating && (
         <BatchCreateDialog
           onClose={() => setCreating(false)}
           onSaved={() => {
@@ -433,7 +434,7 @@ export function InventoryTab() {
         />
       )}
 
-      {recallOpen && (
+      {canManage && recallOpen && (
         <Dialog open onOpenChange={(o) => !o && setRecallOpen(null)}>
           <DialogContent className="rd15-editor max-w-md rounded-2xl bg-background">
             <DialogHeader>

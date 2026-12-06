@@ -46,7 +46,7 @@ type RefundRow = {
   returnReq: { returnNo: string; type: string } | null;
 };
 
-export function ReturnsTab() {
+export function ReturnsTab({canManage=true}:{canManage?:boolean}={}) {
   const [rows, setRows] = React.useState<ReturnRow[]>([]);
   const [total, setTotal] = React.useState(0);
   const [status, setStatus] = React.useState("all");
@@ -214,10 +214,10 @@ export function ReturnsTab() {
                 <Label htmlFor="ret-note" className="text-xs text-muted-foreground">
                   Note to the buyer (sent as a notification)
                 </Label>
-                <Input id="ret-note" className="mt-1 bg-card" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. pickup scheduled tomorrow" />
+                <Input id="ret-note" readOnly={!canManage} className="mt-1 bg-card" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. pickup scheduled tomorrow" />
               </div>
               <div className="flex flex-wrap gap-2">
-                {open.status === "requested" && (
+                {canManage && open.status === "requested" && (
                   <>
                     <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act(open, "approved")}>
                       Approve
@@ -227,7 +227,7 @@ export function ReturnsTab() {
                     </Button>
                   </>
                 )}
-                {open.status === "approved" && (
+                {canManage && open.status === "approved" && (
                   <>
                     <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act(open, "picked_up")}>
                       Mark picked up
@@ -235,10 +235,10 @@ export function ReturnsTab() {
                     <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act(open, "cancelled")}>Cancel request</Button>
                   </>
                 )}
-                {open.status==="picked_up"&&open.type==="return"&&<Button disabled={busy} onClick={()=>void act(open,"completed")}>Accept return & create refund</Button>}
-                {open.status==="picked_up"&&open.type==="replacement"&&<div className="w-full space-y-2"><Label>Replacement courier</Label><Input value={replacementCourier} onChange={e=>setReplacementCourier(e.target.value)}/><Label>Replacement tracking number</Label><Input value={replacementTracking} onChange={e=>setReplacementTracking(e.target.value)}/><Button disabled={busy||!replacementCourier.trim()||!replacementTracking.trim()} onClick={()=>void act(open,"replacement_shipped",{courier:replacementCourier,trackingNumber:replacementTracking})}>Allocate stock & record dispatch</Button></div>}
+                {canManage&&open.status==="picked_up"&&open.type==="return"&&<Button disabled={busy} onClick={()=>void act(open,"completed")}>Accept return & create refund</Button>}
+                {canManage&&open.status==="picked_up"&&open.type==="replacement"&&<div className="w-full space-y-2"><Label>Replacement courier</Label><Input value={replacementCourier} onChange={e=>setReplacementCourier(e.target.value)}/><Label>Replacement tracking number</Label><Input value={replacementTracking} onChange={e=>setReplacementTracking(e.target.value)}/><Button disabled={busy||!replacementCourier.trim()||!replacementTracking.trim()} onClick={()=>void act(open,"replacement_shipped",{courier:replacementCourier,trackingNumber:replacementTracking})}>Allocate stock & record dispatch</Button></div>}
                 {open.replacementShipment&&<p className="w-full text-xs">Replacement: {JSON.parse(open.replacementShipment).courier} · {JSON.parse(open.replacementShipment).trackingNumber}</p>}
-                {open.status==="replacement_shipped"&&<Button disabled={busy} onClick={()=>void act(open,"completed")}>Confirm replacement delivered</Button>}
+                {canManage&&open.status==="replacement_shipped"&&<Button disabled={busy} onClick={()=>void act(open,"completed")}>Confirm replacement delivered</Button>}
               </div>
             </div>
           </DialogContent>
@@ -258,7 +258,7 @@ const gatewayLinked = (r: RefundRow) =>
   (r.gatewayRefundId ?? "").startsWith("rfnd_") ||
   (r.reference ?? "").startsWith("rfnd_");
 
-export function RefundsTab() {
+export function RefundsTab({canManage=true}:{canManage?:boolean}={}) {
   const [rows, setRows] = React.useState<RefundRow[]>([]);
   const [total, setTotal] = React.useState(0);
   const [status, setStatus] = React.useState("all");
@@ -392,14 +392,14 @@ export function RefundsTab() {
                 <Label htmlFor="ref-utr" className="text-xs text-muted-foreground">
                   Bank / gateway reference (UTR, refund id…)
                 </Label>
-                <Input id="ref-utr" className="mt-1 bg-card" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="UTR…" />
+                <Input id="ref-utr" readOnly={!canManage} className="mt-1 bg-card" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="UTR…" />
                 <p className="mt-0.5 text-[0.65rem] text-muted-foreground">
                   {viaGateway(open)
                     ? "Optional here — the gateway reference is filled in automatically."
                     : "Required to complete a manual (COD / bank transfer) refund."}
                 </p>
               </div>
-              {open.status !== "completed" && (
+              {canManage && open.status !== "completed" && (
                 <div className="flex flex-wrap gap-2">
                   {open.status === "pending" && (
                     <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void setRefundStatus(open, "approved")}>

@@ -37,7 +37,7 @@ type PaymentRow = {
 };
 
 const exactMoney=(paise:number|null)=>paise===null?"—":(paise/100).toLocaleString("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:2,maximumFractionDigits:2});
-export function PaymentsTab() {
+export function PaymentsTab({canManage=true}:{canManage?:boolean}={}) {
   const [rows, setRows] = React.useState<PaymentRow[]>([]);
   const [total, setTotal] = React.useState(0);
   const [status, setStatus] = React.useState("all");
@@ -167,7 +167,7 @@ export function PaymentsTab() {
                     <tr
                       key={p.id}
                       onClick={() => {
-                        if (!["success","partially_refunded","refunded"].includes(p.status)) return;
+                        if (!canManage || !["success","partially_refunded","refunded"].includes(p.status)) return;
                         setOpen(p);
                         setCharges(p.feePaise===null?"0":((p.feePaise-(p.feeTaxPaise??0))/100).toFixed(2));
                         setChargesGst(((p.feeTaxPaise??0)/100).toFixed(2));
@@ -175,7 +175,7 @@ export function PaymentsTab() {
                         setRef(p.reconciled?p.settlementRef??"":"");
                         setDate("");
                       }}
-                      className={`border-b border-border/40 last:border-0 hover:bg-secondary/30 ${["success","partially_refunded","refunded"].includes(p.status) ? "cursor-pointer" : ""}`}
+                      className={`border-b border-border/40 last:border-0 hover:bg-secondary/30 ${canManage&&["success","partially_refunded","refunded"].includes(p.status) ? "cursor-pointer" : ""}`}
                     >
                       <td className="px-4 py-2.5">
                         <p className="font-mono text-xs text-forest/80">
@@ -219,7 +219,7 @@ export function PaymentsTab() {
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex justify-end">
-                          {canSync(p) ? (
+                          {canManage&&canSync(p) ? (
                             <Button
                               size="sm"
                               variant="outline"
@@ -237,7 +237,7 @@ export function PaymentsTab() {
                               />
                               Sync
                             </Button>
-                          ) : p.status==="pending"&&p.order.status==="delivered"&&["cod","upi"].includes(p.method) ? (
+                          ) : canManage&&p.status==="pending"&&p.order.status==="delivered"&&["cod","upi"].includes(p.method) ? (
                             <Button size="sm" variant="outline" disabled={busy} onClick={e=>{e.stopPropagation();void recordCollection(p);}}>Record collection</Button>
                           ) : (
                             <span className="text-muted-foreground">—</span>
@@ -252,13 +252,12 @@ export function PaymentsTab() {
           </div>
           <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} />
           <p className="text-xs text-muted-foreground">
-            Click a successful payment to reconcile it — enter gateway charges, GST on charges and the bank
-            settlement reference.
+            {canManage?"Click a successful payment to reconcile it — enter gateway charges, GST on charges and the bank settlement reference.":"Read-only access — collection and reconciliation require payment management permission."}
           </p>
         </>
       )}
 
-      {open && (
+      {canManage && open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(null)}>
           <DialogContent className="rd15-editor max-w-md rounded-2xl bg-background">
             <DialogHeader>

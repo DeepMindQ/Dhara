@@ -98,7 +98,7 @@ function normalize(s: Settings | null | undefined): Settings | null {
   };
 }
 
-export function SettingsTab() {
+export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
   const [form, setForm] = React.useState<Settings | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [role, setRole] = React.useState("");
@@ -132,6 +132,7 @@ export function SettingsTab() {
   if (!form) return <Loading />;
 
   const save = async () => {
+    if(!canManage)return;
     setBusy(true);
     const { ok, data } = await api<{ error?: string }>("/api/admin/settings", {
       method: "PATCH",
@@ -253,6 +254,8 @@ export function SettingsTab() {
 
   return (
     <div className="space-y-4">
+      {!canManage&&<p className="rounded border bg-card p-2 text-sm text-muted-foreground" role="status">Read-only access — contact an authorised employee to make changes.</p>}
+      <fieldset disabled={!canManage} className="min-w-0 space-y-4">
       <div className="grid gap-3 rounded-xl border border-border/70 bg-card p-4 shadow-sm sm:grid-cols-2">
         <p className="sm:col-span-2 font-display text-base text-forest">Company</p>
         {field("Company name", "companyName")}
@@ -311,9 +314,10 @@ export function SettingsTab() {
         ))}
       </div>
 
-      {role==="SUPER_ADMIN"&&<IntegrationStatus/>}
-      {role==="SUPER_ADMIN"&&<section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Search & Merchant Centre</h2><div className="grid gap-3 sm:grid-cols-2">{field("Homepage search title","searchTitle",{hint:"Leave blank to retain brand default; suggested 50–60 characters."})}{field("Homepage search description","searchDescription",{hint:"Use accurate merchant-approved claims."})}{field("Google Search Console verification token","googleVerification",{hint:"HTML tag content value only; not the entire tag."})}{field("Bing Webmaster verification token","bingVerification",{hint:"HTML tag content value only."})}</div><p className="text-sm"><a className="underline" href="/sitemap.xml" target="_blank" rel="noreferrer">View XML sitemap</a> · <a className="underline" href="/robots.txt" target="_blank" rel="noreferrer">View robots.txt</a></p><p className="text-xs text-muted-foreground">Save settings, then verify the approved domain in your own search account. Verification does not enable indexing.</p><p className="text-sm text-muted-foreground">Download the current catalogue for review. Confirm product identifiers, prices, imagery, food labels, delivery and returns before publication. Public feed requires hosting-level SEO release approval as well.</p><a className="underline text-sm" href="/api/admin/merchant-feed">Download draft product feed (XML)</a><label className="flex items-center gap-3 text-sm"><Switch checked={form.merchantFeedApproved} onCheckedChange={v=>setForm({...form,merchantFeedApproved:v})}/>Approve public merchant feed (save settings to apply)</label><p className="text-xs text-muted-foreground">Feed path: /api/merchant-feed. Google account verification and acceptance are separate.</p></section>}
-      {role==="SUPER_ADMIN"&&<section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Website analytics & privacy</h2>{field("Google Analytics measurement ID","analyticsMeasurementId",{hint:"G-… measurement ID; never enter a password or API secret."})}<label className="flex items-center gap-3 text-sm"><Switch checked={form.analyticsEnabled} onCheckedChange={v=>setForm({...form,analyticsEnabled:v})}/>Enable optional analytics (save to apply)</label><p className="text-xs text-muted-foreground">Requires commercial SEO release and visitor opt-in. Advertising is disabled. No customer contact or payment fields are sent. Configure the GA property and approved privacy notice before activation.</p></section>}
+      </fieldset>
+      {role==="SUPER_ADMIN"&&canManage&&<IntegrationStatus/>}
+      {role==="SUPER_ADMIN"&&canManage&&<section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Search & Merchant Centre</h2><div className="grid gap-3 sm:grid-cols-2">{field("Homepage search title","searchTitle",{hint:"Leave blank to retain brand default; suggested 50–60 characters."})}{field("Homepage search description","searchDescription",{hint:"Use accurate merchant-approved claims."})}{field("Google Search Console verification token","googleVerification",{hint:"HTML tag content value only; not the entire tag."})}{field("Bing Webmaster verification token","bingVerification",{hint:"HTML tag content value only."})}</div><p className="text-sm"><a className="underline" href="/sitemap.xml" target="_blank" rel="noreferrer">View XML sitemap</a> · <a className="underline" href="/robots.txt" target="_blank" rel="noreferrer">View robots.txt</a></p><p className="text-xs text-muted-foreground">Save settings, then verify the approved domain in your own search account. Verification does not enable indexing.</p><p className="text-sm text-muted-foreground">Download the current catalogue for review. Confirm product identifiers, prices, imagery, food labels, delivery and returns before publication. Public feed requires hosting-level SEO release approval as well.</p><a className="underline text-sm" href="/api/admin/merchant-feed">Download draft product feed (XML)</a><label className="flex items-center gap-3 text-sm"><Switch checked={form.merchantFeedApproved} onCheckedChange={v=>setForm({...form,merchantFeedApproved:v})}/>Approve public merchant feed (save settings to apply)</label><p className="text-xs text-muted-foreground">Feed path: /api/merchant-feed. Google account verification and acceptance are separate.</p></section>}
+      {role==="SUPER_ADMIN"&&canManage&&<section className="rounded-xl border bg-card p-4 space-y-3"><h2 className="font-semibold">Website analytics & privacy</h2>{field("Google Analytics measurement ID","analyticsMeasurementId",{hint:"G-… measurement ID; never enter a password or API secret."})}<label className="flex items-center gap-3 text-sm"><Switch checked={form.analyticsEnabled} onCheckedChange={v=>setForm({...form,analyticsEnabled:v})}/>Enable optional analytics (save to apply)</label><p className="text-xs text-muted-foreground">Requires commercial SEO release and visitor opt-in. Advertising is disabled. No customer contact or payment fields are sent. Configure the GA property and approved privacy notice before activation.</p></section>}
       {twoFA && STAFF_ROLES.includes(role) && (
         <div className="space-y-3 rounded-xl border border-border/70 bg-card p-4 shadow-sm">
           <p className="font-display text-base text-forest">Security — two-factor authentication</p>
@@ -389,7 +393,7 @@ export function SettingsTab() {
         </div>
       )}
 
-      {role === "SUPER_ADMIN" && (
+      {role === "SUPER_ADMIN" && canManage && (
         <div className="space-y-3 rounded-xl border border-border/70 bg-card p-4 shadow-sm">
           <p className="font-display text-base text-forest">Email templates (Communications)</p>
           <p className="text-xs text-muted-foreground">
@@ -427,10 +431,10 @@ export function SettingsTab() {
         </div>
       )}
 
-      <Button className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={save}>
+      {canManage&&<Button className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={save}>
         <Save className="mr-1.5 h-4 w-4" aria-hidden />
         {busy ? "Saving…" : "Save settings"}
-      </Button>
+      </Button>}
     </div>
   );
 }

@@ -53,7 +53,7 @@ type AdminProduct = {
   fssaiLicence?: string | null;
 };
 
-export function ProductsTab({request=api,demo=false}:{request?:typeof api;demo?:boolean}={}) {
+export function ProductsTab({request=api,demo=false,canManage=true}:{request?:typeof api;demo?:boolean;canManage?:boolean}={}) {
   const [rows, setRows] = React.useState<AdminProduct[]>([]);
   const [total, setTotal] = React.useState(0);
   const [category,setCategory]=React.useState("");
@@ -86,13 +86,14 @@ export function ProductsTab({request=api,demo=false}:{request?:typeof api;demo?:
 
   return (
     <div className="space-y-3">
+      {!canManage&&<p className="rounded border bg-card p-2 text-sm text-muted-foreground" role="status">Read-only access — contact an authorised employee to make changes.</p>}
       {!loading&&!error&&<div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[["Catalogue records",total],["Visible on this page",rows.filter(p=>p.isActive).length],["Hidden on this page",rows.filter(p=>!p.isActive).length],["Variants on this page",rows.reduce((n,p)=>n+p.packs.length,0)]].map(([label,value])=><div key={label} className="rd15-kpi min-w-0 rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="break-words text-xl font-semibold tabular-nums">{value}</p></div>)}</div>}
       <div className="flex flex-wrap gap-2"><select aria-label="Filter category" className="rounded border bg-card p-2 text-sm" value={category} onChange={e=>{setCategory(e.target.value);setPage(1);}}><option value="">All categories</option>{categories.map(c=><option key={c.name}>{c.name}</option>)}</select><select aria-label="Filter visibility" className="rounded border bg-card p-2 text-sm" value={active} onChange={e=>{setActive(e.target.value);setPage(1);}}><option value="">All visibility</option><option value="active">Visible</option><option value="inactive">Hidden</option></select></div>
       <Toolbar
         q={q}
         setQ={value=>{setQ(value);setPage(1);}}
         placeholder="Search products…"
-        extra={
+        extra={canManage&&
           <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => setCreating(true)}>
             <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
             New product
@@ -144,7 +145,7 @@ export function ProductsTab({request=api,demo=false}:{request?:typeof api;demo?:
                         </span>
                       </td>
                       <td className="px-4 py-2.5">
-                        <div className="flex justify-end gap-1">
+                        {canManage?<div className="flex justify-end gap-1">
                           <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Edit ${p.name}`} onClick={() => setEdit(p)}>
                             <Pencil className="h-3.5 w-3.5" aria-hidden />
                           </Button>
@@ -186,7 +187,7 @@ export function ProductsTab({request=api,demo=false}:{request?:typeof api;demo?:
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden />
                           </Button>
-                        </div>
+                        </div>:<span className="text-xs text-muted-foreground">View only</span>}
                       </td>
                     </tr>
                   ))
@@ -198,7 +199,7 @@ export function ProductsTab({request=api,demo=false}:{request?:typeof api;demo?:
         </>
       )}
 
-      {(edit || creating) && (
+      {canManage && (edit || creating) && (
         <ProductEditor
           request={request} demo={demo}
           product={edit}

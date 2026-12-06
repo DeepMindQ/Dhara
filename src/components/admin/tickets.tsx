@@ -31,7 +31,7 @@ type TicketThread = Ticket & {
   user: { name: string; email: string; phone: string } | null;
 };
 
-export function TicketsTab() {
+export function TicketsTab({canManage=true}:{canManage?:boolean}={}) {
   const [rows, setRows] = React.useState<Ticket[]>([]);
   const [total, setTotal] = React.useState(0);
   const [status, setStatus] = React.useState("all");
@@ -184,7 +184,7 @@ export function TicketsTab() {
                 ))}
               </div>
 
-              {!["resolved", "closed"].includes(thread.status) && (
+              {canManage && !["resolved", "closed"].includes(thread.status) && (
                 <>
                   <div className="flex gap-2">
                     <Textarea
@@ -221,7 +221,7 @@ export function TicketsTab() {
                   </div>
                 </>
               )}
-              {thread.status === "resolved" && (
+              {canManage && thread.status === "resolved" && (
                 <div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy} onClick={()=>void act({action:"status",status:"open"},"Ticket reopened")}>Reopen ticket</Button><Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act({ action: "status", status: "closed" }, "Ticket closed")}>
                   Close ticket
                 </Button></div>

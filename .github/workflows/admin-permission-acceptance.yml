@@ -1,0 +1,68 @@
+name: Admin permission acceptance
+on:
+  push:
+    branches: [admin-permissions-acceptance]
+permissions:
+  contents: read
+concurrency:
+  group: dhara-admin-permission-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dhara_ci
+          POSTGRES_PASSWORD: dhara_ci
+          POSTGRES_DB: dhara_browser
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U dhara_ci -d dhara_browser"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_browser
+      DIRECT_DATABASE_URL: postgresql://dhara_ci:dhara_ci@127.0.0.1:5432/dhara_browser
+      SESSION_SECRET: ci-only-not-a-production-secret-000000000000
+      APP_ENV: production
+      ALLOW_DEMO_SEED: 'false'
+      ALLOW_PAYMENT_SIMULATION: 'false'
+      RAZORPAY_MODE: 'off'
+      NEXT_TELEMETRY_DISABLED: '1'
+      SITE_URL: http://localhost:3132
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm ci --omit=dev --no-audit --no-fund
+      - name: Record installed framework versions
+        run: npm ls next react react-dom next-themes --depth=0
+      - run: npm run db:deploy
+      - run: npm run build
+      - name: Verify compiled assets exist
+        run: |
+          test -d .next/static/chunks
+          test -n "$(find .next/static/chunks -type f -name '*.js' -print -quit)"
+          test -n "$(find .next/static -type f -name '*.css' -print -quit)"
+      - name: Install isolated browser test tooling
+        run: |
+          npm install --prefix /tmp/dhara-browser-tools --no-audit --no-fund playwright@1.56.1 @axe-core/playwright@4.10.2
+          /tmp/dhara-browser-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Actual application browser acceptance
+        env:
+          PLAYWRIGHT_MODULE: /tmp/dhara-browser-tools/node_modules/playwright/index.mjs
+          AXE_MODULE: /tmp/dhara-browser-tools/node_modules/@axe-core/playwright/dist/index.mjs
+        run: node scripts/browser-acceptance.mjs
+      - name: Publish screen captures and acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dhara-admin-permission-acceptance
+          path: |
+            qa/browser/
+            package-lock.json
+          if-no-files-found: warn
+          retention-days: 14

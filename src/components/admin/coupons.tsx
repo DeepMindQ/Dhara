@@ -30,7 +30,7 @@ type Coupon = {
   audience:"all"|"first"|"repeat";perCustomerLimit:number|null;eligibleCategory:string|null;eligibleProductId:string|null;
 };
 
-export function CouponsTab({request=api}:{request?:typeof api}={}) {
+export function CouponsTab({request=api,canManage=true}:{request?:typeof api;canManage?:boolean}={}) {
   const [rows, setRows] = React.useState<Coupon[]>([]);
   const [products,setProducts]=React.useState<{id:string;name:string;category:string}[]>([]);
   const [categories,setCategories]=React.useState<string[]>([]);
@@ -105,7 +105,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
         q={q}
         setQ={setQ}
         placeholder="Search coupon code…"
-        extra={
+        extra={canManage&&
           <Button size="sm" className="rounded-full bg-leaf-dark text-cream" onClick={() => {setEditing(null);setPrivateOffer(false);setEligibleIds([]);setMinDeliveries("0");setCustomerSearch("");setForm({code:"",kind:"flat",value:50,minSubtotal:499,maxDiscount:"",maxUses:"",validFrom:"",validTo:"",audience:"all",perCustomerLimit:"",eligibleCategory:"",eligibleProductId:""});setOpen(true);}}>
             <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
             New coupon
@@ -165,7 +165,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
                       </span>
                     </td>
                     <td className="px-4 py-2.5">
-                      <div className="flex justify-end gap-1"><Button size="sm" variant="outline" onClick={()=>{setEditing(c.id);setPrivateOffer(Boolean(c.eligibleCustomerIds?.length));setEligibleIds(c.eligibleCustomerIds??[]);setMinDeliveries(String(c.minDeliveredOrders??0));setCustomerSearch("");setForm({audience:c.audience??"all",perCustomerLimit:c.perCustomerLimit==null?"":String(c.perCustomerLimit),eligibleCategory:c.eligibleCategory??"",eligibleProductId:c.eligibleProductId??"",code:c.code,kind:c.kind,value:c.value,minSubtotal:c.minSubtotal,maxDiscount:c.maxDiscount===null?"":String(c.maxDiscount),maxUses:c.maxUses===null?"":String(c.maxUses),validFrom:c.validFrom?new Date(+new Date(c.validFrom)+19800000).toISOString().slice(0,10):"",validTo:c.validTo?new Date(+new Date(c.validTo)+19800000).toISOString().slice(0,10):""});setOpen(true);}}>Edit</Button>
+                      {canManage?<div className="flex justify-end gap-1"><Button size="sm" variant="outline" onClick={()=>{setEditing(c.id);setPrivateOffer(Boolean(c.eligibleCustomerIds?.length));setEligibleIds(c.eligibleCustomerIds??[]);setMinDeliveries(String(c.minDeliveredOrders??0));setCustomerSearch("");setForm({audience:c.audience??"all",perCustomerLimit:c.perCustomerLimit==null?"":String(c.perCustomerLimit),eligibleCategory:c.eligibleCategory??"",eligibleProductId:c.eligibleProductId??"",code:c.code,kind:c.kind,value:c.value,minSubtotal:c.minSubtotal,maxDiscount:c.maxDiscount===null?"":String(c.maxDiscount),maxUses:c.maxUses===null?"":String(c.maxUses),validFrom:c.validFrom?new Date(+new Date(c.validFrom)+19800000).toISOString().slice(0,10):"",validTo:c.validTo?new Date(+new Date(c.validTo)+19800000).toISOString().slice(0,10):""});setOpen(true);}}>Edit</Button>
                         <Button
                           size="sm"
                           variant="outline"
@@ -203,7 +203,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden />
                         </Button>
-                      </div>
+                      </div>:<span className="text-xs text-muted-foreground">View only</span>}
                     </td>
                   </tr>
                 ))
@@ -213,7 +213,7 @@ export function CouponsTab({request=api}:{request?:typeof api}={}) {
         </div>
       )}
 
-      {open && (
+      {canManage && open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
           <DialogContent className="rd15-editor max-h-[90dvh] max-w-lg overflow-y-auto rounded-2xl bg-background">
             <DialogHeader>

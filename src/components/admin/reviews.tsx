@@ -22,7 +22,7 @@ type AdminReview = {
   product: { name: string; slug: string };
 };
 
-export function ReviewsTab() {
+export function ReviewsTab({canManage=true}:{canManage?:boolean}={}) {
   const [reviews, setReviews] = React.useState<AdminReview[]>([]);
   const [loading, setLoading] = React.useState(true);
 
@@ -124,7 +124,7 @@ export function ReviewsTab() {
             {r.author}
             {r.city ? ` · ${r.city}` : ""} on {r.product.name} · {fmtDate(r.createdAt)}
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          {canManage&&<div className="mt-3 flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -161,7 +161,7 @@ export function ReviewsTab() {
               <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
               Delete
             </Button>
-          </div>
+          </div>}
         </div>
       ))}
     </div>
