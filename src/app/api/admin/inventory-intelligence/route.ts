@@ -16,23 +16,23 @@ export async function GET(req:Request){
   const targetDays=Number(q.get("targetDays")??30),format=q.get("format")??"json";if(![14,30,60].includes(targetDays)||!["json","xlsx","reconciliation"].includes(format))return json({error:"Invalid inventory report parameters"},400);
   const now=Date.now(),day=86400000;
   const snapshot=await db.$transaction(async tx=>{
-  const [products,batches,receipts,rules,movements,allocated,delivered,periodMovements,allProducts,packCosts]=await Promise.all([
+  const [products,batches,rules,movements,allocated,delivered,periodMovements,allProducts,packCosts]=await Promise.all([
    tx.product.findMany({where:{isActive:true}}),tx.productBatch.findMany({take:10001}),
-   tx.stockReceipt.findMany({select:{batchId:true,unitCostPaise:true},take:20001}),tx.reorderRule.findMany(),
+   tx.reorderRule.findMany(),
    tx.stockMovement.findMany({where:batchId?{batchId}:{},orderBy:[{createdAt:"desc"},{id:"desc"}],take:200}),
    tx.orderItem.findMany({where:{order:{status:{in:["payment_pending","payment_failed","placed","confirmed","processing","ready"]}}},select:{qty:true,qtyCancelled:true}}),
    tx.orderItem.findMany({where:{order:{deliveredAt:{gte:new Date(now-30*day)},status:{in:["delivered","returned"]}}},select:{productId:true,qty:true,qtyCancelled:true,batch:{select:{packId:true}}}}),
    tx.stockMovement.findMany({where:{createdAt:{gte:new Date(now-30*day)}},select:{createdAt:true,kind:true,delta:true},take:50001}),tx.product.findMany({select:{id:true,category:true}}),tx.productPackCost.findMany()]);
   const journal=await tx.stockMovement.groupBy({by:["batchId"],_sum:{delta:true},_count:{_all:true},where:{batchId:{in:batches.map(b=>b.id)}}});
   const settings=await getSettings(tx);
-  return {products,batches,receipts,rules,movements,allocated,delivered,periodMovements,allProducts,packCosts,settings,journal};
+  return {products,batches,rules,movements,allocated,delivered,periodMovements,allProducts,packCosts,settings,journal};
   },{isolationLevel:"RepeatableRead",timeout:25000,maxWait:10000});
-  const {products,batches,receipts,rules,movements,allocated,delivered,periodMovements,allProducts,packCosts,settings,journal}=snapshot;
-  if(batches.length>10000||receipts.length>20000)return json({error:"Inventory report exceeds supported batch or receipt volume"},422);
+  const {products,batches,rules,movements,allocated,delivered,periodMovements,allProducts,packCosts,settings,journal}=snapshot;
+  if(batches.length>10000)return json({error:"Inventory report exceeds supported batch volume"},422);
   if(periodMovements.length>50000)return json({error:"Stock movement report exceeds supported volume"},422);
   const avail=new Map<string,number>(),cutoff=now+settings.minShelfLifeDays*day;
   for(const b of batches){if(b.status==="active"&&(b.bestBefore?+b.bestBefore>cutoff:!env.isProduction)){const key=b.productId+":"+b.packId;avail.set(key,(avail.get(key)??0)+b.qty);}}
-  const receiptMap=new Map(receipts.map(r=>[r.batchId,r])),ruleMap=new Map(rules.map(r=>[r.productId+":"+r.packId,r.minimum]));
+  const ruleMap=new Map(rules.map(r=>[r.productId+":"+r.packId,r.minimum]));
   const canCost=["SUPER_ADMIN","OPERATIONS","FINANCE"].includes(actor.role);
   const demand=new Map<string,number>();
   for(const i of delivered){if(!i.productId||!i.batch)continue;const k=i.productId+":"+i.batch.packId;demand.set(k,(demand.get(k)??0)+i.qty-i.qtyCancelled);}
@@ -40,10 +40,10 @@ export async function GET(req:Request){
   const sellable=packs.reduce((n,p)=>n+p.stock,0),remaining=batches.reduce((n,b)=>n+b.qty,0);
   const currentCosts=new Map(packCosts.map(c=>[JSON.stringify([c.productId,c.packId]),c.unitCostPaise]));
   const batchCosts=new Map<string,number|null>();let knownValue=0,unknownUnits=0;
-  for(const b of batches){const key=JSON.stringify([b.productId,b.packId]),cost=currentCosts.has(key)?currentCosts.get(key)??null:receiptMap.get(b.id)?.unitCostPaise??null;batchCosts.set(b.id,cost);if(cost!==null)knownValue+=cost*b.qty;else unknownUnits+=b.qty;}
+  for(const b of batches){const key=JSON.stringify([b.productId,b.packId]),cost=currentCosts.get(key)??null;batchCosts.set(b.id,cost);if(cost!==null)knownValue+=cost*b.qty;else unknownUnits+=b.qty;}
   const summary={sellable,allocated:allocated.reduce((n,i)=>n+i.qty-i.qtyCancelled,0),remaining,notSellable:remaining-sellable,expiring:batches.filter(b=>b.bestBefore&&+b.bestBefore>now&&+b.bestBefore<=now+30*day).reduce((n,b)=>n+b.qty,0),expired:batches.filter(b=>b.bestBefore&&+b.bestBefore<=now).reduce((n,b)=>n+b.qty,0),quarantined:batches.filter(b=>["recalled","quarantined"].includes(b.status)).reduce((n,b)=>n+b.qty,0),unknownUnits,knownValue:canCost?knownValue:null};
   const productMap=new Map(products.map(p=>[p.id,p.name]));
-  const insights=inventoryInsights(batches,receipts,periodMovements,allProducts,new Date(now),canCost,batchCosts);
+  const insights=inventoryInsights(batches,periodMovements,allProducts,new Date(now),canCost,batchCosts);
   const journalMap=new Map(journal.map(j=>[j.batchId,j]));
   const reconciliation=batches.map(b=>{const j=journalMap.get(b.id),balance=j?j._sum.delta??0:null;return {batchId:b.id,batch:b.batchCode,sku:b.sku,quantity:b.qty,journalBalance:balance,difference:balance===null?null:b.qty-balance,movements:j?j._count._all:0,status:balance===null?"Missing journal":balance===b.qty?"Matched":"Review difference"};});
   if(format==="reconciliation"){const file=reportWorkbook(["batch","sku","quantity","journalBalance","difference","movements","status"],reconciliation,[["As of",new Date(now).toISOString()],["Scope","Current batch balance against cumulative recorded movement deltas, including opening movements. Missing journal or differences require review. This is not a physical stock count."]]);await audit(actor,"inventory.export","report","inventory-reconciliation");return new Response(new Uint8Array(file),{headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":'attachment; filename="inventory-reconciliation.xlsx"',"Cache-Control":"no-store"}});}

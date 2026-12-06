@@ -581,28 +581,6 @@ model StockMovement {
  @@index([batchId,createdAt])
  @@index([createdAt])
 }
-model Supplier {
- id String @id @default(cuid())
- name String @unique
- contact String?
- active Boolean @default(true)
- createdAt DateTime @default(now())
- receipts StockReceipt[]
- purchaseOrders PurchaseOrder[]
-}
-model StockReceipt {
- id String @id @default(cuid())
- batchId String @unique
- supplierId String
- supplier Supplier @relation(fields:[supplierId],references:[id])
- reference String
- receivedQty Int
- unitCostPaise Int
- receivedAt DateTime
- createdBy String
- createdAt DateTime @default(now())
- @@index([supplierId,receivedAt])
-}
 model ReorderRule {
  id String @id @default(cuid())
  productId String
@@ -676,54 +654,6 @@ model ProductCategory {
   updatedAt DateTime @updatedAt
 }
 
-model PurchaseOrder {
- id String @id @default(cuid())
- number String @unique
- supplierId String
- supplier Supplier @relation(fields:[supplierId],references:[id])
- status String @default("draft")
- revision Int @default(1)
- expectedAt DateTime
- note String
- createdBy String
- approvedBy String?
- approvedAt DateTime?
- closedAt DateTime?
- closeReason String?
- createdAt DateTime @default(now())
- updatedAt DateTime @updatedAt
- lines PurchaseOrderLine[]
- @@index([supplierId,status])
- @@index([expectedAt])
-}
-model PurchaseOrderLine {
- id String @id @default(cuid())
- purchaseOrderId String
- purchaseOrder PurchaseOrder @relation(fields:[purchaseOrderId],references:[id],onDelete:Restrict)
- productId String
- packId String
- productName String
- packLabel String
- orderedQty Int
- unitCostPaise Int
- receipts ProcurementReceipt[]
- @@unique([purchaseOrderId,productId,packId])
- @@index([productId,packId])
-}
-model ProcurementReceipt {
- id String @id @default(cuid())
- lineId String
- line PurchaseOrderLine @relation(fields:[lineId],references:[id],onDelete:Restrict)
- requestKey String @unique
- reference String
- acceptedQty Int
- rejectedQty Int
- reason String?
- batchId String? @unique
- receivedAt DateTime
- receivedBy String
- @@index([lineId,receivedAt])
-}
 
 model CashJournalEntry {
  id String @id @default(cuid())

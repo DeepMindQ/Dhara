@@ -196,7 +196,8 @@ try {
   const channel=await request("/api/admin/orders?source=website&payment=cod",ops);assert.equal(channel.status,200);assert.ok((await channel.json()).orders.every(o=>o.source==="website"&&o.paymentMethod==="cod"));
   const invPath="/api/admin/inventory-intelligence";
   assert.equal((await request(invPath,a)).status,401);
-  const supplierCount=await db.supplier.count(),poCount=await db.purchaseOrder.count();
+  const retired=await db.$queryRaw`SELECT COUNT(*)::int AS count FROM information_schema.tables WHERE table_schema=\'public\' AND table_name IN (\'Supplier\',\'StockReceipt\',\'PurchaseOrder\',\'PurchaseOrderLine\',\'ProcurementReceipt\')`;
+  assert.equal(retired[0].count,0);
   assert.equal((await request(invPath,ops,"POST",{action:"supplier",name:"CI blocked supplier"})).status,400);
   assert.equal((await request("/api/admin/procurement",ops,"POST",{action:"create"})).status,403);
   assert.equal((await request("/api/admin/supply-chain",ops)).status,403);
@@ -205,8 +206,6 @@ try {
   const allocated=await request("/api/admin/batches",ops,"POST",allocation);
   assert.equal(allocated.status,201);
   const rb=(await allocated.json()).batch;
-  assert.equal(await db.stockReceipt.count({where:{batchId:rb.id}}),0);
-  assert.equal(await db.supplier.count(),supplierCount);assert.equal(await db.purchaseOrder.count(),poCount);
   assert.equal((await request("/api/admin/batches",ops,"PATCH",{action:"adjust",batchId:rb.id,delta:-1})).status,400);
   assert.equal((await request("/api/admin/batches",ops,"PATCH",{action:"adjust",batchId:rb.id,delta:-1,reason:"damage",note:"CI damaged unit"})).status,200);
   const moves=await db.stockMovement.findMany({where:{batchId:rb.id}});

@@ -564,8 +564,8 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  },p);
  await step("Retail scope: procurement blocked and direct online stock allocation",async()=>{
  const api=p.request,root=base+"/api/admin/",before=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});
- const counts=async()=>Promise.all([db.supplier.count(),db.purchaseOrder.count(),db.procurementReceipt.count()]);
- const baseline=await counts();
+ const retired=await db.$queryRaw`SELECT COUNT(*)::int AS count FROM information_schema.tables WHERE table_schema=\'public\' AND table_name IN (\'Supplier\',\'StockReceipt\',\'PurchaseOrder\',\'PurchaseOrderLine\',\'ProcurementReceipt\')`;
+ assert.equal(retired[0].count,0);
  await nav(p).getByLabel("Find workspace",{exact:true}).fill("Supply chain & procurement");assert.equal(await nav(p).getByRole("button",{name:"Supply chain & procurement",exact:true}).count(),0);await nav(p).getByLabel("Find workspace",{exact:true}).clear();
  assert.equal((await api.get(root+"procurement")).status(),403);
  assert.equal((await api.post(root+"procurement",{data:{action:"create"}})).status(),403);
@@ -575,7 +575,6 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  const payload={productId:product.id,packId:"p1",batchCode:"QA-ONLINE-ALLOCATION",qty:10,mfgDate:day(-1),bestBefore:day(90)};
  assert.equal((await api.post(root+"batches",{data:{...payload,receipt:{supplierId:"blocked",reference:"QA",unitCostPaise:10}}})).status(),403);
  assert.equal((await api.post(root+"batches",{data:payload})).status(),201);
- assert.deepEqual(await counts(),baseline);
  const after=await db.productBatch.aggregate({where:{productId:product.id,packId:"p1"},_sum:{qty:true}});assert.equal(after._sum.qty,(before._sum.qty??0)+10);
  await go(p,"Inventory intelligence");await p.getByRole("button",{name:"Stock levels",exact:true}).waitFor();assert.equal(await p.getByRole("button",{name:"Suppliers",exact:true}).count(),0);assert.equal(await p.getByRole("button",{name:"Purchase receipts",exact:true}).count(),0);assert.equal(await p.getByRole("heading",{name:/Supplier receipt activity/}).count(),0);const inventoryResponse=await api.get(root+"inventory-intelligence");assert.equal(inventoryResponse.status(),200);assert.equal("supplierActivity" in (await inventoryResponse.json()).insights,false);await shot(p,"retail-online-stock");
  },p);

@@ -12,8 +12,7 @@ export async function savePackCosts(tx:Prisma.TransactionClient,actor:SessionUse
   await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"product.pack_cost",entity:"product",entityId:productId,before:JSON.stringify({packId:pack.id,costConfigured:prior?.unitCostPaise!=null}),after:JSON.stringify({packId:pack.id,costConfigured:pack.costPaise!=null})}});
  }
 }
-export async function batchUnitCost(tx:Prisma.TransactionClient,productId:string,packId:string,batchId:string){
+export async function packUnitCost(tx:Prisma.TransactionClient,productId:string,packId:string){
  const row=await tx.productPackCost.findUnique({where:{productId_packId:{productId,packId}}});
- if(row)return row.unitCostPaise;
- return (await tx.stockReceipt.findUnique({where:{batchId}}))?.unitCostPaise??null;
+ return row?.unitCostPaise??null;
 }
