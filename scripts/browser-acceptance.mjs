@@ -815,21 +815,24 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
   const root=base+"/api/admin/settings",api=p.request,prior=(await api.get(root).then(r=>r.json())).settings;
   const data={customerName:"QA policy buyer",phone:"9999999999",address:"QA policy regression address",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items:[{productId:product.id,packId:"p1",qty:1,expectedUnitPrice:100.17}]};
   const post=payload=>cp.request.post(base+"/api/orders",{headers:{"idempotency-key":randomUUID()},data:payload});
-  const stock=async()=> (await db.productBatch.findUniqueOrThrow({where:{id:batch.id}})).qty;
-  const qty=await stock(),count=await db.order.count({where:{address:data.address}});
+  const stock=async()=>db.productBatch.findMany({where:{productId:product.id,packId:"p1"},select:{id:true,qty:true},orderBy:{id:"asc"}});
+  const initial=await stock(),count=await db.order.count({where:{address:data.address}});
   try{
    assert.equal((await api.patch(root,{data:{deliveryPinPrefixes:"ALL_INDIA",codEnabled:true,shippingFee:79,freeShippingThreshold:999}})).status(),200);
    const stale=await post({...data,expectedShipping:59});assert.equal(stale.status(),409);assert.match((await stale.json()).error,/Delivery charges changed/);
    assert.equal((await post({...data,pincode:"000000",expectedShipping:79})).status(),400);
-   assert.equal(await stock(),qty);assert.equal(await db.order.count({where:{address:data.address}}),count);
+   assert.deepEqual(await stock(),initial);assert.equal(await db.order.count({where:{address:data.address}}),count);
    const fresh=await post({...data,expectedShipping:79});assert.equal(fresh.status(),201,await fresh.text());
-   const created=await fresh.json();assert.equal(created.shipping,79);assert.equal(await stock(),qty-1);
+   const created=await fresh.json();assert.equal(created.shipping,79);
+   const lines=await db.orderItem.findMany({where:{orderId:created.orderId},select:{batchId:true,qty:true}});
+   assert.equal(lines.length,1);assert.equal(lines[0].qty,1);assert.ok(initial.some(b=>b.id===lines[0].batchId&&b.qty>=1));
+   assert.deepEqual(await stock(),initial.map(b=>({...b,qty:b.qty-(b.id===lines[0].batchId?1:0)})));
    await db.order.update({where:{id:created.orderId},data:{status:"ready"}});
    const detail=base+"/api/orders/"+created.orderId;
    assert.equal((await cp.request.get(detail).then(r=>r.json())).order.canCancel,true);
    const cancel=await cp.request.patch(detail,{data:{action:"cancel",reason:"QA pre-dispatch cancellation"}});assert.equal(cancel.status(),200,await cancel.text());
-   assert.equal(await stock(),qty);assert.equal((await db.order.findUniqueOrThrow({where:{id:created.orderId}})).status,"cancelled");
-   assert.equal((await cp.request.patch(detail,{data:{action:"cancel",reason:"QA duplicate cancellation"}})).status(),409);assert.equal(await stock(),qty);
+   assert.deepEqual(await stock(),initial);assert.equal((await db.order.findUniqueOrThrow({where:{id:created.orderId}})).status,"cancelled");
+   assert.equal((await cp.request.patch(detail,{data:{action:"cancel",reason:"QA duplicate cancellation"}} )).status(),409);assert.deepEqual(await stock(),initial);
   }finally{assert.equal((await api.patch(root,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}})).status(),200);}
  },cp);
  await step("QA04 return eligibility, mixed replacement refund and payout reference integrity",async()=>{
