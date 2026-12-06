@@ -8,10 +8,6 @@ export function cashMovement(entries:CashEvidence[],start:Date,end:Date,account=
  for(const e of active){if(!Number.isSafeInteger(e.amountPaise)||e.amountPaise<=0)throw Error("Invalid cash evidence");const c=cashCredit(e.kind),r=by.get(istDate(e.bookedAt))!;if(c){credit+=e.amountPaise;r.credit+=e.amountPaise;}else{debit+=e.amountPaise;r.debit+=e.amountPaise;}r.net=r.credit-r.debit;categories[e.kind]=(categories[e.kind]??0)+e.amountPaise;}
  let cumulative=0;return {credit,debit,net:credit-debit,categories,trend:[...by.values()].map(r=>({...r,cumulative:cumulative+=r.net})),count:active.length};
 }
-export function procurementExposure(ordered:number,received:number,paid:number,open:boolean){
- const unreceived=open?Math.max(0,ordered-received):0,receivedUnpaid=Math.max(0,received-paid),advance=Math.max(0,paid-received);
- return {ordered,received,paid,unreceived,receivedUnpaid,advance,remainingCommitment:Math.max(0,received+unreceived-paid),excessAdvance:Math.max(0,paid-received-unreceived)};
-}
 
 /** Compare recorded bank settlement evidence, including over-recording. Zero difference is not proof of a bank deposit. */
 export function settlementEvidence(input:{reconciled:boolean;bankPaise:number|null;settlementDate:Date|null;reference:string|null;journalPaise:number;journalCount:number}){
