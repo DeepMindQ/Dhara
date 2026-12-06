@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pencil, Plus, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
@@ -309,14 +309,15 @@ function ProductEditor({
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="rd15-editor max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl bg-background">
+    <Dialog open onOpenChange={(o) => {if(!o&&!busy&&!uploading)onClose();}}>
+      <DialogContent className="rd15-editor dhara-product-editor rounded-2xl bg-background" showCloseButton={!busy&&!uploading}>
         <DialogHeader>
           <DialogTitle className="font-display text-xl text-forest">
             {editing ? `Edit — ${product!.name}` : "New product"}
           </DialogTitle>
+          <DialogDescription>Manage catalogue details, photographs, pack prices and private costs. Online stock is allocated separately.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="dhara-product-editor-body min-h-0 overflow-y-auto pr-1"><div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label className="text-xs text-muted-foreground">Name</Label>
             <Input aria-label="Product name" className="mt-1 bg-card" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -337,7 +338,7 @@ function ProductEditor({
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">Product photograph</Label><Input aria-label="Upload product photograph" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);}}/><p className="text-xs text-muted-foreground">{uploading?"Uploading…":"JPG, PNG or WebP · up to 5 MB"}</p>
-            <Input className="mt-1 bg-card" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} />
+            <div className="mt-2 flex items-center gap-3 rounded-lg border p-2"><img src={form.image} alt="Current product photograph" className="h-20 w-20 shrink-0 rounded-md bg-card object-contain"/><p className="text-xs text-muted-foreground">Current image. Choose a new photograph only to replace it.</p></div>{demo&&<Input aria-label="Image path" className="mt-1 bg-card" value={form.image} onChange={e=>setForm({...form,image:e.target.value})}/>}
           </div>
           {!demo&&<div className="sm:col-span-2 space-y-2 rounded border p-3"><Label>Additional product images ({form.gallery.length}/7)</Label><Input aria-label="Upload additional product image" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading||form.gallery.length>=7} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file,true);e.target.value="";}}/><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{form.gallery.map((url,i)=><div key={url} className="space-y-1 rounded border p-1"><img src={url} alt={"Gallery image "+(i+1)} className="aspect-square w-full object-contain"/><Button size="sm" variant="outline" onClick={()=>setForm(f=>({...f,image:url,gallery:f.gallery.map(v=>v===url?f.image:v)}))}>Set primary</Button><Button size="sm" variant="ghost" onClick={()=>setForm(f=>({...f,gallery:f.gallery.filter(v=>v!==url)}))}>Remove</Button><Button size="sm" variant="ghost" disabled={i===0} onClick={()=>setForm(f=>{const g=[...f.gallery];[g[i-1],g[i]]=[g[i],g[i-1]];return {...f,gallery:g};})}>Move up</Button></div>)}</div></div>}
           <div className="sm:col-span-2">
@@ -366,11 +367,12 @@ function ProductEditor({
           {/* variants / packs */}
           <div className="sm:col-span-2">
             <div className="mb-1.5 flex items-center justify-between">
-              <Label className="text-xs text-muted-foreground">Packs (SKU · selling price · MRP · cost)</Label>
+              <Label className="text-xs text-muted-foreground">Pack sizes, prices and costs</Label>
               <Button
                 size="sm"
                 variant="outline"
                 className="h-7 rounded-full"
+                disabled={form.packs.length>=8}
                 onClick={() =>
                   setForm((f) => ({
                     ...f,
@@ -384,14 +386,14 @@ function ProductEditor({
             </div>
             <div className="space-y-2">
               {form.packs.map((pk, i) => (
-                <div key={i} className="rd15-variant-grid grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-secondary/30 p-2.5 sm:grid-cols-3">
-                  <div className="col-span-2 sm:col-span-1">
+                <div key={pk.id} className="rd15-variant-grid grid grid-cols-2 items-end gap-2 rounded-xl border border-border/70 bg-secondary/30 p-3 sm:grid-cols-3 lg:grid-cols-[1.25fr_1fr_1fr_1fr_1fr_auto]">
+                  <div className="col-span-2 sm:col-span-1"><span className="mb-1 block text-xs font-medium">Pack size</span>
                     <Input className="h-8 bg-card" placeholder="Label" value={pk.label} onChange={(e) => setPack(i, { label: e.target.value })} aria-label="Variant label" />
                   </div>
-                  <Input className="h-8 bg-card" placeholder="SKU" value={pk.sku ?? ""} onChange={(e) => setPack(i, { sku: e.target.value })} aria-label="SKU" />
-                  <Input className="h-8 bg-card" type="number" step="0.01" min="0.01" placeholder="₹" value={pk.price} onChange={(e) => setPack(i, { price: Number(e.target.value) })} aria-label="Selling price" />
-                  <Input className="h-8 bg-card" type="number" placeholder="MRP" value={pk.mrp ?? ""} onChange={(e) => setPack(i, { mrp: e.target.value ? Number(e.target.value) : undefined })} aria-label="MRP" />
-                  <Input className="h-8 bg-card" inputMode="decimal" placeholder="Cost ₹" value={pk.costText??""} onChange={e=>setPack(i,{costText:e.target.value})} aria-label="Cost per pack (₹)" />
+                  <div><span className="mb-1 block text-xs font-medium">SKU (optional)</span><Input className="h-8 bg-card" placeholder="SKU" value={pk.sku ?? ""} onChange={(e) => setPack(i, { sku: e.target.value })} aria-label="SKU" /></div>
+                  <div><span className="mb-1 block text-xs font-medium">Selling price (₹)</span><Input className="h-8 bg-card" type="number" step="0.01" min="0.01" placeholder="₹" value={pk.price} onChange={(e) => setPack(i, { price: Number(e.target.value) })} aria-label="Selling price" /></div>
+                  <div><span className="mb-1 block text-xs font-medium">MRP (₹)</span><Input className="h-8 bg-card" type="number" step="0.01" min="1" placeholder="Optional" value={pk.mrp ?? ""} onChange={(e) => setPack(i, { mrp: e.target.value ? Number(e.target.value) : undefined })} aria-label="MRP" /></div>
+                  <div><span className="mb-1 block text-xs font-medium">Pack cost (₹)</span><Input className="h-8 bg-card" inputMode="decimal" placeholder="Cost ₹" value={pk.costText??""} onChange={e=>setPack(i,{costText:e.target.value})} aria-label="Cost per pack (₹)" /></div>
                   <Button
                     size="icon"
                     variant="ghost"
@@ -406,7 +408,7 @@ function ProductEditor({
               ))}
             </div>
             <p className="mt-1.5 text-[0.68rem] text-muted-foreground">
-              Stock lives in batch lots — add and adjust quantities on the Inventory · Batches tab.
+              Allocate actual stock from your physical store in Products & Inventory → Online stock. Pack cost is private; it is not displayed to customers.
             </p>
           </div>
 
@@ -491,12 +493,12 @@ function ProductEditor({
               </CollapsibleContent>
             </Collapsible>
           </div>
-        </div>
+        </div></div>
 
-        {saveError&&<p role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">{saveError}</p>}
-        <Button className="w-full rounded-full bg-leaf-dark text-cream" disabled={busy || uploading || !form.name} onClick={save}>
+        <div className="space-y-2 border-t pt-3">{saveError&&<p role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">{saveError}</p>}
+        <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={busy||uploading} onClick={onClose}>Cancel</Button><Button className="min-w-36 rounded-full bg-leaf-dark text-cream" disabled={busy || uploading || !form.name} onClick={save}>
           {busy ? "Saving…" : editing ? "Save product" : "Create product"}
-        </Button>
+        </Button></div></div>
       </DialogContent>
     </Dialog>
   );

@@ -490,6 +490,7 @@ export function InventoryTab({canManage=true}:{canManage?:boolean}={}) {
 function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [products, setProducts] = React.useState<ProductOption[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [loadError,setLoadError]=React.useState("");
   const [productId, setProductId] = React.useState("");
   const [packId, setPackId] = React.useState("");
   const [batchCode, setBatchCode] = React.useState("");
@@ -500,20 +501,8 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
   const [busy, setBusy] = React.useState(false);
   const [saveError,setSaveError]=React.useState("");
 
-  React.useEffect(() => {
-    void (async () => {
-      const { data } = await api<{ products: ProductOption[] }>("/api/admin/products?pageSize=100");
-      setProducts(
-        (data.products ?? []).map((p) => ({
-          id: p.id,
-          name: p.name,
-          slug: p.slug,
-          packs: (p.packs ?? []).map((pk) => ({ id: pk.id, label: pk.label, sku: pk.sku })),
-        }))
-      );
-      setLoading(false);
-    })();
-  }, []);
+  const loadProducts=React.useCallback(async()=>{setLoading(true);setLoadError("");try{const all:ProductOption[]=[];let page=1,total=0;do{const {ok,data}=await api<{products:ProductOption[];total:number}>(`/api/admin/products?pageSize=100&page=${page}`);if(!ok||!Array.isArray(data.products)||!Number.isFinite(data.total))throw Error("Could not load products");total=data.total;all.push(...data.products);if(!data.products.length)break;page++;}while(all.length<total&&page<=1000);setProducts(all);}catch{setLoadError("Product list unavailable. Retry before allocating stock.");}finally{setLoading(false);}},[]);
+  React.useEffect(()=>{void loadProducts();},[loadProducts]);
 
   const packs = products.find((p) => p.id === productId)?.packs ?? [];
 
@@ -544,12 +533,12 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="rd15-editor max-w-lg rounded-2xl bg-background">
+    <Dialog open onOpenChange={(o) => {if(!o&&!busy)onClose();}}>
+      <DialogContent className="rd15-editor max-w-lg rounded-2xl bg-background" showCloseButton={!busy}>
         <DialogHeader>
-          <DialogTitle className="font-display text-xl text-forest">New batch</DialogTitle>
+          <DialogTitle className="font-display text-xl text-forest">Allocate online stock</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3">
+        <div className="space-y-3"><p className="text-sm text-muted-foreground">Record only the packs reserved for online sale. Enter the batch and dates from the actual package label.</p>{loadError&&<div role="alert" className="rounded border p-3">{loadError}<Button size="sm" variant="outline" onClick={()=>void loadProducts()}>Retry</Button></div>}
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label className="text-xs text-muted-foreground">Product</Label>
@@ -559,7 +548,7 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
                   setProductId(v);
                   setPackId("");
                 }}
-                disabled={loading}
+                disabled={loading||!!loadError}
               >
                 <SelectTrigger className="mt-1 bg-card" aria-label="Product">
                   <SelectValue placeholder={loading ? "Loading…" : "Choose product"} />
@@ -640,7 +629,7 @@ function BatchCreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved:
           {saveError&&<p role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">{saveError}</p>}
           <Button
             className="w-full rounded-full bg-leaf-dark text-cream"
-            disabled={busy || !productId || !packId || batchCode.trim().length < 2}
+            disabled={busy || loading || !!loadError || !productId || !packId || batchCode.trim().length < 2}
             onClick={() => void save()}
           >
             {busy ? "Creating…" : "Create batch"}

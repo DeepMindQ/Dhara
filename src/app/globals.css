@@ -617,3 +617,8 @@ body { --font-inter: "Inter", Arial, sans-serif; --font-fraunces: "Fraunces", Ge
 @keyframes dhara-hero-settle {0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @media(prefers-reduced-motion:no-preference){[data-storefront-hero] .dhara-hero-float{animation:dhara-hero-settle 3.8s ease-in-out 1}}
 @media(prefers-reduced-motion:reduce){[data-storefront-hero] .dhara-hero-float{animation:none!important;transform:none}}
+
+/* Product editor: a wide desktop workspace with a scrollable form and persistent save bar. */
+:root:has(.dhara-admin) .dhara-product-editor {display:flex;flex-direction:column;max-width:min(1120px,calc(100vw - 32px));max-height:92dvh;overflow:hidden;gap:12px;}
+:root:has(.dhara-admin) .dhara-product-editor-body {overscroll-behavior:contain;scrollbar-gutter:stable;}
+@media(max-width:639px){:root:has(.dhara-admin) .dhara-product-editor {max-width:calc(100vw - 24px);padding:1rem;}}
