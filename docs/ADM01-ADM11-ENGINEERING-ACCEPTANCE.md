@@ -1,0 +1,32 @@
+# Admin engineering acceptance register
+
+Scope: isolated admin-permissions-acceptance branch. Engineering acceptance is not hosted acceptance or release approval.
+
+| Milestone | State | Evidence |
+|---|---|---|
+| ADM01 Dashboard and KPIs | Accepted (authorised baseline) | 5cbf6c0da3d7ff0c4412f77f1165ebfe7026844d; 127/127 per authorised baseline |
+| ADM02 Products, pricing and inventory | Accepted (authorised baseline) | Same baseline |
+| ADM03 Orders, fulfilment and delivery | Engineering accepted | 4b14daacdc5538654f1b6c76d3ecf6f30d2a9c60; run 47691389557, job 146214441749; 131/131 |
+| ADM04 Bundles, discounts and coupons | Next | Dedicated acceptance pending |
+| ADM05 Customer administration, returns and support | Pending | Dedicated acceptance pending |
+| ADM06 Finance, payments, refunds and reconciliation | Pending | Dedicated acceptance pending |
+| ADM07 Reports and analytics | Pending | Dedicated acceptance pending |
+| ADM08 Website management | Pending | Dedicated acceptance pending |
+| ADM09 Employee access and security | Pending | Dedicated acceptance pending |
+| ADM10 Store settings | Pending | Dedicated acceptance pending |
+| ADM11 Regression, freeze and evidence | Pending | Dedicated acceptance pending |
+
+## ADM03 closure — 2026-12-07
+
+Actual job logs confirm checkout of exact revision 8ae9c104389b0a5b7cc26d49eb12dcbdf985ade3 in [run 47686173419](https://github.com/DeepMindQ/Dhara/actions/runs/47686173419), 129 passed, zero failed. Subsequent [run 47691389557](https://github.com/DeepMindQ/Dhara/actions/runs/47691389557) checked out exact revision 4b14daacdc5538654f1b6c76d3ecf6f30d2a9c60 and completed successfully, 131 passed, zero failed.
+
+Acceptance evidence in scripts/browser-acceptance.mjs:
+- Packing checklist and parcel label; courier dispatch and delivery confirmation through UI.
+- Tracking validation, interrupted submission and stale update; read-only permissions and dispatched tracking lock.
+- Actual cancellation, paid-order protection and atomic audit: UI cancellation, database stock restoration, payment state, actor, notification, duplicate and concurrent cancellation, stock journal reconciliation.
+- Real print documents, duplicate AWB, blocked dispatch and delivery exceptions: browser-generated A4/thermal label and picking/packing PDFs, manifest, quarantine protection, dispatch, delivery failure and RTO evidence, no premature stock restoration.
+- Existing regression suite retained. Accessibility scans reported no violations on owner overview and customer mobile only.
+
+Limitations: disposable PostgreSQL and production-mode local browser build; no real payment or email provider credentials. Physical printing, actual courier movement, hosted GoDaddy acceptance, and live deployment are not verified. RTO stock receipt and paid-order refund handling require the appropriate downstream returns/finance workflows; no automatic stock restoration on courier status alone. This closure is scoped to the exercised engineering gates, not a claim of exhaustive absence of defects.
+
+Next iteration: ADM04 only. Preserve accepted behavior and tests. No production changes or publishing.
