@@ -22,6 +22,7 @@ const packSchema = z.object({
 });
 
 const patchSchema = z.object({
+  expectedUpdatedAt:z.string().datetime().optional(),
   name: z.string().trim().min(2).max(80).optional(),
   tagline: z.string().trim().max(120).optional(),
   description: z.string().trim().max(2000).optional(),
@@ -68,6 +69,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const parsed = patchSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: "Invalid product update" }, 400);
     const input = parsed.data;
+    if(input.expectedUpdatedAt&&input.expectedUpdatedAt!==product.updatedAt.toISOString())return json({error:"Product changed since this editor opened. Close and reopen it to review the latest prices and details."},409);
 
     await ensureCategory(tx,input.category??product.category,input.isActive??product.isActive);await validateCatalogueMedia(tx,input.image??product.image,input.gallery??product.gallery);
     if(input.packs){const old=JSON.parse(product.packs) as {id:string}[];const removed=old.filter(pk=>!input.packs!.some(n=>n.id===pk.id)).map(pk=>pk.id);if(removed.length&&(await tx.productBatch.count({where:{productId:product.id,packId:{in:removed}}})||await tx.orderItem.count({where:{productId:product.id}})))return json({error:"Cannot remove a variant with batch or order history"},409);}

@@ -158,10 +158,11 @@ function AdminShell() {
 function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promise<void>}) {
   const [target,setTarget]=React.useState({id:"overview",status:"all",query:"",version:0});
   const navigate=(id:string,status="all",query="")=>setTarget(prev=>({id,status,query,version:prev.version+1}));
+  const [initialFrom="",initialTo=""]=target.status==="period"?target.query.split(","):[];
   const modules=me.modules??[],manage=me.manageableModules??[];
   const entries=[
     {id:"overview",label:"Overview",module:"dashboard",group:"Workspace",node:<Overview onNavigate={navigate}/>},
-    {id:"orders",label:"Orders",module:"orders",group:"Commerce",node:<OrdersTab canManage={manage.includes("orders")} initialStatus={target.status} initialQuery={target.query}/>},
+    {id:"orders",label:"Orders",module:"orders",group:"Commerce",node:<OrdersTab canManage={manage.includes("orders")} initialStatus={target.status==="period"?"all":target.status} initialQuery={target.status==="period"?"":target.query} initialFrom={initialFrom} initialTo={initialTo}/>},
     {id:"logistics-insights",label:"Order & Logistics Command Centre",module:"orders",group:"Commerce",node:<LogisticsInsightsTab onNavigate={navigate}/>},
     {id:"fulfilment",label:"Fulfilment & dispatch",module:"orders",group:"Commerce",node:<OrdersTab fulfilment canManage={manage.includes("orders")} initialStatus={target.status} initialQuery={target.query}/>},
     {id:"products",label:"Product catalogue",module:"products",group:"Commerce",node:<ProductsTab canManage={manage.includes("products")}/>},
@@ -183,7 +184,7 @@ function BusinessWorkspace({me,onLogout}:{me:NonNullable<Me>;onLogout:()=>Promis
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"sales-intelligence",label:"Sales & customer intelligence",module:"reports",group:"Growth",node:<SalesIntelligenceTab onOrder={no=>navigate("orders","all",no)}/>}]:[]),
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"sales-advanced",label:"Advanced sales & retention",module:"reports",group:"Growth",node:<AdvancedSalesTab/>}]:[]),
     ...(me.role==="SUPER_ADMIN"?[{id:"executive-report",label:"Executive reporting",module:"users",group:"Workspace",node:<ExecutiveReportTab onNavigate={id=>navigate(id)}/>}]:[]),
-    {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab restricted={!manage.includes("reports")}/>},
+    {id:"reports",label:"Business intelligence",module:"reports",group:"Growth",node:<ReportsTab restricted={!manage.includes("reports")} initialFrom={initialFrom} initialTo={initialTo}/>},
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"finance-insights",label:"Finance Command Centre",module:"payments",group:"Finance",node:<FinanceInsightsTab onNavigate={navigate}/>}]:[]),
     ...(["SUPER_ADMIN","FINANCE"].includes(me.role)?[{id:"financial-management",label:"Management finance & cashbook",module:"payments",group:"Finance",node:<FinancialManagementTab/>}]:[]),
     {id:"payments",label:"Payments & collections",module:"payments",group:"Finance",node:<PaymentsTab canManage={manage.includes("payments")} initialStatus={target.status}/>},

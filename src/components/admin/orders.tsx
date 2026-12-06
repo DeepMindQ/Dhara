@@ -70,13 +70,13 @@ const ORDER_STATUSES = [
   "returned",
 ] as const;
 
-export function OrdersTab({initialStatus="all",initialQuery="",fulfilment=false,canManage=true}:{initialStatus?:string;initialQuery?:string;fulfilment?:boolean;canManage?:boolean}={}) {
+export function OrdersTab({initialStatus="all",initialQuery="",initialFrom="",initialTo="",fulfilment=false,canManage=true}:{initialStatus?:string;initialQuery?:string;initialFrom?:string;initialTo?:string;fulfilment?:boolean;canManage?:boolean}={}) {
   const [rows, setRows] = React.useState<AdminOrder[]>([]);
   const [total, setTotal] = React.useState(0);
   const [q, setQ] = React.useState(initialQuery);
   const [status, setStatus] = React.useState(initialStatus==="all"&&fulfilment?"ready":initialStatus);
-  const [from, setFrom] = React.useState("");
-  const [to, setTo] = React.useState("");
+  const [from, setFrom] = React.useState(initialFrom);
+  const [to, setTo] = React.useState(initialTo);
   const [page, setPage] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
   const [error,setError]=React.useState(false);

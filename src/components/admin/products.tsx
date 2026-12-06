@@ -28,6 +28,7 @@ type Pack = {
 
 type AdminProduct = {
   id: string;
+  updatedAt?:string;
   slug: string;
   name: string;
   tagline?: string | null;
@@ -273,7 +274,7 @@ function ProductEditor({
     )
   );
   const editing = Boolean(product);
-  const [registered,setRegistered]=React.useState<{key:string;label:string;active:boolean}[]>([]);React.useEffect(()=>{if(!demo)void request<{categories:{key:string;label:string;active:boolean}[]}>("/api/admin/product-categories").then(r=>{if(r.ok)setRegistered(r.data.categories);});},[demo,request]);
+  const [registered,setRegistered]=React.useState<{key:string;label:string;active:boolean}[]>([]);React.useEffect(()=>{if(!demo)void request<{categories:{key:string;label:string;active:boolean}[]}>("/api/admin/product-categories").then(r=>{if(r.ok)setRegistered(r.data.categories);else setSaveError("Category register unavailable. Reopen the editor to retry.");}).catch(()=>setSaveError("Category register unavailable. Reopen the editor to retry."));},[demo,request]);
   const [uploading,setUploading]=React.useState(false);
   async function upload(file:File,additional=false){if(uploading||busy)return;setSaveError("");if(file.size>5*1024*1024){setSaveError("Image must be under 5 MB");return;}setUploading(true);try{const photo=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});const {ok,data}=await request<{url:string;error?:string}>("/api/admin/catalogue-media",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({photo})});if(!ok)throw Error(data.error??"Upload failed");setForm(f=>additional?{...f,gallery:f.gallery.includes(data.url)||f.image===data.url?f.gallery:[...f.gallery,data.url].slice(0,7)}:{...f,image:data.url,gallery:f.gallery.filter(x=>x!==data.url)});toast.success("Photo uploaded; save the product to publish");}catch(e){setSaveError((e as Error).message);}finally{setUploading(false);}}
 
@@ -297,6 +298,7 @@ function ProductEditor({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         ...form,
+        ...(editing&&!demo&&product?.updatedAt?{expectedUpdatedAt:product.updatedAt}:{}),
         slug: form.slug || undefined,
         packs: form.packs.map((p) => ({
           ...p,

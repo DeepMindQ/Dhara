@@ -29,11 +29,11 @@ const REPORTS = [
 
 type Report = { columns: string[]; rows: Record<string, string | number>[]; summary: string; count: number;scope?:{asOf:string;dateBasis:string} };
 
-export function ReportsTab({restricted=false}:{restricted?:boolean}={}) {
+export function ReportsTab({restricted=false,initialFrom="",initialTo=""}:{restricted?:boolean;initialFrom?:string;initialTo?:string}={}) {
   const [type, setType] = React.useState<string>("sales");
   const [granularity, setGranularity] = React.useState("month");
-  const [from, setFrom] = React.useState("");
-  const [to, setTo] = React.useState("");
+  const [from, setFrom] = React.useState(initialFrom);
+  const [to, setTo] = React.useState(initialTo);
   const [report, setReport] = React.useState<Report | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error,setError]=React.useState(false);
