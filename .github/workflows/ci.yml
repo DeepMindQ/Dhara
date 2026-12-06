@@ -1,6 +1,11 @@
 name: Application CI
 on:
   workflow_dispatch:
+    inputs:
+      approval:
+        description: 'After verifying the new GoDaddy preview and fresh recovery snapshot, type RETIRE EMPTY TABLES'
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -8,12 +13,25 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate-retail:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/retail-production-migration'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/retail-production-migration' && inputs.approval == 'RETIRE EMPTY TABLES'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: dhara-neon-initialisation
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: bbce810bb4d44f5222994557998e0fca761ce34a
+      - name: Confirm the exact tested release is promoted
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=bbce810bb4d44f5222994557998e0fca761ce34a
+          test "$(git rev-parse HEAD)" = "$expected"
+          actual="$(git ls-remote origin refs/heads/rd16-consolidated-release | cut -f1)"
+          if [ "$actual" != "$expected" ]; then
+            echo "Refusing migration: the verified application has not been promoted."
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
@@ -45,7 +63,9 @@ jobs:
           }
           console.log("Approved direct database target verified.");
           JS
+          bun run db:generate
+          bun --eval 'import { PrismaClient } from "@prisma/client"; const db = new PrismaClient(); try { const m = await db.$queryRawUnsafe("SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name"); const names = m.map(x => x.migration_name); if (names.length !== 33 || !names.includes("202612060033_direct_pack_cost")) throw Error("Unexpected migration baseline; refusing schema changes"); const failed = await db.$queryRawUnsafe("SELECT COUNT(*)::int AS count FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL"); if (failed[0].count !== 0) throw Error("Incomplete migration exists; refusing schema changes"); console.log("Expected migration baseline verified."); } finally { await db.$disconnect(); }'
           bun run db:deploy
           bunx prisma migrate status
           bunx prisma migrate diff --from-url "$DIRECT_DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
-          echo "Schema migration verified. No seed, catalogue restore, inventory reset or hosting publication was executed."
+          echo "Schema migration verified. No seed, catalogue restore, inventory reset or hosting publication was executed. The checked-in migration refuses to drop nonempty supplier tables."
