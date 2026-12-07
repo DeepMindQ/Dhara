@@ -43,6 +43,7 @@ export function TicketsTab({canManage=true,initialStatus="all"}:{canManage?:bool
   const [thread, setThread] = React.useState<TicketThread | null>(null);
   const [reply, setReply] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [actionError,setActionError]=React.useState("");
   const pageSize = 20;
 
   const load = React.useCallback(async () => {
@@ -60,8 +61,8 @@ export function TicketsTab({canManage=true,initialStatus="all"}:{canManage?:bool
   };
 
   const act = async (body: Record<string, unknown>, msg: string) => {
-    if (!thread||busy) return;
-    setBusy(true);
+    if (!thread||busy||!canManage) return;
+    setBusy(true);setActionError("");
     try{
     const { ok, data } = await api<{ error?: string }>("/api/admin/tickets", {
       method: "PATCH",
@@ -71,10 +72,10 @@ export function TicketsTab({canManage=true,initialStatus="all"}:{canManage?:bool
     if (ok) {
       toast.success(msg);
       setReply("");
-      void openThread(thread);
+      await openThread(thread);
       void load();
-    } else {toast.error(data.error ?? "Failed");await openThread(thread);}
-    }catch{toast.error("Connection interrupted. Refresh the ticket before retrying.");}finally{setBusy(false);}
+    } else {setActionError(data.error??"Ticket update failed");await openThread(thread);}
+    }catch{setActionError("Connection interrupted. Refresh the thread to verify whether the update was saved before retrying.");await openThread(thread);}finally{setBusy(false);}
   };
 
   return (
@@ -116,7 +117,7 @@ export function TicketsTab({canManage=true,initialStatus="all"}:{canManage?:bool
                       onClick={() => void openThread(t)}
                       className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
                     >
-                      <td className="px-4 py-2.5 font-semibold text-forest"><button className="text-left underline" onClick={e=>{e.stopPropagation();setReply("");void openThread(t);}}>{t.ticketNo}</button><p className="text-xs font-normal text-muted-foreground">{t.assignedTo?"Assigned":"Unassigned"}</p></td>
+                      <td className="px-4 py-2.5 font-semibold text-forest"><button className="text-left underline" onClick={e=>{e.stopPropagation();setReply("");setActionError("");void openThread(t);}}>{t.ticketNo}</button><p className="text-xs font-normal text-muted-foreground">{t.assignedTo?"Assigned":"Unassigned"}</p></td>
                       <td className="px-4 py-2.5 text-forest/85">{t.subject}</td>
                       <td className="px-4 py-2.5 text-xs text-forest/75">
                         {t.name}
@@ -152,7 +153,7 @@ export function TicketsTab({canManage=true,initialStatus="all"}:{canManage?:bool
 
       {thread && (
         <Dialog open onOpenChange={(o) => {if(!o&&!busy){threadSequence.current++;setThread(null);setReply("");}}}>
-          <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-2xl bg-background">
+          <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-2xl bg-background" showCloseButton={!busy}>
             <DialogHeader>
               <DialogTitle className="flex flex-wrap items-center gap-2 font-display text-lg text-forest">
                 {thread.ticketNo} <StatusChip status={thread.status} />
@@ -161,6 +162,7 @@ export function TicketsTab({canManage=true,initialStatus="all"}:{canManage?:bool
                 </span>
               </DialogTitle>
             </DialogHeader>
+            {actionError&&<p role="alert" className="rounded border p-3 text-destructive">{actionError}</p>}
             <div className="space-y-3 text-sm">
               <p className="text-forest/85">
                 <strong>{thread.subject}</strong> · {thread.category}
@@ -189,7 +191,7 @@ export function TicketsTab({canManage=true,initialStatus="all"}:{canManage?:bool
                   <div className="flex gap-2">
                     <Textarea
                       className="bg-card"
-                      rows={2}
+                      rows={2} maxLength={2000}
                       value={reply}
                       onChange={(e) => setReply(e.target.value)}
                       placeholder="Reply to the customer…"
@@ -209,7 +211,7 @@ export function TicketsTab({canManage=true,initialStatus="all"}:{canManage?:bool
                       <UserCheck className="mr-1 h-3.5 w-3.5" aria-hidden />
                       Assign to me
                     </Button>
-                    <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void act({ action: "status", status: "in_progress" }, "Marked in progress")}>
+                    <Button size="sm" variant="outline" className="rounded-full" disabled={busy||thread.status==="in_progress"} onClick={() => void act({ action: "status", status: "in_progress" }, "Marked in progress")}>
                       In progress
                     </Button>
                     <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void act({ action: "status", status: "resolved" }, "Ticket resolved")}>

@@ -59,54 +59,55 @@ export function ReturnsTab({canManage=true,initialStatus="all"}:{canManage?:bool
   const [replacementTracking,setReplacementTracking]=React.useState("");
   const [busy, setBusy] = React.useState(false);
   const pageSize = 20;
+  const [error,setError]=React.useState(false),[saveError,setSaveError]=React.useState("");const sequence=React.useRef(0);
 
   const load = React.useCallback(async () => {
-    setLoading(true);
-    const { data } = await api<{ requests: ReturnRow[]; total: number }>(
+    const seq=++sequence.current;setLoading(true);setError(false);
+    try{const { ok,data } = await api<{ requests: ReturnRow[]; total: number }>(
       `/api/admin/returns?q=${encodeURIComponent(q)}&status=${status}&page=${page}&pageSize=${pageSize}`
     );
-    setRows(data.requests ?? []);
-    setTotal(data.total ?? 0);
-    setLoading(false);
+    if(seq!==sequence.current)return;if(!ok)throw Error();setRows(data.requests??[]);setTotal(data.total??0);
+    }catch{if(seq===sequence.current)setError(true);}finally{if(seq===sequence.current)setLoading(false);}
   }, [status, q, page]);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => void load(), q ? 300 : 0);
-    return () => window.clearTimeout(t);
+    return () => {window.clearTimeout(t);sequence.current++;};
   }, [load, q]);
 
   const act = async (r: ReturnRow, next: string, extra?: Record<string, unknown>) => {
+    if(!canManage||busy)return;
     if (
       ["approved", "rejected", "completed"].includes(next) &&
       !window.confirm(`Mark ${r.returnNo} as ${next}?${next === "approved" || next === "completed" ? " Refund review follows accepted return completion." : ""}`)
     )
       return;
-    setBusy(true);
-    const { ok, data } = await api<{ error?: string; refund?: unknown }>(`/api/admin/returns?id=${r.id}`, {
+    setBusy(true);setSaveError("");
+    try{const { ok, data } = await api<{ error?: string; refund?: unknown }>(`/api/admin/returns?id=${r.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ status: next, adminNote: note || undefined, ...extra }),
+      body: JSON.stringify({ status: next, expectedStatus:r.status,adminNote: note || undefined, ...extra }),
     });
-    setBusy(false);
     if (ok) {
       toast.success(`${r.returnNo} → ${next}`);
       setOpen(null);
       setNote("");
       void load();
-    } else toast.error(data.error ?? "Failed");
+    } else setSaveError(data.error??"Return update failed");
+    }catch{setSaveError("Connection interrupted. Close and reopen the request to verify its current state before retrying.");}finally{setBusy(false);}
   };
 
   return (
     <div className="space-y-3">
       <Toolbar
         q={q}
-        setQ={setQ}
+        setQ={v=>{setQ(v);setPage(1);}}
         placeholder="Search return no, order, customer…"
         statuses={["requested", "approved", "rejected", "picked_up", "replacement_shipped", "completed", "cancelled"]}
         status={status}
-        setStatus={setStatus}
+        setStatus={v=>{setStatus(v);setPage(1);}}
       />
-      {loading ? (
+      {error?<div role="alert" className="rounded border p-4">Return register unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>:loading ? (
         <Loading />
       ) : (
         <>
@@ -131,12 +132,12 @@ export function ReturnsTab({canManage=true,initialStatus="all"}:{canManage?:bool
                     <tr
                       key={r.id}
                       onClick={() => {
-                        setOpen(r);
+                        setSaveError("");setOpen(r);
                         setNote(r.adminNote ?? "");setReplacementCourier("");setReplacementTracking("");
                       }}
                       className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
                     >
-                      <td className="px-4 py-2.5 font-semibold text-forest">{r.returnNo}</td>
+                      <td className="px-4 py-2.5 font-semibold text-forest"><button className="underline" onClick={e=>{e.stopPropagation();setSaveError("");setOpen(r);setNote(r.adminNote??"");setReplacementCourier("");setReplacementTracking("");}}>{r.returnNo}</button></td>
                       <td className="px-4 py-2.5 text-forest/85">{r.order.orderNo}</td>
                       <td className="px-4 py-2.5 text-forest/85">{r.order.customerName}</td>
                       <td className="px-4 py-2.5 text-xs text-forest/75">
@@ -160,13 +161,14 @@ export function ReturnsTab({canManage=true,initialStatus="all"}:{canManage?:bool
       )}
 
       {open && (
-        <Dialog open onOpenChange={(o) => !o && setOpen(null)}>
-          <DialogContent className="rd15-editor max-h-[92vh] max-w-lg overflow-y-auto rounded-2xl bg-background">
+        <Dialog open onOpenChange={(o) => {if(!o&&!busy)setOpen(null);}}>
+          <DialogContent className="rd15-editor max-h-[92vh] max-w-lg overflow-y-auto rounded-2xl bg-background" showCloseButton={!busy}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 font-display text-xl text-forest">
                 {open.returnNo} <StatusChip status={open.status} />
               </DialogTitle>
             </DialogHeader>
+            {saveError&&<p role="alert" className="rounded border p-3 text-destructive">{saveError}</p>}
             <div className="space-y-3 text-sm">
               <div className="rounded-xl border border-border/70 bg-secondary/30 p-3 text-forest/85">
                 <p>
@@ -214,7 +216,7 @@ export function ReturnsTab({canManage=true,initialStatus="all"}:{canManage?:bool
                 <Label htmlFor="ret-note" className="text-xs text-muted-foreground">
                   Note to the buyer (sent as a notification)
                 </Label>
-                <Input id="ret-note" readOnly={!canManage} className="mt-1 bg-card" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. pickup scheduled tomorrow" />
+                <Input id="ret-note" maxLength={500} readOnly={!canManage} className="mt-1 bg-card" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. pickup scheduled tomorrow" />
               </div>
               <div className="flex flex-wrap gap-2">
                 {canManage && open.status === "requested" && (
@@ -236,7 +238,7 @@ export function ReturnsTab({canManage=true,initialStatus="all"}:{canManage?:bool
                   </>
                 )}
                 {canManage&&open.status==="picked_up"&&open.type==="return"&&<Button disabled={busy} onClick={()=>void act(open,"completed")}>Accept return & create refund</Button>}
-                {canManage&&open.status==="picked_up"&&open.type==="replacement"&&<div className="w-full space-y-2"><Label>Replacement courier</Label><Input value={replacementCourier} onChange={e=>setReplacementCourier(e.target.value)}/><Label>Replacement tracking number</Label><Input value={replacementTracking} onChange={e=>setReplacementTracking(e.target.value)}/><Button disabled={busy||!replacementCourier.trim()||!replacementTracking.trim()} onClick={()=>void act(open,"replacement_shipped",{courier:replacementCourier,trackingNumber:replacementTracking})}>Allocate stock & record dispatch</Button></div>}
+                {canManage&&open.status==="picked_up"&&open.type==="replacement"&&<div className="w-full space-y-2"><Label htmlFor="rep-courier">Replacement courier</Label><Input id="rep-courier" maxLength={60} value={replacementCourier} onChange={e=>setReplacementCourier(e.target.value)}/><Label htmlFor="rep-awb">Replacement tracking number</Label><Input id="rep-awb" maxLength={40} value={replacementTracking} onChange={e=>setReplacementTracking(e.target.value)}/><Button disabled={busy||replacementCourier.trim().length<2||!/^[A-Za-z0-9][A-Za-z0-9-]{2,39}$/.test(replacementTracking.trim())} onClick={()=>void act(open,"replacement_shipped",{courier:replacementCourier,trackingNumber:replacementTracking})}>Allocate stock & record dispatch</Button></div>}
                 {open.replacementShipment&&<p className="w-full text-xs">Replacement: {JSON.parse(open.replacementShipment).courier} · {JSON.parse(open.replacementShipment).trackingNumber}</p>}
                 {canManage&&open.status==="replacement_shipped"&&<Button disabled={busy} onClick={()=>void act(open,"completed")}>Confirm replacement delivered</Button>}
               </div>

@@ -3,8 +3,7 @@
 import { db } from "@/lib/db";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
-import { audit } from "@/lib/server/audit";
-import { notify } from "@/lib/server/notify";
+import {validAwb} from "@/lib/tracking";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
@@ -30,20 +29,20 @@ export async function GET(req: Request) {
       ...(q
         ? {
             OR: [
-              { returnNo: { contains: q } },
-              { order: { orderNo: { contains: q } } },
-              { user: { name: { contains: q } } },
-              { user: { email: { contains: q } } },
+              { returnNo: { contains: q,mode:"insensitive" } },
+              { order: { orderNo: { contains: q,mode:"insensitive" } } },
+              { user: { name: { contains: q,mode:"insensitive" } } },
+              { user: { email: { contains: q,mode:"insensitive" } } },
             ],
           }
         : {}),
     };
 
-    const [total, requests] = await Promise.all([
-      db.returnRequest.count({ where }),
-      db.returnRequest.findMany({
+    const [total, requests] = await db.$transaction(async tx=>Promise.all([
+      tx.returnRequest.count({ where }),
+      tx.returnRequest.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" },{id:"asc"}],
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: {
@@ -52,7 +51,7 @@ export async function GET(req: Request) {
           refunds: true,
         },
       }),
-    ]);
+    ]),{isolationLevel:"RepeatableRead",timeout:20000,maxWait:10000});
 
     return json({
       requests: requests.map((r) => ({
@@ -70,7 +69,8 @@ export async function GET(req: Request) {
 const patchSchema = z.object({
   status: z.enum(["approved", "rejected", "picked_up", "replacement_shipped", "completed", "cancelled"]),
   courier:z.string().trim().min(2).max(60).optional(),
-  trackingNumber:z.string().trim().min(3).max(80).optional(),
+  trackingNumber:z.string().trim().refine(validAwb,"Invalid courier AWB").optional(),
+  expectedStatus:z.string().optional(),
   adminNote: z.string().trim().max(500).optional(),
   createRefund: z.boolean().optional(),
 });
@@ -95,6 +95,7 @@ export async function PATCH(req: Request) {
     const refund=await db.$transaction(async tx=>{
       await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${request.orderId} FOR UPDATE`;
       const current=await tx.returnRequest.findUniqueOrThrow({where:{id},include:{refunds:true,order:{include:{items:true}}}});
+      if(input.expectedStatus&&current.status!==input.expectedStatus)throw json({error:"Return changed; refresh before submitting"},409);
       const transitions:Record<string,string[]>={requested:["approved","rejected","cancelled"],approved:["picked_up","cancelled"],picked_up:current.type==="replacement"?["replacement_shipped"]:["completed"],replacement_shipped:["completed"]};
       if(!(transitions[current.status]??[]).includes(input.status))throw json({error:"Return status changed or transition unavailable"},409);
       if(["rejected","cancelled"].includes(input.status)){
@@ -145,18 +146,9 @@ export async function PATCH(req: Request) {
         if(fullyReturned(current.order.items,completed))await tx.order.update({where:{id:current.orderId},data:{status:"returned"}});
       }
       await queueBusinessEmail(tx,"return:"+id+":"+input.status,current.order.email,"return_update",{name:current.order.customerName,type:current.type,returnNo:current.returnNo,status:input.status,note:shipment?`Courier ${input.courier}; tracking ${input.trackingNumber}`:input.adminNote??""});
+      await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"return."+input.status,entity:"return",entityId:current.id,before:JSON.stringify({status:current.status}),after:JSON.stringify({status:input.status,note:input.adminNote})}});
+      if(current.userId)await tx.notification.create({data:{userId:current.userId,type:"return",title:`Return ${current.returnNo} — ${input.status}`,body:input.adminNote||`Your ${current.type} request is now ${input.status}.`}});
       return refund;
-    });
-
-    await notify(
-      request.userId,
-      "return",
-      `Return ${request.returnNo} — ${input.status}`,
-      input.adminNote || `Your ${request.type} request is now ${input.status}.`
-    );
-    await audit(actor, `return.${input.status}`, "return", request.id, {
-      before: { status: request.status },
-      after: { status: input.status, note: input.adminNote },
     });
 
     return json({ ok: true, refund });

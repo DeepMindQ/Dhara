@@ -1330,6 +1330,55 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
   assert.equal(await db.auditLog.count({where:{entityId:rule.id,action:{in:["promotion.create","promotion.update"]}}}),3);await shot(p,"adm04-promotion-disabled");
  }finally{if(rule)await db.setting.deleteMany({where:{key:"promotion-rule:"+rule.id}});if(coupon)await db.coupon.update({where:{id:coupon.id},data:{active:false}});await db.product.update({where:{id:prod.id},data:{isActive:false}});assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}})).status(),200);}
  },p);
+ await step("ADM05 actual customer block and unblock, session revocation and concurrent account protection",async()=>{
+ const root=base+"/api/admin/customers",api=p.request,account=await actor("CUSTOMER","-adm05"),c=await context();
+ try{
+  assert.equal((await c.page.request.post(base+"/api/auth/login",{data:{email:account.email,password}})).status(),200);
+  assert.equal((await c.page.request.get(base+"/api/auth/me")).status(),200);
+  await go(p,"Customer 360 & CRM");await p.getByPlaceholder("Search name, email, phone…").fill(account.email);
+  const row=p.getByRole("row").filter({hasText:account.email});await row.getByRole("button",{name:"Block",exact:true}).waitFor();
+  await row.getByRole("button",{name:account.name,exact:true}).click();let d=p.getByRole("dialog");await d.getByText("No orders.",{exact:true}).waitFor();await d.getByText("No support cases.",{exact:true}).waitFor();await p.keyboard.press("Escape");await d.waitFor({state:"hidden"});
+  const initial=(await db.user.findUniqueOrThrow({where:{id:account.id}})).sessionEpoch;
+  p.once("dialog",x=>x.accept());let result=p.waitForResponse(r=>r.url()===root&&r.request().method()==="PATCH");await row.getByRole("button",{name:"Block",exact:true}).click();assert.equal((await result).status(),200);
+  await row.getByRole("button",{name:"Unblock",exact:true}).waitFor();assert.equal((await db.user.findUniqueOrThrow({where:{id:account.id}})).sessionEpoch,initial+1);
+  assert.equal((await c.page.request.get(base+"/api/auth/me")).status(),401);
+  assert.equal((await api.patch(root,{data:{id:account.id,isActive:true,expectedSessionEpoch:initial}})).status(),409);
+  assert.equal((await api.patch(root,{data:{id:account.id,isActive:false}})).status(),200);assert.equal((await db.user.findUniqueOrThrow({where:{id:account.id}})).sessionEpoch,initial+1);
+  p.once("dialog",x=>x.accept());result=p.waitForResponse(r=>r.url()===root&&r.request().method()==="PATCH");await row.getByRole("button",{name:"Unblock",exact:true}).click();assert.equal((await result).status(),200);
+  await row.getByRole("button",{name:"Block",exact:true}).waitFor();assert.equal((await db.user.findUniqueOrThrow({where:{id:account.id}})).sessionEpoch,initial+2);
+  assert.equal((await c.page.request.get(base+"/api/auth/me")).status(),401);assert.equal((await c.page.request.post(base+"/api/auth/login",{data:{email:account.email,password}})).status(),200);
+  assert.equal(await db.auditLog.count({where:{entityId:account.id,action:{in:["customer.block","customer.unblock"]}}}),2);
+  const pair=await Promise.all([false,true].map(isActive=>api.patch(root,{data:{id:account.id,isActive,expectedSessionEpoch:initial+2}})));assert.ok(pair.every(r=>[200,409].includes(r.status())));assert.equal((await db.user.findUniqueOrThrow({where:{id:account.id}})).isActive,false);
+  await shot(p,"adm05-customer-directory");
+ }finally{await c.ctx.close();}
+ },p);
+ await step("ADM05 actual support thread lifecycle, interruption and customer notification",async()=>{
+ const root=base+"/api/admin/tickets",res=await cp.request.post(base+"/api/support/tickets",{data:{subject:"QA ADM05 support request",category:"delivery",orderNo:packing.orderNo,message:"QA customer needs an update"}});assert.equal(res.status(),201,await res.text());const {ticket}=await res.json();
+ await go(p,"Support tickets");await p.getByPlaceholder("Search ticket no, subject, customer…").fill(ticket.ticketNo);await p.getByRole("button",{name:ticket.ticketNo,exact:true}).click();const d=p.getByRole("dialog");await d.getByText("QA customer needs an update",{exact:true}).waitFor();
+ const act=async(name,status)=>{const response=p.waitForResponse(r=>r.url()===root&&r.request().method()==="PATCH");await d.getByRole("button",{name,exact:true}).click();assert.equal((await response).status(),status);};
+ await act("Assign to me",200);await p.waitForFunction(()=>!document.querySelector('[aria-label="Send reply"]')?.disabled||Boolean(document.querySelector('[role="dialog"]')));await act("Set high priority",200);await d.getByRole("button",{name:"Set normal priority",exact:true}).waitFor();
+ await d.getByRole("textbox",{name:"Reply"}).fill("QA ADM05 staff response");await p.route("**/api/admin/tickets",route=>route.abort(),{times:1});await d.getByRole("button",{name:"Send reply"}).click();await d.getByRole("alert").getByText(/Connection interrupted/).waitFor();assert.equal(await db.ticketMessage.count({where:{ticketId:ticket.id,sender:"admin"}}),0);
+ await act("Send reply",201);await d.getByText("QA ADM05 staff response",{exact:true}).waitFor();assert.equal(await db.ticketMessage.count({where:{ticketId:ticket.id,sender:"admin"}}),1);
+ await act("Resolve",200);await d.getByRole("button",{name:"Reopen ticket",exact:true}).waitFor();await act("Reopen ticket",200);await d.getByRole("button",{name:"Resolve",exact:true}).waitFor();await act("Resolve",200);await d.getByRole("button",{name:"Close ticket",exact:true}).waitFor();await act("Close ticket",200);await d.getByRole("button",{name:"Close ticket",exact:true}).waitFor({state:"hidden"});
+ const stored=await db.supportTicket.findUniqueOrThrow({where:{id:ticket.id}});assert.equal(stored.status,"closed");assert.equal(stored.assignedTo,owner.id);assert.equal(stored.priority,"high");assert.equal(await db.notification.count({where:{userId:buyer.id,title:"Support replied to "+ticket.ticketNo}}),1);assert.equal(await db.auditLog.count({where:{entityId:ticket.id,action:{startsWith:"ticket."}}}),7);
+ await shot(p,"adm05-closed-support");await p.keyboard.press("Escape");await d.waitFor({state:"hidden"});
+ },p);
+ await step("ADM05 actual return UI and refund initiation without duplicate or premature payout",async()=>{
+ const api=p.request,root=base+"/api/admin/returns",prod=await db.product.create({data:{name:"QA ADM05 return oil",slug:"qa-adm05-return-oil",category:"oils",image:"/logo.png",packs:JSON.stringify([{id:"p1",label:"1 L",price:100}])}});
+ const lot=await db.productBatch.create({data:{productId:prod.id,packId:"p1",packLabel:"1 L",sku:"QA-ADM05-RET",batchCode:"QA-ADM05-RET",qty:10,bestBefore:new Date(Date.now()+180*86400000),mfgDate:new Date(Date.now()-86400000)}});
+ const order=await db.order.create({data:{userId:buyer.id,orderNo:"QA-ADM05-RETURN",customerName:"QA return buyer",phone:"9999999999",address:"QA return fixture",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",subtotal:200,shipping:0,total:200,status:"delivered",deliveredAt:new Date(),items:{create:{name:prod.name,packLabel:"1 L",qty:2,unitPrice:100,lineTotal:200,productId:prod.id,batchId:lot.id}},payments:{create:{method:"cod",amount:200,status:"success"}}}});
+ try{
+  const response=await cp.request.post(base+"/api/returns",{data:{orderId:order.id,type:"return",reason:"damaged",items:[{name:prod.name,packLabel:"1 L",qty:1}]}});assert.equal(response.status(),201,await response.text());const {request:r}=await response.json(),url=root+"?id="+r.id;
+  await go(p,"Returns & replacements");await p.getByPlaceholder("Search return no, order, customer…").fill(r.returnNo.toLowerCase());
+  const open=async()=>{await p.getByRole("button",{name:r.returnNo,exact:true}).click();const d=p.getByRole("dialog");await d.getByText("Return for refund",{exact:true}).waitFor();return d;};
+  let d=await open();await d.getByLabel("Note to the buyer (sent as a notification)").fill("QA approved inspection");p.once("dialog",x=>x.accept());let saved=p.waitForResponse(x=>x.url()===url&&x.request().method()==="PATCH");await d.getByRole("button",{name:"Approve",exact:true}).click();assert.equal((await saved).status(),200);await d.waitFor({state:"hidden"});assert.equal(await db.refund.count({where:{returnId:r.id}}),0);
+  d=await open();saved=p.waitForResponse(x=>x.url()===url&&x.request().method()==="PATCH");await d.getByRole("button",{name:/picked up/i}).click();assert.equal((await saved).status(),200);await d.waitFor({state:"hidden"});
+  d=await open();p.once("dialog",x=>x.accept());saved=p.waitForResponse(x=>x.url()===url&&x.request().method()==="PATCH");await d.getByRole("button",{name:"Accept return & create refund",exact:true}).click();assert.equal((await saved).status(),200);await d.waitFor({state:"hidden"});
+  const refund=await db.refund.findFirstOrThrow({where:{returnId:r.id}});assert.equal(refund.amount,100);assert.equal(refund.status,"pending");assert.equal(await db.refund.count({where:{returnId:r.id}}),1);assert.equal((await db.productBatch.findUniqueOrThrow({where:{id:lot.id}})).qty,10);
+  assert.equal((await api.patch(url,{data:{status:"completed"}})).status(),409);assert.equal(await db.refund.count({where:{returnId:r.id}}),1);assert.equal(await db.auditLog.count({where:{entityId:r.id,action:{startsWith:"return."}}}),3);
+  d=await open();await d.getByText(refund.refundNo,{exact:false}).waitFor();await shot(p,"adm05-return-refund-pending");await p.keyboard.press("Escape");await d.waitFor({state:"hidden"});
+ }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);

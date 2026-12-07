@@ -7,8 +7,8 @@ Scope: isolated admin-permissions-acceptance branch. Engineering acceptance is n
 | ADM01 Dashboard and KPIs | Accepted (authorised baseline) | 5cbf6c0da3d7ff0c4412f77f1165ebfe7026844d; 127/127 per authorised baseline |
 | ADM02 Products, pricing and inventory | Accepted (authorised baseline) | Same baseline |
 | ADM03 Orders, fulfilment and delivery | Engineering accepted | 4b14daacdc5538654f1b6c76d3ecf6f30d2a9c60; run 47691389557, job 146214441749; 131/131 |
-| ADM04 Bundles, discounts and coupons | In development | Coupon lifecycle and duplicate-create race regression added; CI pending |
-| ADM05 Customer administration, returns and support | Pending | Dedicated acceptance pending |
+| ADM04 Bundles, discounts and coupons | Engineering accepted | ac0bd7ba81c73ae74f68a82a2b86a6807bbbeecc; run 47731811492, job 146342680980; 134/134 |
+| ADM05 Customer administration, returns and support | In development | Customer account, returns and support transaction acceptance underway |
 | ADM06 Finance, payments, refunds and reconciliation | Pending | Dedicated acceptance pending |
 | ADM07 Reports and analytics | Pending | Dedicated acceptance pending |
 | ADM08 Website management | Pending | Dedicated acceptance pending |
@@ -38,3 +38,11 @@ Baseline documentation revision e7c212efbe08c098d2efb401caca2d18eb9ec0cc verifie
 ## ADM04 extended acceptance — 2026-12-07
 
 Coupon UI lifecycle passed at exact revision 9a98d6d2b4d0352512a77264fbd22fab68f222f3, run 47711819240, job 146279028622 (132/132). Extended revision 4e7d163fe2bf1dae0005c5fc1295d153158e96d5, run 47722098283, job 146311864650: 133 passed, 1 failed. Bundle UI lifecycle, owner authority, checkout/payment and stock reconciliation passed. Promotion scenario failed at coupon fixture creation because existing coupon schema requires integer rupee values. Preserve that contract; explicitly assert fractional coupon rejection and no persistence, then use INR 5 coupon with fractional INR 17.13 promotion and reconcile expected total INR 237.21. Full rerun required; ADM04 remains open. No hosted acceptance or release approval.
+
+## ADM04 closure — 2026-12-07
+
+[Run 47731811492](https://github.com/DeepMindQ/Dhara/actions/runs/47731811492), job 146342680980, tested ac0bd7ba81c73ae74f68a82a2b86a6807bbbeecc: 134 passed, zero failed. Actual logs confirm coupon UI lifecycle and duplicate protection, bundle UI lifecycle and owner publication authority, checkout and stock reconciliation, promotion UI, stale quote rejection and exact stacked checkout. Existing whole-rupee coupon validation preserved; INR 17.13 automatic offer plus INR 5 coupon reconciles INR 237.21 order/payment total. Browser tests use disposable DB and commercial bundle flag enabled only in test environment. No real Razorpay capture, hosted acceptance or release approval. ADM04 engineering gates accepted; proceed ADM05.
+
+## ADM05 development — 2026-12-07
+
+Customer state transitions serialized with audit and session epoch; stale edits rejected, identical requests no-op. Customer register and history recovery; returns and replacement tracking validation and atomic transition audit/notification; support thread refresh and retry protection. Dedicated browser tests pending CI. No production changes.
