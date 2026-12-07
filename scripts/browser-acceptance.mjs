@@ -1782,6 +1782,42 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  const audit=await db.auditLog.findMany({where:{entityId:employee.id,action:"staff.governance_update"}});assert.equal(audit.length,1);assert.ok(!JSON.stringify(audit).includes(updated.passwordHash));assert.ok(!JSON.stringify(audit).includes(updated.totpSecret));
  }finally{await staffContext.ctx.close();await fresh.ctx.close();}
  },p);
+ await step("ADM09 employee security lifecycle recovery MFA enrollment boundary and audited commands",async()=>{
+ const fresh=await context(),p=fresh.page,employeeContext=await context();try{
+ const admin=await actor("SUPER_ADMIN","-adm09-security-owner"),employee=await actor("OPERATIONS","-adm09-security-user");await loginStaff(p,admin);await loginStaff(employeeContext.page,employee);
+ const api=p.request,url=base+"/api/admin/users",login=base+"/api/auth/login",replacement="QA-ADM09-Recovery-2026!",reason="QA verified employee identity";
+ const get=()=>db.user.findUniqueOrThrow({where:{id:employee.id}});let before=await get();
+ const cmd=async(extra)=>{const r=await api.patch(url,{data:{id:employee.id,revision:before.staffRevision,reason,...extra}});assert.equal(r.status(),200,await r.text());const next=await get();assert.equal(next.staffRevision,before.staffRevision+1);assert.equal(next.sessionEpoch,before.sessionEpoch+1);before=next;return next;};
+ assert.equal((await api.patch(url,{data:{id:employee.id,revision:before.staffRevision,reason,resetMfa:true,revokeSessions:true}})).status(),400);
+ assert.equal((await api.patch(url,{data:{id:employee.id,revision:before.staffRevision,reason,resetPassword:replacement,isActive:false}})).status(),400);
+ assert.equal((await api.patch(url,{data:{id:admin.id,reason,resetMfa:true}})).status(),400);
+ assert.equal((await employeeContext.page.request.patch(url,{data:{id:admin.id,reason,revokeSessions:true}})).status(),403);
+ await go(p,"Employees & access");const row=p.getByRole("row").filter({hasText:employee.email});await row.waitFor();
+ const answer=d=>d.accept(d.type()==="prompt"?reason:undefined);
+ async function uiAction(button){const old=before;p.on("dialog",answer);try{const pending=p.waitForResponse(r=>r.url()===url&&r.request().method()==="PATCH");await button.click();const r=await pending;assert.equal(r.status(),200,await r.text());}finally{p.off("dialog",answer);}before=await get();assert.equal(before.staffRevision,old.staffRevision+1);assert.equal(before.sessionEpoch,old.sessionEpoch+1);}
+ await uiAction(row.getByRole("button",{name:"Disable",exact:true}));assert.equal(before.isActive,false);assert.equal((await employeeContext.page.request.get(base+"/api/auth/me")).status(),401);
+ const anonymous=await context();try{const auth=anonymous.page.request;assert.equal((await auth.post(login,{data:{email:employee.email,password}})).status(),403);
+ await row.getByRole("button",{name:"Enable",exact:true}).waitFor();await uiAction(row.getByRole("button",{name:"Enable",exact:true}));assert.equal(before.isActive,true);assert.equal((await employeeContext.page.request.get(base+"/api/auth/me")).status(),401);
+ await row.getByRole("button",{name:"Disable",exact:true}).waitFor();await row.getByRole("button",{name:"Reset password",exact:true}).click();const d=p.getByRole("dialog",{name:"Reset employee password"});await d.getByLabel("New password (12+ characters)",{exact:true}).fill(replacement);await d.getByLabel("Confirm password",{exact:true}).fill(replacement);await d.getByLabel("Verified recovery reason",{exact:true}).fill(reason);
+ const reset=d.getByRole("button",{name:"Reset password & revoke sessions",exact:true}),match=u=>u.pathname==="/api/admin/users",abort=r=>r.request().method()==="PATCH"?r.abort():r.continue();
+ await p.route(match,abort);try{const failed=p.waitForEvent("requestfailed",{predicate:r=>match(new URL(r.url()))&&r.method()==="PATCH"});await reset.click();await failed;await d.getByRole("alert").filter({hasText:/Failed to fetch/}).waitFor();assert.equal((await get()).staffRevision,before.staffRevision);}finally{await p.unroute(match,abort);}
+ const old=before,save=p.waitForResponse(r=>r.url()===url&&r.request().method()==="PATCH");await reset.click();assert.equal((await save).status(),200);await d.waitFor({state:"hidden"});before=await get();assert.equal(before.sessionEpoch,old.sessionEpoch+1);assert.equal(before.staffRevision,old.staffRevision+1);assert.notEqual(before.passwordHash,old.passwordHash);assert.equal(before.totpSecret,old.totpSecret);assert.equal(before.totpLastStep,old.totpLastStep);
+ assert.equal((await auth.post(login,{data:{email:employee.email,password}})).status(),401);const challenge=await auth.post(login,{data:{email:employee.email,password:replacement}});assert.equal(challenge.status(),200);assert.equal((await challenge.json()).requires2fa,true);
+ // Use the real login endpoint and a fresh MFA interval, without resetting replay state.
+ await delay(Math.max(0,(Number(before.totpLastStep)+1)*30000-Date.now()+250));
+ const authenticated=await auth.post(login,{data:{email:employee.email,password:replacement,totpCode:otp()}});assert.equal(authenticated.status(),200);assert.equal((await auth.get(base+"/api/admin/products")).status(),200);before=await get();
+ await cmd({revokeSessions:true});assert.equal((await auth.get(base+"/api/auth/me")).status(),401);
+ // Verify actual lockout through consecutive failed logins, then audited unlock.
+ for(let i=0;i<5;i++)assert.equal((await auth.post(login,{data:{email:employee.email,password:"QA intentionally incorrect"}})).status(),401);
+ before=await get();assert.ok(before.lockedUntil&&+before.lockedUntil>Date.now());assert.equal((await auth.post(login,{data:{email:employee.email,password:replacement}})).status(),423);
+ await cmd({unlock:true});assert.equal(before.lockedUntil,null);assert.equal(before.loginAttempts,0);
+ await cmd({resetMfa:true});assert.equal(before.totpEnabled,false);assert.equal(before.totpSecret,null);assert.equal(before.totpLastStep,-1);
+ const enrollment=await auth.post(login,{data:{email:employee.email,password:replacement}});assert.equal(enrollment.status(),200);const me=await auth.get(base+"/api/auth/me");assert.equal(me.status(),200);const m=await me.json();assert.equal(m.requiresMfaEnrollment,true);assert.deepEqual(m.modules,[]);assert.deepEqual(m.manageableModules,[]);assert.equal((await auth.get(base+"/api/admin/products")).status(),401);
+ const events=await db.auditLog.findMany({where:{entityId:employee.id,actorId:admin.id}});assert.deepEqual(events.map(e=>e.action).sort(),["staff.update","staff.update","staff.password_reset","staff.sessions_revoked","staff.unlock","staff.mfa_reset"].sort());const evidence=JSON.stringify(events);assert.ok(!evidence.includes(replacement)&&!evidence.includes(old.passwordHash)&&!evidence.includes(old.totpSecret));
+ await p.reload();await go(p,"Employees & access");await row.getByText("MFA enrollment required",{exact:true}).waitFor();await fit(p);await shot(p,"adm09-security-lifecycle");
+ }finally{await anonymous.ctx.close();}
+ }finally{await employeeContext.ctx.close();await fresh.ctx.close();}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);

@@ -81,7 +81,8 @@ export async function PATCH(req: Request) {
     if (!parsed.success) return json({ error: "Invalid update" }, 400);
     const input = parsed.data;
     if((input.resetPassword||input.resetMfa||input.revokeSessions||input.unlock||input.role||input.isActive!==undefined)&&!input.reason)return json({error:"Provide a reason for this access or security action"},400);
-    if(input.resetPassword&&input.resetMfa)return json({error:"Password recovery and MFA recovery require separate verified actions"},400);
+    const recoveryActions=[Boolean(input.resetPassword),Boolean(input.resetMfa),Boolean(input.revokeSessions),Boolean(input.unlock)].filter(Boolean).length;
+    if(recoveryActions>1||recoveryActions===1&&(input.role!==undefined||input.isActive!==undefined||input.name!==undefined))return json({error:"Security recovery commands must be performed and audited separately"},400);
     if(!input.name&&!input.role&&input.isActive===undefined&&!input.resetPassword&&!input.resetMfa&&!input.revokeSessions&&!input.unlock)return json({error:"No changes supplied"},400);
     await db.$transaction(async tx=>{
       await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"staff-access-management"}))`;
