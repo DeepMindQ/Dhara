@@ -1840,6 +1840,27 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  await p.getByRole("button",{name:"Refresh",exact:true}).click();await full.waitFor();assert.match(await full.getAttribute("href"),/days=90/);await visible.waitFor();for(const width of [1024,768,390]){await p.setViewportSize({width,height:844});await fit(p);}await p.setViewportSize({width:1440,height:1000});await shot(p,"adm09-accountability-reconciled");
  }finally{await restricted.ctx.close();await fresh.ctx.close();}
  },p);
+
+ await step("ADM10 actual settings UI interruption validation and checkout propagation",async()=>{
+ const api=p.request,root=base+"/api/admin/settings",prior=(await api.get(root).then(r=>r.json())).settings;
+ try{
+ await go(p,"Store settings");
+ const fee=p.getByLabel("Shipping fee below threshold (₹)",{exact:true}),save=p.getByRole("button",{name:"Save settings",exact:true});
+ await fee.waitFor();await fee.fill("1001");await save.click();await p.getByRole("alert").filter({hasText:"Check the settings values"}).waitFor();
+ assert.equal((await api.get(root).then(r=>r.json())).settings.shippingFee,prior.shippingFee);
+ await fee.fill("83");
+ const match=u=>u.pathname==="/api/admin/settings";const abort=r=>r.request().method()==="PATCH"?r.abort():r.continue();
+ await p.route(match,abort);
+ try{const failed=p.waitForEvent("requestfailed",{predicate:r=>r.method()==="PATCH"&&match(new URL(r.url()))});await save.click();await failed;await p.getByRole("alert").filter({hasText:/Network error|Failed to fetch/}).waitFor();assert.equal(await fee.inputValue(),"83");assert.equal((await api.get(root).then(r=>r.json())).settings.shippingFee,prior.shippingFee);}finally{await p.unroute(match,abort);}
+ const cod=p.getByRole("switch",{name:"Enable cash on delivery",exact:true});if(await cod.getAttribute("aria-checked")==="true")await cod.click();
+ const response=p.waitForResponse(r=>r.url()===root&&r.request().method()==="PATCH");await save.click();assert.equal((await response).status(),200);
+ await p.getByText("Settings saved — invoices and checkout use them immediately",{exact:true}).waitFor();
+ const stored=JSON.parse((await db.setting.findUniqueOrThrow({where:{key:"store"}})).value);assert.equal(stored.shippingFee,83);assert.equal(stored.codEnabled,false);
+ const config=await api.get(base+"/api/store/checkout-config").then(r=>r.json());assert.equal(config.shippingFee,83);assert.equal(config.codEnabled,false);
+ await p.reload();await go(p,"Store settings");await fee.waitFor();assert.equal(await fee.inputValue(),"83");assert.equal(await cod.getAttribute("aria-checked"),"false");
+ await shot(p,"adm10-settings-persisted");
+ }finally{assert.equal((await api.patch(root,{data:{shippingFee:prior.shippingFee,codEnabled:prior.codEnabled}})).status(),200);}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
