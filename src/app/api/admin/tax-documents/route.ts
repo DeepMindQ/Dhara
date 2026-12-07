@@ -1,7 +1,7 @@
 import {db} from "@/lib/db";
 import {json,guarded} from "@/lib/server/auth";
 import {requireRole} from "@/lib/server/roles";
-import {audit} from "@/lib/server/audit";
+
 import {getSettings} from "@/lib/server/settings";
 import {taxDocumentSchema,validateTaxDocument,type TaxDocumentInput} from "@/lib/server/tax-document";
 import {paise} from "@/lib/money";
@@ -19,6 +19,8 @@ export async function POST(req:Request){
   const order=await db.order.findUnique({where:{orderNo:input.orderNo}});
   if(!order)return json({error:"Order not found"},404);
   const doc=await db.$transaction(async tx=>{
+   // Serialize document numbering across different orders as well as within an order.
+   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"tax-document:"+input.supplierGstin+":"+totals.financialYear+":"+input.number}))`;
    await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
    const fresh=await tx.order.findUniqueOrThrow({where:{id:order.id}});
    if(!fresh.invoiceNo)throw json({error:"Original order invoice missing"},409);
@@ -29,15 +31,18 @@ export async function POST(req:Request){
     const refund=input.refundId?await tx.refund.findFirst({where:{id:input.refundId,orderId:order.id,status:"completed"}}):null;
     if(!original||!refund||totals.total!==paise(refund.amount)||original.supplierGstin!==input.supplierGstin||totals.date<original.issuedOn)throw json({error:"Credit note requires original tax invoice and exact completed refund"},409);
     if(await tx.taxDocument.findUnique({where:{refundId:refund.id}}))throw json({error:"Refund already documented"},409);
-    const orig=validateTaxDocument(JSON.parse(original.snapshot) as TaxDocumentInput);
+    const originalInput=JSON.parse(original.snapshot) as TaxDocumentInput;
+    if(originalInput.placeOfSupply!==input.placeOfSupply||(originalInput.recipientGstin??null)!==(input.recipientGstin??null))throw json({error:"Credit note must match original recipient GSTIN and place of supply"},409);
+    const orig=validateTaxDocument(originalInput);
     const previous=await tx.taxDocument.findMany({where:{orderId:order.id,kind:"credit_note"}});
     const used=previous.map(x=>validateTaxDocument(JSON.parse(x.snapshot) as TaxDocumentInput));
     for(const k of ["taxable","cgst","sgst","igst","total"] as const)if(used.reduce((n,x)=>n+x[k],0)+totals[k]>orig[k])throw json({error:"Credit exceeds original tax document"},409);
    }
    if(await tx.taxDocument.findFirst({where:{supplierGstin:input.supplierGstin,financialYear:totals.financialYear,number:input.number}}))throw json({error:"Document number already registered"},409);
-   return tx.taxDocument.create({data:{orderId:order.id,refundId:input.kind==="credit_note"?input.refundId:null,kind:input.kind,supplierGstin:input.supplierGstin,financialYear:totals.financialYear,number:input.number,issuedOn:totals.date,reviewReference:input.reviewReference,originalDocumentId:input.kind==="credit_note"?original?.id:null,snapshot:JSON.stringify(input),createdBy:actor.id}});
+   const saved=await tx.taxDocument.create({data:{orderId:order.id,refundId:input.kind==="credit_note"?input.refundId:null,kind:input.kind,supplierGstin:input.supplierGstin,financialYear:totals.financialYear,number:input.number,issuedOn:totals.date,reviewReference:input.reviewReference,originalDocumentId:input.kind==="credit_note"?original?.id:null,snapshot:JSON.stringify(input),createdBy:actor.id}});
+   await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"tax_document.register",entity:"taxDocument",entityId:saved.id,after:JSON.stringify({number:saved.number,kind:saved.kind,reviewReference:saved.reviewReference,totalPaise:totals.total,originalDocumentId:saved.originalDocumentId,refundId:saved.refundId})}});
+   return saved;
   });
-  await audit(actor,"tax_document.register","taxDocument",doc.id,{after:{number:doc.number,kind:doc.kind,reviewReference:doc.reviewReference}});
   return json({document:doc},201);
  });
 }

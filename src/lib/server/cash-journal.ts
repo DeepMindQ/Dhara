@@ -4,6 +4,7 @@ import {json,type SessionUser} from "./auth";
 import type {Prisma} from "@prisma/client";
 import {parseRupees} from "./payment-money";
 import {paise} from "@/lib/money";
+import {istDate} from "@/lib/sales-intelligence";
 import {z} from "zod";
 export const cashLock=async(tx:Prisma.TransactionClient)=>{await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"finance-cash-journal"}))`;};
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -25,7 +26,7 @@ export async function cashAction(actor:SessionUser,input:z.infer<typeof cashComm
  if(input.sourceId){
   const prior=await tx.cashJournalEntry.aggregate({where:{kind:input.kind,sourceId:input.sourceId,reversedAt:null},_sum:{amountPaise:true}}),used=prior._sum.amountPaise??0;
   if(input.kind==="settlement"){const p=await tx.payment.findUnique({where:{id:input.sourceId}});if(!p?.reconciled||p.bankNetPaise!==amountPaise||!p.settlementDate||used||!p.settlementRef||bookedAt<p.settlementDate)throw json({error:"Match one reconciled bank credit exactly; no duplicate settlement"},409);}
-  if(input.kind==="refund"){const r=await tx.refund.findUnique({where:{id:input.sourceId}});if(!r||r.status!=="completed"||!r.processedAt||!r.reference||r.gateway==="razorpay"||await tx.settlementAdjustment.count({where:{refundId:r.id}})||amountPaise!==paise(r.amount)||used)throw json({error:"Only separately paid, completed manual refunds can be linked; gateway/settlement deductions are excluded"},409);}
+  if(input.kind==="refund"){const r=await tx.refund.findUnique({where:{id:input.sourceId}});if(!r||r.status!=="completed"||!r.processedAt||input.date<istDate(r.processedAt)||!r.reference||r.gateway==="razorpay"||await tx.settlementAdjustment.count({where:{refundId:r.id}})||amountPaise!==paise(r.amount)||used)throw json({error:"Only separately paid, completed manual refunds can be linked; gateway/settlement deductions are excluded"},409);}
   if(input.kind==="expense"){const e=await tx.businessExpense.findUnique({where:{id:input.sourceId}});if(!e||e.reversedAt||used+amountPaise>e.amountPaise)throw json({error:"Payment exceeds active expense balance"},409);}
  }
  const entry=await tx.cashJournalEntry.create({data:{account,reference,bookedAt,kind:input.kind,sourceId:input.sourceId,amountPaise,note:input.note,createdBy:actor.id}});
