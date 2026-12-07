@@ -1703,6 +1703,41 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  const restoredCoupon=current.getByLabel("Linked coupon (optional)",{exact:true});await restoredCoupon.waitFor({state:"visible"});assert.equal(await restoredCoupon.inputValue(),c.code);assert.match(await restoredCoupon.locator("option:checked").textContent(),/Inactive/);await current.getByText("Coupon status: Inactive",{exact:true}).waitFor({state:"visible"});await fit(p);await shot(p,"adm08-coupon-inactive-studio");
  }finally{try{if(original){const api=p.request,url=base+"/api/admin/website-cms",s=(await api.get(url).then(r=>r.json())).state;const saved=await api.post(url,{data:{version:s.version,action:"save",document:original}});assert.equal(saved.status(),200);const next=(await saved.json()).state;assert.equal((await api.post(url,{data:{version:next.version,action:"publish"}})).status(),200);}}finally{await visitor.ctx.close();await fresh.ctx.close();}}
  },p);
+ await step("ADM08 scheduled publication cancellation conflict recovery and rollback",async()=>{
+ const fresh=await context(),p=fresh.page,visitor=await context(true),v=visitor.page;let original=null;
+ try{
+ await loginStaff(p,await actor("SUPER_ADMIN","-adm08-scheduling"));const api=p.request,url=base+"/api/admin/website-cms",legacy=base+"/api/admin/website-content";
+ const read=async()=>{const r=await api.get(url);assert.equal(r.status(),200);return (await r.json()).state;};
+ const post=(version,action,extra={})=>api.post(url,{data:{version,action,...extra}});
+ const apply=async(version,action,extra={})=>{const r=await post(version,action,extra);assert.equal(r.status(),200,await r.text());return (await r.json()).state;};
+ const initial=await read();original=structuredClone(initial.published);assert.equal(initial.scheduled,null);
+ const first="QA ADM08 scheduled headline",later="QA ADM08 private next draft",conflict="QA ADM08 newer publication";
+ const edit=title=>({...original,core:{...original.core,heroTitle:title}});
+ let current=await apply(initial.version,"save",{document:edit(first)});
+ assert.equal((await post(current.version,"schedule",{at:new Date(Date.now()-60000).toISOString()})).status(),400);
+ await go(p,"Website content & banners");const field=p.getByLabel("Publication date and time IST",{exact:true}),schedule=p.getByRole("button",{name:"Schedule publication",exact:true}),cancel=p.getByRole("button",{name:"Cancel schedule",exact:true});
+ const local=new Date(Date.now()+19800000+3600000).toISOString().slice(0,16);await field.fill(local);
+ async function clickCommand(button){p.once("dialog",d=>d.accept());const r=p.waitForResponse(r=>r.url()===url&&r.request().method()==="POST");await button.click();const response=await r;assert.equal(response.status(),200,await response.text());const next=(await response.json()).state;await p.getByText(new RegExp("Revision "+next.version+" · Draft saved")).waitFor();return next;}
+ current=await clickCommand(schedule);assert.equal(current.scheduled.at,new Date(local+":00+05:30").toISOString());assert.equal(current.scheduled.document.core.heroTitle,first);
+ await p.getByText("Scheduled headline: "+first,{exact:true}).waitFor();assert.ok(await schedule.isDisabled());assert.equal((await post(current.version,"schedule",{at:new Date(Date.now()+7200000).toISOString()})).status(),409);
+ await v.goto(base);assert.equal(await v.getByRole("heading",{name:first,exact:true}).count(),0);
+ const cancelled=await clickCommand(cancel);assert.equal(cancelled.scheduled,null);await cancel.waitFor({state:"hidden"});
+ assert.equal((await post(cancelled.version,"cancel")).status(),409);
+ const release=new Date(Date.now()+2000).toISOString();const attempts=await Promise.all([post(cancelled.version,"schedule",{at:release}),post(cancelled.version,"schedule",{at:release})]);assert.deepEqual(attempts.map(r=>r.status()).sort(),[200,409]);
+ current=await read();const scheduledVersion=current.version;current=await apply(current.version,"save",{document:edit(later)});assert.equal(current.scheduled.document.core.heroTitle,first);
+ const cron=()=>api.get(base+"/api/cron/maintenance",{headers:{authorization:"Bearer "+cronKey}});
+ await new Promise(r=>setTimeout(r,Math.max(0,+new Date(release)-Date.now())+300));const runs=await Promise.all([cron(),cron()]);for(const r of runs)assert.equal(r.status(),200,await r.text());current=await read();assert.equal(current.scheduled,null);assert.equal(current.published.core.heroTitle,first);assert.equal(current.draft.core.heroTitle,later);assert.equal(current.version,scheduledVersion+2);const revision=current.history[0].id;
+ assert.equal(current.history.filter(x=>x.document.core.heroTitle===first).length,1);await v.reload();await v.getByRole("heading",{name:first,exact:true}).waitFor();assert.equal(await v.getByRole("heading",{name:later,exact:true}).count(),0);
+ const due=new Date(Date.now()+2000).toISOString();current=await apply(current.version,"schedule",{at:due});
+ const changed=await api.patch(legacy,{data:{...current.published.core,heroTitle:conflict}});assert.equal(changed.status(),200);current=await read();assert.ok(current.scheduled);
+ await new Promise(r=>setTimeout(r,Math.max(0,+new Date(due)-Date.now())+300));const rr=await cron();assert.equal(rr.status(),200,await rr.text());current=await read();assert.equal(current.scheduled,null);assert.match(current.lastIssue,/conflicts/);assert.equal(current.published.core.heroTitle,conflict);assert.equal(current.draft.core.heroTitle,later);
+ await v.reload();await v.getByRole("heading",{name:conflict,exact:true}).waitFor();assert.equal(await v.getByRole("heading",{name:later,exact:true}).count(),0);
+ await p.getByRole("button",{name:"Reload",exact:true}).click();await p.getByText(new RegExp("Revision "+current.version+" · Draft saved")).waitFor();await p.getByRole("alert").filter({hasText:/Scheduled release conflicts/}).waitFor();
+ await p.getByRole("button",{name:"Publishing history",exact:true}).click();const row=p.locator('[data-revision="'+revision+'"]');await row.waitFor();current=await clickCommand(row.getByRole("button",{name:"Restore to draft",exact:true}));assert.equal(current.draft.core.heroTitle,first);assert.equal(current.published.core.heroTitle,conflict);
+ current=await clickCommand(p.getByRole("button",{name:"Publish website",exact:true}));assert.equal(current.published.core.heroTitle,first);await v.reload();await v.getByRole("heading",{name:first,exact:true}).waitFor();
+ const audits=await db.auditLog.findMany({where:{action:{in:["website.schedule_conflict","website.scheduled_publish"]}}});assert.ok(audits.some(a=>a.action==="website.schedule_conflict"));assert.ok(audits.some(a=>a.action==="website.scheduled_publish"));await fit(p);await shot(p,"adm08-publishing-history");await fit(v);await shot(v,"adm08-restored-storefront");
+ }finally{try{if(original){const api=p.request,url=base+"/api/admin/website-cms",s=(await api.get(url).then(r=>r.json())).state;const saved=await api.post(url,{data:{version:s.version,action:"save",document:original}});assert.equal(saved.status(),200);const next=(await saved.json()).state;assert.equal((await api.post(url,{data:{version:next.version,action:"publish"}})).status(),200);}}finally{await visitor.ctx.close();await fresh.ctx.close();}}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);

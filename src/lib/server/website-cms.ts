@@ -40,7 +40,7 @@ export async function changeCms(actor:Actor,cmd:{version:number;action:"save"|"p
  const now=new Date();s={...s,version:s.version+1,lastIssue:null};
  if(cmd.action==="save"){if(!cmd.document)throw json({error:"Draft required"},400);await validate(tx,cmd.document);s.draft=cmd.document;}
  if(cmd.action==="publish")s=await publish(tx,s,s.draft,actor,now);
- if(cmd.action==="schedule"){const at=cmd.at?new Date(cmd.at):null;if(!at||!Number.isFinite(+at)||+at<=+now||+at>+now+366*86400000)throw json({error:"Choose a future date within one year"},400);await validate(tx,s.draft);s.scheduled={document:structuredClone(s.draft),at:at.toISOString(),baseHash:hash(s.published),actor:staff(actor)};}
+ if(cmd.action==="schedule"){if(s.scheduled)throw json({error:"Cancel the existing scheduled release before creating another"},409);const at=cmd.at?new Date(cmd.at):null;if(!at||!Number.isFinite(+at)||+at<=+now||+at>+now+366*86400000)throw json({error:"Choose a future date within one year"},400);await validate(tx,s.draft);s.scheduled={document:structuredClone(s.draft),at:at.toISOString(),baseHash:hash(s.published),actor:staff(actor)};}
  if(cmd.action==="cancel"){if(!s.scheduled)throw json({error:"No scheduled release"},409);s.scheduled=null;}
  if(cmd.action==="restore"){const r=s.history.find(r=>r.id===cmd.revisionId);if(!r)throw json({error:"Revision unavailable"},404);await validate(tx,r.document);s.draft=structuredClone(r.document);}
  await save(tx,s,actor,cmd.action);return s;
