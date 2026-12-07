@@ -152,7 +152,7 @@ export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
     const { ok, data } = await api<{ error?: string; settings?: Settings }>("/api/admin/settings", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(patch),
+      body: JSON.stringify({...patch,expected:previous}),
     });
     if (ok && data.settings) {baseline.current=normalize(data.settings);setForm(baseline.current);toast.success("Settings saved — invoices and checkout use them immediately");}
     else setSaveError(data.error ?? "Could not save");
