@@ -1562,6 +1562,10 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  const download=p.waitForEvent("download");await p.getByRole("link",{name:"Export full reconciliation",exact:true}).click();assert.ok((await download).suggestedFilename().endsWith(".xlsx"));await shot(p,"adm07-stock-reconciliation");
  },p);
  await step("ADM07 CRM portfolio reconciliation, retention filtering and private export recovery",async()=>{
+ const fresh=await context(),p=fresh.page;const trace=[];
+ const isCrm=u=>new URL(u).pathname==="/api/admin/crm";
+ p.on("request",r=>{if(isCrm(r.url()))trace.push({event:"request",url:r.url()});});p.on("response",r=>{if(isCrm(r.url()))trace.push({event:"response",url:r.url(),status:r.status()});});p.on("requestfailed",r=>{if(isCrm(r.url()))trace.push({event:"failed",url:r.url(),error:r.failure()?.errorText});});
+ try{await loginStaff(p,await actor("SUPER_ADMIN","-adm07-crm-isolated"));
  const api=p.request,root=base+"/api/admin/crm",customer=await db.user.findUniqueOrThrow({where:{email:"rd10-retention@example.invalid"}}),q="?q="+encodeURIComponent(customer.email);
  const [report,users,orders]=await Promise.all([api.get(root).then(r=>r.json()),db.user.findMany({where:{role:"CUSTOMER"},select:{id:true}}),db.order.findMany({where:{user:{role:"CUSTOMER"}},include:{payments:true,refunds:true}})]);
  const paise=n=>Math.round(n*100),live=orders.filter(o=>!["cancelled","payment_pending","payment_failed"].includes(o.status)&&o.createdAt<=new Date()),counts=new Map();for(const o of live)counts.set(o.userId,(counts.get(o.userId)??0)+1);
@@ -1570,16 +1574,21 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  const filtered=await api.get(root+q+"&segment=Lapsed&mode=retention").then(r=>r.json());assert.equal(filtered.total,1);assert.equal(filtered.customers[0].netCollectedPaise,9000);
  const exportResponse=await api.get(root+q+"&format=xlsx");assert.equal(exportResponse.status(),200);const exported=(await exportResponse.body()).toString("utf8");assert.ok(exported.includes("<v>9000</v>"));assert.ok(!exported.includes(customer.email)&&!exported.includes(customer.id)&&!exported.includes(customer.name));
  await go(p,"Customer intelligence & retention");await p.getByLabel("Search customer",{exact:true}).fill(customer.email);await p.getByRole("button",{name:customer.name,exact:true}).waitFor();await p.getByLabel("Segment",{exact:true}).selectOption("Lapsed");await p.getByLabel("Opportunity",{exact:true}).selectOption("retention");await p.getByRole("button",{name:customer.name,exact:true}).waitFor();assert.equal(await p.getByRole("link",{name:"Export de-identified metrics",exact:true}).count(),1);
- await p.route("**/api/admin/crm?*",r=>r.abort(),{times:1});await p.getByLabel("Search customer",{exact:true}).fill("QA nonexistent customer");await p.getByRole("alert").waitFor();assert.equal(await p.getByRole("link",{name:"Export de-identified metrics",exact:true}).count(),0);assert.equal(await p.getByRole("button",{name:customer.name,exact:true}).count(),0);
- await p.getByLabel("Search customer",{exact:true}).fill(customer.email);
+ const abortSearch=u=>u.pathname==="/api/admin/crm"&&u.searchParams.get("q")==="QA nonexistent customer"&&!u.searchParams.has("id");
+ const abort=r=>r.abort();await p.route(abortSearch,abort);
+ try{const failed=p.waitForEvent("requestfailed",{predicate:r=>abortSearch(new URL(r.url()))});await p.getByLabel("Search customer",{exact:true}).fill("QA nonexistent customer");await failed;await p.getByRole("alert").waitFor();assert.equal(await p.getByRole("link",{name:"Export de-identified metrics",exact:true}).count(),0);assert.equal(await p.getByRole("button",{name:customer.name,exact:true}).count(),0);}finally{await p.unroute(abortSearch,abort);}
+ const listRecovered=p.waitForResponse(r=>{const u=new URL(r.url());return isCrm(r.url())&&u.searchParams.get("q")===customer.email&&u.searchParams.get("segment")==="Lapsed"&&u.searchParams.get("mode")==="retention"&&r.request().method()==="GET";});
+ await p.getByLabel("Search customer",{exact:true}).fill(customer.email);assert.equal((await listRecovered).status(),200);
  await p.getByRole("button",{name:customer.name,exact:true}).waitFor();
- const detailUrl=root+"?id="+encodeURIComponent(customer.id);
- const detailResponse=()=>p.waitForResponse(r=>r.url()===detailUrl&&r.request().method()==="GET");
+ const detailMatch=u=>u.pathname==="/api/admin/crm"&&u.searchParams.get("id")===customer.id;
+ const detailResponse=()=>p.waitForResponse(r=>detailMatch(new URL(r.url()))&&r.request().method()==="GET");
  let recovered=detailResponse();await p.getByRole("button",{name:customer.name,exact:true}).click();assert.equal((await recovered).status(),200);await p.getByRole("heading",{name:customer.name,exact:true}).waitFor();
  await p.getByRole("button",{name:"Back to portfolio",exact:true}).click();
- await p.route(detailUrl,r=>r.abort(),{times:1});await p.getByRole("button",{name:customer.name,exact:true}).click();await p.getByRole("button",{name:"Retry customer history",exact:true}).waitFor();assert.equal(await p.getByRole("heading",{name:customer.name,exact:true}).count(),0);
+ await p.route(detailMatch,abort);
+ try{const failed=p.waitForEvent("requestfailed",{predicate:r=>detailMatch(new URL(r.url()))});await p.getByRole("button",{name:customer.name,exact:true}).click();await failed;await p.getByRole("button",{name:"Retry customer history",exact:true}).waitFor();assert.equal(await p.getByRole("heading",{name:customer.name,exact:true}).count(),0);}finally{await p.unroute(detailMatch,abort);}
  recovered=detailResponse();await p.getByRole("button",{name:"Retry customer history",exact:true}).click();assert.equal((await recovered).status(),200);await p.getByRole("heading",{name:customer.name,exact:true}).waitFor();
  await p.getByRole("button",{name:"Back to portfolio",exact:true}).click();recovered=detailResponse();await p.getByRole("button",{name:customer.name,exact:true}).click();assert.equal((await recovered).status(),200);await p.getByRole("heading",{name:customer.name,exact:true}).waitFor();await shot(p,"adm07-crm-reconciliation");
+ }catch(e){console.error("ADM07 CRM REQUEST TRACE",JSON.stringify(trace));await shot(p,"failed-adm07-crm-isolated").catch(()=>{});throw e;}finally{await writeFile(dir+"/adm07-crm-request-trace.json",JSON.stringify(trace,null,2));await fresh.ctx.close();}
  },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
