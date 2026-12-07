@@ -19,6 +19,22 @@ async function lock(tx:Prisma.TransactionClient){await tx.$queryRaw`SELECT 1 AS 
 async function validate(tx:Prisma.TransactionClient,d:WebsiteDocument){const checked=websiteSchema.safeParse(d);if(!checked.success)throw json({error:checked.error.issues[0]?.message??"Invalid content"},400);const ids=mediaIds(d);if(ids.length&&await tx.privateAttachment.count({where:{id:{in:ids},purpose:"website"}})!==ids.length)throw json({error:"An image is missing from the media library"},400);const codes=[...new Set([d.core.campaignEnabled?d.core.couponCode:"",...d.banners.map(b=>b.couponCode)].filter(Boolean))];if(codes.length&&await tx.coupon.count({where:{code:{in:codes}}})!==codes.length)throw json({error:"A linked coupon does not exist"},400);}
 async function save(tx:Prisma.TransactionClient,s:CmsState,actor:Actor,action:string){await tx.setting.upsert({where:{key:CMS_KEY},create:{key:CMS_KEY,value:JSON.stringify(s)},update:{value:JSON.stringify(s)}});await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"website."+action,entity:"settings",entityId:CMS_KEY,after:JSON.stringify({version:s.version,scheduledAt:s.scheduled?.at??null,latestPublication:s.history[0]?.id??null,issue:s.lastIssue})}});}
 async function publish(tx:Prisma.TransactionClient,s:CmsState,d:WebsiteDocument,actor:Actor,now:Date){await validate(tx,d);const revision={id:randomUUID(),publishedAt:now.toISOString(),actor:staff(actor),document:d};await tx.setting.upsert({where:{key:CORE_KEY},create:{key:CORE_KEY,value:JSON.stringify(d.core)},update:{value:JSON.stringify(d.core)}});return {...s,published:d,history:[revision,...s.history].slice(0,30),scheduled:null,lastIssue:null};}
+// Compatibility endpoint: immediate core changes must invalidate previously loaded CMS versions.
+export async function updateLegacyCore(actor:Actor,c:StoreContent){
+ return db.$transaction(async tx=>{
+  await lock(tx);
+  const current=await tx.user.findUnique({where:{id:actor.id},select:{role:true,isActive:true}});
+  if(!current?.isActive||current.role!=="SUPER_ADMIN")throw json({error:"Owner access required"},403);
+  if(c.campaignEnabled&&!await tx.coupon.findUnique({where:{code:c.couponCode}}))throw json({error:"Coupon not found"},400);
+  const s=await state(tx),old=await tx.setting.findUnique({where:{key:CORE_KEY}});
+  const published={...s.published,core:c},draft=hash(s.draft.core)===hash(s.published.core)?{...s.draft,core:c}:s.draft;
+  const next:CmsState={...s,version:s.version+1,draft,published,history:[{id:randomUUID(),publishedAt:new Date().toISOString(),actor:staff(actor),document:published},...s.history].slice(0,30),lastIssue:null};
+  await tx.setting.upsert({where:{key:CORE_KEY},create:{key:CORE_KEY,value:JSON.stringify(c)},update:{value:JSON.stringify(c)}});
+  await tx.setting.upsert({where:{key:CMS_KEY},create:{key:CMS_KEY,value:JSON.stringify(next)},update:{value:JSON.stringify(next)}});
+  await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"website.content.update",entity:"settings",entityId:CORE_KEY,before:old?.value??null,after:JSON.stringify(c)}});
+  return c;
+ });
+}
 export async function changeCms(actor:Actor,cmd:{version:number;action:"save"|"publish"|"schedule"|"cancel"|"restore";document?:WebsiteDocument;at?:string;revisionId?:string}){
  return db.$transaction(async tx=>{await lock(tx);let s=await state(tx);if(s.version!==cmd.version)throw json({error:"Content changed; reload the studio"},409);const current=await tx.user.findUnique({where:{id:actor.id},select:{role:true,isActive:true}});if(!current?.isActive||current.role!=="SUPER_ADMIN")throw json({error:"Owner access required"},403);
  const now=new Date();s={...s,version:s.version+1,lastIssue:null};

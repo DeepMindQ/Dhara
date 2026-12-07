@@ -10,8 +10,8 @@ Scope: isolated admin-permissions-acceptance branch. Engineering acceptance is n
 | ADM04 Bundles, discounts and coupons | Engineering accepted | ac0bd7ba81c73ae74f68a82a2b86a6807bbbeecc; run 47731811492, job 146342680980; 134/134 |
 | ADM05 Customer administration, returns and support | Engineering accepted | bbe6e7e813c194109d94f69879a2c6e18e346e2d; run 47740839937, job 146371412480; 139/139 |
 | ADM06 Finance, payments, refunds and reconciliation | Engineering accepted | f2540f3c87778e1e43ea56179d8dbb2a6a84793e; run 47749133599, job 146397684899; 143/143 |
-| ADM07 Reports and analytics | In development | Report filter/export state, accessible sorting, GST/IST reconciliation gates; new CI pending |
-| ADM08 Website management | Pending | Dedicated acceptance pending |
+| ADM07 Reports and analytics | Engineering accepted | ea8df65241929727d7006b6a79ff5f1eca4072e7; run 47762419066, job 146439746228; 148/148 |
+| ADM08 Website management | In development | Version-safe legacy content updates, studio command/recovery integrity, UI publication and storefront acceptance; CI pending |
 | ADM09 Employee access and security | Pending | Dedicated acceptance pending |
 | ADM10 Store settings | Pending | Dedicated acceptance pending |
 | ADM11 Regression, freeze and evidence | Pending | Dedicated acceptance pending |
@@ -106,3 +106,11 @@ Run 47756467907, job 146420865208, revision ab929ae1d1b838d7a4254b35ae803620757f
 ## ADM07 final regression cascade correction — 2026-12-07
 
 Run 47759809738, job 146431418460, revision 78e10af8268fd2deeef46c3cafaabca64873f901: 85 passed, 63 failed. First failure was the existing ADM03 tracking scenario at dialog dismissal after an expected 409 stale update. Subsequent dispatch, buyer tracking, navigation, and dependent fixture failures cascaded; independently isolated CRM passed. Executive scenario reached browser navigation after its API/database and workbook assertions, then failed on the blocked shared navigation. Source inspection shows OrderDetail intentionally prevents closure while save is busy, and Playwright response arrival alone does not establish React handler completion. Added synchronization to require the visible stale-update error and enabled close control before preserving the existing Escape dismissal assertion, then confirm the order register is usable. No timeout increase, application changes, removed tests, or bypass of business validation. The synchronization hypothesis requires a complete rerun; do not attribute all 63 failures conclusively to a single defect without the next evidence. ADM07 remains open; no production changes.
+
+## ADM07 closure — 2026-12-07
+
+[Run 47762419066](https://github.com/DeepMindQ/Dhara/actions/runs/47762419066), job 146439746228, exact revision ea8df65241929727d7006b6a79ff5f1eca4072e7: 148 passed, zero failed. Actual logs confirm all five dedicated ADM07 gates: GST reporting and filters, cross-report sales/product/collections and actual CSV/XLSX values, stock journal reconciliation, CRM portfolio/privacy and interruption recovery, executive current/prior-period reconciliation, workbook formula/cache and responsive recovery. Previously failing ADM03 tracking regression also passed. Accessibility automated scans limited to owner overview and customer mobile; responsive checks are not comprehensive accessibility certification. Isolated production-mode application and disposable PostgreSQL only; no hosted GoDaddy acceptance, real provider validation, or production release authorization. Engineering accepted for exercised gates. Proceed ADM08.
+
+## ADM08 initial development — 2026-12-07
+
+Existing CMS already implements private drafts, sections/navigation, multiple banners, private media, scheduled publication and rollback. Preserve these and the legacy website-content API. Legacy immediate content writes now share the CMS version, publication history and transaction lock; unsaved server drafts are preserved when core differs, synchronized when unchanged, scheduled release conflict detection retained. Publishing studio serializes commands/reloads/uploads and prevents edit loss during requests; persistent errors expose network interruption and stale revision conflicts. Dedicated actual UI draft/save/publish, legacy version conflict, interrupted save, banner visibility, anonymous storefront and role isolation assertions added. New CI pending. No production changes.
