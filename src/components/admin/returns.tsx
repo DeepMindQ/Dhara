@@ -265,6 +265,9 @@ export function RefundsTab({canManage=true,initialStatus="all"}:{canManage?:bool
   const [total, setTotal] = React.useState(0);
   const [status, setStatus] = React.useState(initialStatus);
   const [page, setPage] = React.useState(1);
+  const [q,setQ]=React.useState("");
+  const [loadError,setLoadError]=React.useState(false),[saveError,setSaveError]=React.useState("");
+  const sequence=React.useRef(0);
   const [loading, setLoading] = React.useState(true);
   const [open, setOpen] = React.useState<RefundRow | null>(null);
   const [reference, setReference] = React.useState("");
@@ -272,47 +275,54 @@ export function RefundsTab({canManage=true,initialStatus="all"}:{canManage?:bool
   const pageSize = 20;
 
   const load = React.useCallback(async () => {
-    setLoading(true);
-    const { data } = await api<{ refunds: RefundRow[]; total: number }>(
-      `/api/admin/refunds?status=${status}&page=${page}&pageSize=${pageSize}`
-    );
-    setRows(data.refunds ?? []);
-    setTotal(data.total ?? 0);
-    setLoading(false);
-  }, [status, page]);
+    const seq=++sequence.current;setLoading(true);setLoadError(false);
+    try {
+      const {ok,data}=await api<{refunds:RefundRow[];total:number}>(`/api/admin/refunds?q=${encodeURIComponent(q)}&status=${status}&page=${page}&pageSize=${pageSize}`);
+      if(seq!==sequence.current)return;
+      if(!ok)throw Error("Refund register unavailable");
+      setRows(data.refunds??[]);setTotal(data.total??0);
+    }catch{if(seq===sequence.current)setLoadError(true);}
+    finally{if(seq===sequence.current)setLoading(false);}
+  }, [status, page,q]);
 
   React.useEffect(() => {
-    void load();
-  }, [load]);
+    const timer=window.setTimeout(()=>void load(),q?250:0);
+    return()=>{window.clearTimeout(timer);sequence.current++;};
+  }, [load,q]);
 
   const setRefundStatus = async (r: RefundRow, next: string) => {
-    setBusy(true);
+    if(busy||!canManage)return;
+    setBusy(true);setSaveError("");
+    try{
     const { ok, data } = await api<{ error?: string }>(`/api/admin/refunds?id=${r.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ status: next, reference: reference || undefined }),
     });
-    setBusy(false);
     if (ok) {
       toast.success(`${r.refundNo} → ${next}`);
       setOpen(null);
       setReference("");
       void load();
-    } else toast.error(data.error ?? "Failed");
+    } else {setSaveError(data.error??"Refund update failed");void load();}
+    }catch{setSaveError("Connection interrupted. Refresh the register and verify refund status before retrying.");void load();}
+    finally{setBusy(false);}
   };
 
   return (
     <div className="space-y-3">
       <Toolbar
-        q=""
-        setQ={() => {}}
-        placeholder=""
+        q={q}
+        setQ={v=>{setQ(v);setPage(1);}}
+        placeholder="Search refund, order or customer…"
         statuses={["open_queue","pending", "approved", "processing", "completed", "failed"]}
         status={status}
-        setStatus={setStatus}
+        setStatus={v=>{setStatus(v);setPage(1);}}
       />
       {loading ? (
         <Loading />
+      ) : loadError ? (
+        <div role="alert" className="rounded-lg border p-4">Refund register unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>
       ) : (
         <>
           <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
@@ -338,7 +348,7 @@ export function RefundsTab({canManage=true,initialStatus="all"}:{canManage?:bool
                       key={r.id}
                       onClick={() => {
                         setOpen(r);
-                        setReference(r.reference ?? "");
+                        setReference(r.reference ?? "");setSaveError("");
                       }}
                       className="cursor-pointer border-b border-border/40 last:border-0 hover:bg-secondary/30"
                     >
@@ -394,24 +404,25 @@ export function RefundsTab({canManage=true,initialStatus="all"}:{canManage?:bool
                 <Label htmlFor="ref-utr" className="text-xs text-muted-foreground">
                   Bank / gateway reference (UTR, refund id…)
                 </Label>
-                <Input id="ref-utr" readOnly={!canManage} className="mt-1 bg-card" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="UTR…" />
+                <Input id="ref-utr" readOnly={!canManage||viaGateway(open)||["completed","failed"].includes(open.status)} className="mt-1 bg-card" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="UTR…" />
                 <p className="mt-0.5 text-[0.65rem] text-muted-foreground">
                   {viaGateway(open)
                     ? "Optional here — the gateway reference is filled in automatically."
                     : "Required to complete a manual (COD / bank transfer) refund."}
                 </p>
               </div>
-              {canManage && open.status !== "completed" && (
+              {saveError&&<p role="alert" className="text-sm text-destructive">{saveError}</p>}
+              {canManage && !["completed","failed"].includes(open.status) && (
                 <div className="flex flex-wrap gap-2">
                   {open.status === "pending" && (
                     <Button size="sm" className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={() => void setRefundStatus(open, "approved")}>
                       Approve
                     </Button>
                   )}
-                  <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void setRefundStatus(open, "processing")}>
+                  {open.status==="approved"&&<Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => void setRefundStatus(open, "processing")}>
                     {viaGateway(open) ? "Execute gateway refund" : "Mark processing"}
-                  </Button>
-                  <Button
+                  </Button>}
+                  {open.status==="processing"&&!viaGateway(open)&&<Button
                     size="sm"
                     className="rounded-full bg-leaf-dark text-cream"
                     disabled={busy || reference.trim().length < 4}
@@ -424,15 +435,17 @@ export function RefundsTab({canManage=true,initialStatus="all"}:{canManage?:bool
                     }
                   >
                     Complete refund
-                  </Button>
-                  <Button size="sm" variant="outline" className="rounded-full border-destructive/30 text-destructive" disabled={busy} onClick={() => void setRefundStatus(open, "failed")}>
+                  </Button>}
+                  {["pending","approved"].includes(open.status)&&<Button size="sm" variant="outline" className="rounded-full border-destructive/30 text-destructive" disabled={busy} onClick={() => void setRefundStatus(open, "failed")}>
                     Mark failed
-                  </Button>
+                  </Button>}
                 </div>
               )}
+              {open.status==="processing"&&viaGateway(open)&&<p role="status" className="rounded-lg border p-2">Await verified provider confirmation. Do not issue another refund.</p>}
+              {open.note&&<p className="text-xs text-muted-foreground">{open.note}</p>}
               {open.status === "completed" && (
                 <p className="rounded-lg bg-leaf/10 px-3 py-2 text-xs text-leaf-dark">
-                  Completed {open.processedAt ? fmtDate(open.processedAt) : ""} — the payment row is now marked refunded.
+                  Completed {open.processedAt ? fmtDate(open.processedAt) : ""} — the recorded payment status reflects total completed refunds.
                 </p>
               )}
             </div>

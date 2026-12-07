@@ -58,3 +58,7 @@ Run 47739797455 (job 146368135816) tested 978cd164991d1ce92ee50037fec58b0fda0ed6
 ## ADM06 development — 2026-12-07
 
 Payment collection, adjustments, fee synchronization and bank reconciliation now record mandatory audit evidence in the same transaction as the mutation. Fee synchronization locks the order and rejects closed or changed records. Payment list validates pagination. Added dedicated actual application API acceptance through the browser runner: premature collection, duplicate/concurrent collection and adjustments, exact fractional settlement, invalid date/amount rejection, closed settlement and actor audit counts. Full CI and additional refund/UI/finance gates pending; not engineering accepted. No production deployment or database modifications.
+
+## ADM06 extended development — 2026-12-07
+
+[Run 47741965774](https://github.com/DeepMindQ/Dhara/actions/runs/47741965774), job 146374965591, tested 720aff982ca176e0ab43b2e44eef2b0c2d29ea5b: 140 passed, zero failed. Extended refund changes now make transition audit and buyer notification mandatory in the database transaction; verified provider completion records equivalent evidence. Refund search, explicit permissible actions and interrupted-save recovery added. Dedicated browser lifecycle and concurrent partial/full refund balance tests added. Full rerun pending. No live provider, hosted acceptance or production changes.

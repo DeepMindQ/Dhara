@@ -56,6 +56,8 @@ export async function POST(req:Request){
         if(total>paise(refund.payment!.amount)) throw Error("Refund exceeds capture");
         await tx.payment.update({where:{id:refund.payment!.id},data:{status:total===paise(refund.payment!.amount)?"refunded":"partially_refunded"}});
         await queueBusinessEmail(tx,"refund:"+refund.id,refund.order.email,"refund_processed",{name:refund.order.customerName,amount:`₹${refund.amount}`,orderNo:refund.order.orderNo,status:"processed",reference:r.id??""});
+        await tx.auditLog.create({data:{actorName:"Razorpay webhook",actorRole:"system",action:"refund.completed",entity:"refund",entityId:refund.id,before:JSON.stringify({status:current.status}),after:JSON.stringify({status:"completed",reference:r.id,amount:refund.amount})}});
+        if(refund.order.userId)await tx.notification.create({data:{userId:refund.order.userId,type:"refund",title:"Refund "+refund.refundNo+" — completed",body:"Your refund of ₹"+refund.amount+" has been confirmed by the payment provider."}});
       });
     }
     await db.webhookEvent.updateMany({where:{id:eventId,claimToken:token},data:{status:"processed",processedAt:new Date(),error:null,claimToken:null}});
