@@ -66,3 +66,7 @@ Payment collection, adjustments, fee synchronization and bank reconciliation now
 ## ADM06 final gate development — 2026-12-07
 
 [Run 47746356231](https://github.com/DeepMindQ/Dhara/actions/runs/47746356231), job 146388941296, tested aacd67541a5cb76cfb757e258fbdf4eec108b195: 141 passed, zero failed. Refund UI and concurrent partial/full balance protection accepted at that revision. Existing finance command centre, cash journal, finance workbook and GST invoice UI regression retained. Added atomic tax registration and cross-order document numbering lock, credit note recipient/place-of-supply identity check, refund cashbook date guard and persistent cashbook errors. Added real cashbook UI record/reverse/duplicate recovery and GST credit-note UI and exact reconciliation scenarios. New CI required before closure. GST records remain externally reviewed documents, not statutory issuance or tax certification. No production deployment or data changes.
+
+## ADM06 corrective UI accessibility — 2026-12-07
+
+Run 47747363995, job 146392129411: 141 passed, 2 failed at exact revision d899f08f34dc6b3042c9bc1f56060d801eb1f725. Cashbook and GST credit-note browser scenarios timed out locating native selects by exact accessible name. Added explicit accessible names to movement type, evidence record, bank account, document type and completed refund controls. Existing tests and assertions unchanged. Full rerun required; no milestone closure or production changes.
