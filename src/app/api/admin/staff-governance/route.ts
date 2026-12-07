@@ -28,7 +28,7 @@ export async function PATCH(req:Request){return guarded(async()=>{const actor=aw
  const current=await tx.user.findUnique({where:{id:actor.id},select:{role:true,isActive:true}});if(!current?.isActive||current.role!=="SUPER_ADMIN")throw json({error:"Owner access no longer valid"},403);
  const user=await tx.user.findFirst({where:{id:input.id,role:{in:roles}},select});if(!user)throw json({error:"Staff member not found"},404);
  if(user.staffRevision!==input.revision)throw json({error:"Staff record changed; refresh"},409);
- if(Object.keys(input.restrictions).some(k=>!(MODULES as readonly string[]).includes(k)||k==="dashboard"||!can(user.role,k as Module)))throw json({error:"Restrict only existing non-dashboard role permissions"},400);
+ if(Object.keys(input.restrictions).some(k=>!(MODULES as readonly string[]).includes(k)||k==="dashboard"||!can(user.role,k as Module)||(input.restrictions[k]==="view"&&!can(user.role,k as Module,"manage"))))throw json({error:"Restrict only existing non-dashboard role permissions"},400);
  if(user.role==="SUPER_ADMIN"&&Object.keys(input.restrictions).length)throw json({error:"Owner permissions cannot be restricted"},400);
  const sorted=JSON.stringify(Object.fromEntries(Object.entries(input.restrictions).sort(([a],[b])=>a.localeCompare(b)))),old=JSON.stringify(Object.fromEntries(Object.entries(parseRestrictions(user.staffAccess)??{}).sort(([a],[b])=>a.localeCompare(b)))),security=sorted!==old||parseRestrictions(user.staffAccess)===null;
  const updated=await tx.user.update({where:{id:user.id},data:{department:input.department,jobTitle:input.jobTitle,staffAccess:sorted,staffRevision:{increment:1},...(security?{sessionEpoch:{increment:1}}:{})},select});
