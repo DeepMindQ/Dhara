@@ -20,7 +20,7 @@ const toCsv = (columns: string[], rows: Row[]) => {
   const cell = (v: string | number | undefined) => {
     const raw = String(v ?? "");
     const s=typeof v==="string"&&/^[\s]*[=+\-@\t\r]/.test(raw)?"\u0027"+raw:raw;
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [columns.join(","), ...rows.map((r) => columns.map((c) => cell(r[c])).join(","))].join("\n");
 };
@@ -65,7 +65,8 @@ export async function GET(req: Request) {
         b.net += paise(o.total);
         bucket.set(k, b);
       }
-      const completedRefunds=await tx.refund.findMany({where:{status:"completed",processedAt:{not:null,...range}}});
+      const completedRefunds=await tx.refund.findMany({where:{status:"completed",processedAt:{not:null,...range}},take:50001});
+      if(completedRefunds.length>50000)throw json({error:"Select a narrower refund reporting range"},422);
       for (const r of completedRefunds) {
           {
             const k = bucketKey(r.processedAt!, granularity);
@@ -295,7 +296,7 @@ export async function GET(req: Request) {
     return {columns,rows,summary};
     },{isolationLevel:"RepeatableRead",timeout:25000,maxWait:10000});
     const {columns,rows,summary}=result;
-    const scope={from:from||null,to:to||null,granularity,asOf:asOf.toISOString(),dateBasis:type==="settlements"?"Collection or reconciled settlement date (IST)":type==="sales"?"Order creation and completed refund processing dates (IST)": ["inventory","low_stock","batches"].includes(type)?"Current inventory; date filter does not apply":type==="gst"?"Reviewed document issue date (IST)":"Record creation date (IST)"};
+    const scope={from:from||null,to:to||null,granularity,asOf:asOf.toISOString(),dateBasis:type==="settlements"?"Collection or reconciled settlement date (IST)":type==="sales"?"Order creation and completed refund processing dates (IST)": ["inventory","low_stock","batches"].includes(type)?"Current inventory; date filter does not apply":type==="gst"?"Reviewed document issue date (IST)":type==="customers"?"All current customers; purchase totals by order creation date (IST)":type==="coupons"?"All current coupons; usage by order creation date (IST)":type==="cancellations"?"Cancelled orders by order creation date (IST), not cancellation date":"Record creation date (IST)"};
     if(rows.length>50000)return json({error:"Select a narrower report range"},422);
     if(format==="xlsx"){
       if(rows.length>50000)return json({error:"Select a narrower report range"},400);

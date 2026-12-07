@@ -1519,6 +1519,20 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  for(const id of [invoice.id,stored.id])assert.equal(await db.auditLog.count({where:{entityId:id,action:"tax_document.register",actorId:owner.id}}),1);
  const print=await cp.request.get(base+"/api/orders/"+order.id+"/tax-document?document="+stored.id);assert.equal(print.status(),200);const html=await print.text();assert.ok(html.includes("Total ₹42.00")&&html.includes("Original QA/GST/06I"));await shot(p,"adm06-gst-credit-note");
  },p);
+ await step("ADM07 report UI GST reconciliation, accessible sort and invalid filter recovery",async()=>{
+ const day=new Date(Date.now()+19800000).toISOString().slice(0,10),root=base+"/api/admin/reports",q="?type=gst&granularity=month&from="+day+"&to="+day;
+ const data=await p.request.get(root+q).then(r=>r.json()),invoice=data.rows.find(r=>r.document_no==="QA/GST/06I"),credit=data.rows.find(r=>r.document_no==="QA/GST/06C");
+ assert.equal(invoice.gross,105);assert.equal(credit.gross,-42);assert.equal(Math.round((invoice.gross+credit.gross)*100),6300);assert.equal(Math.round((invoice.total_tax+credit.total_tax)*100),300);
+ await go(p,"Business intelligence");await p.getByLabel("Report type",{exact:true}).click();await p.getByRole("option",{name:"GST & tax report",exact:true}).click();
+ await p.getByLabel("From date",{exact:true}).fill(day);await p.getByLabel("To date",{exact:true}).fill(day);
+ await p.getByText("QA/GST/06C",{exact:true}).waitFor();const sort=p.getByRole("button",{name:"Sort by gross",exact:true});await sort.focus();await p.keyboard.press("Enter");assert.equal(await sort.locator("..").getAttribute("aria-sort"),"ascending");await p.keyboard.press("Enter");assert.equal(await sort.locator("..").getAttribute("aria-sort"),"descending");
+ const csv=p.waitForEvent("download");await p.getByRole("link",{name:"Export CSV",exact:true}).click();assert.ok((await csv).suggestedFilename().endsWith(".csv"));
+ const excel=p.waitForEvent("download");await p.getByRole("link",{name:"Export Excel (.xlsx)",exact:true}).click();assert.ok((await excel).suggestedFilename().endsWith(".xlsx"));
+ const yesterday=new Date(Date.now()+19800000-86400000).toISOString().slice(0,10);await p.getByLabel("To date",{exact:true}).fill(yesterday);await p.getByRole("alert").getByText(/Report unavailable/).waitFor();assert.equal(await p.getByRole("button",{name:"Export CSV",exact:true}).isEnabled(),false);
+ await p.getByLabel("To date",{exact:true}).fill(day);await p.getByText("QA/GST/06C",{exact:true}).waitFor();assert.equal(await p.getByRole("link",{name:"Export CSV",exact:true}).count(),1);
+ const opsReport=await context();try{await loginStaff(opsReport.page,await actor("OPERATIONS","-adm07-reports"));for(const format of ["json","csv","xlsx"])assert.equal((await opsReport.page.request.get(root+q+"&format="+format)).status(),403);}finally{await opsReport.ctx.close();}
+ await shot(p,"adm07-gst-report-reconciliation");
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);

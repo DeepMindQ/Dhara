@@ -27,7 +27,7 @@ const REPORTS = [
   ["coupons", "Discount & coupon report"],
 ] as const;
 
-type Report = { columns: string[]; rows: Record<string, string | number>[]; summary: string; count: number;scope?:{asOf:string;dateBasis:string} };
+type Report = { type:string; columns: string[]; rows: Record<string, string | number>[]; summary: string; count: number;scope?:{asOf:string;dateBasis:string;from:string|null;to:string|null;granularity:string} };
 
 export function ReportsTab({restricted=false,initialFrom="",initialTo=""}:{restricted?:boolean;initialFrom?:string;initialTo?:string}={}) {
   const [type, setType] = React.useState<string>("sales");
@@ -63,17 +63,17 @@ export function ReportsTab({restricted=false,initialFrom="",initialTo=""}:{restr
     });
   }, [report, sort]);
 
+  const current=Boolean(report&&report.type===type&&report.scope?.from===(from||null)&&report.scope?.to===(to||null)&&report.scope?.granularity===granularity&&!loading&&!error);
   const header = (col: string) => (
     <th
       key={col}
-      className="cursor-pointer select-none px-4 py-2.5 text-left hover:text-forest"
-      onClick={() =>
-        setSort((s) => (s?.col === col ? { col, dir: s.dir === 1 ? -1 : 1 } : { col, dir: 1 }))
-      }
-      aria-label={`Sort by ${col}`}
+      className="px-4 py-2.5 text-left"
+      aria-sort={sort?.col===col?(sort.dir===1?"ascending":"descending"):"none"}
     >
+      <button type="button" className="cursor-pointer select-none hover:text-forest" aria-label={`Sort by ${col}`} onClick={()=>setSort(s=>s?.col===col?{col,dir:s.dir===1?-1:1}:{col,dir:1})}>
       {col.replace(/_/g, " ")}
       {sort?.col === col ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
+      </button>
     </th>
   );
 
@@ -106,7 +106,7 @@ export function ReportsTab({restricted=false,initialFrom="",initialTo=""}:{restr
         )}
         <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-36 rounded-full bg-card text-sm" aria-label="From date" />
         <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-36 rounded-full bg-card text-sm" aria-label="To date" />
-        <Button asChild size="sm" className="rounded-full bg-leaf-dark text-cream">
+        {current?<><Button asChild size="sm" className="rounded-full bg-leaf-dark text-cream">
           <a
             href={`/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}&format=csv`}
             download
@@ -115,7 +115,7 @@ export function ReportsTab({restricted=false,initialFrom="",initialTo=""}:{restr
             Export CSV
           </a>
         </Button>
-        <Button asChild size="sm" variant="outline"><a href={`/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}&format=xlsx`} download><Download className="mr-1 h-4 w-4"/>Export Excel (.xlsx)</a></Button>
+        <Button asChild size="sm" variant="outline"><a href={`/api/admin/reports?type=${type}&granularity=${granularity}&from=${from}&to=${to}&format=xlsx`} download><Download className="mr-1 h-4 w-4"/>Export Excel (.xlsx)</a></Button></>:<><Button disabled size="sm">Export CSV</Button><Button disabled size="sm" variant="outline">Export Excel (.xlsx)</Button></>}
       </div>
 
       {report?.scope&&<p className="text-xs text-muted-foreground">{report.scope.dateBasis} · As of {new Date(report.scope.asOf).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}. Exports use a fresh snapshot.</p>}
@@ -127,7 +127,7 @@ export function ReportsTab({restricted=false,initialFrom="",initialTo=""}:{restr
       )}
 
       {!loading&&report&&rows.length>0&&["sales","products","categories","order_status"].includes(type)&&<section className="rounded-xl border bg-card p-4"><h2 className="font-semibold">Visual analysis · {type==="sales"?"Order value less completed refunds":type==="order_status"?"Orders by status":"Gross merchandise value"}</h2><p className="text-xs text-muted-foreground">First 20 rows in current sort order.</p><div className="mt-4 h-72"><ResponsiveContainer width="100%" height="100%"><BarChart data={rows.slice(0,20)}><CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false}/><XAxis dataKey={report.columns[0]} tick={{fontSize:10}}/><YAxis tick={{fontSize:11}}/><Tooltip/><Bar dataKey={type==="sales"?"net_sales":type==="order_status"?"orders":"revenue"} fill="#176b62" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div></section>}
-      {error?<div className="rounded-xl border p-4">Report unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>:loading ? (
+      {error?<div role="alert" className="rounded-xl border p-4">Report unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>:loading ? (
         <Loading />
       ) : (
         <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">

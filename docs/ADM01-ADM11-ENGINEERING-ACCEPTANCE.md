@@ -9,8 +9,8 @@ Scope: isolated admin-permissions-acceptance branch. Engineering acceptance is n
 | ADM03 Orders, fulfilment and delivery | Engineering accepted | 4b14daacdc5538654f1b6c76d3ecf6f30d2a9c60; run 47691389557, job 146214441749; 131/131 |
 | ADM04 Bundles, discounts and coupons | Engineering accepted | ac0bd7ba81c73ae74f68a82a2b86a6807bbbeecc; run 47731811492, job 146342680980; 134/134 |
 | ADM05 Customer administration, returns and support | Engineering accepted | bbe6e7e813c194109d94f69879a2c6e18e346e2d; run 47740839937, job 146371412480; 139/139 |
-| ADM06 Finance, payments, refunds and reconciliation | In development | Payment mutation/audit atomicity, pagination and settlement concurrency gates added; CI pending |
-| ADM07 Reports and analytics | Pending | Dedicated acceptance pending |
+| ADM06 Finance, payments, refunds and reconciliation | Engineering accepted | f2540f3c87778e1e43ea56179d8dbb2a6a84793e; run 47749133599, job 146397684899; 143/143 |
+| ADM07 Reports and analytics | In development | Report filter/export state, accessible sorting, GST/IST reconciliation gates; new CI pending |
 | ADM08 Website management | Pending | Dedicated acceptance pending |
 | ADM09 Employee access and security | Pending | Dedicated acceptance pending |
 | ADM10 Store settings | Pending | Dedicated acceptance pending |
@@ -70,3 +70,11 @@ Payment collection, adjustments, fee synchronization and bank reconciliation now
 ## ADM06 corrective UI accessibility — 2026-12-07
 
 Run 47747363995, job 146392129411: 141 passed, 2 failed at exact revision d899f08f34dc6b3042c9bc1f56060d801eb1f725. Cashbook and GST credit-note browser scenarios timed out locating native selects by exact accessible name. Added explicit accessible names to movement type, evidence record, bank account, document type and completed refund controls. Existing tests and assertions unchanged. Full rerun required; no milestone closure or production changes.
+
+## ADM06 closure — 2026-12-07
+
+[Run 47749133599](https://github.com/DeepMindQ/Dhara/actions/runs/47749133599), job 146397684899, tested exact revision f2540f3c87778e1e43ea56179d8dbb2a6a84793e: 143 passed, zero failed. Four dedicated ADM06 scenarios passed: manual collection/adjustment and exact bank reconciliation, refund UI lifecycle and concurrent balance protection, cashbook UI recording/duplicate rejection/reversal and exact movement, GST invoice and credit-note UI with exact tax/source identity/duplicate rejection. Existing finance dashboards, report exports and regression retained. Accessibility scan scope is owner overview and customer mobile only. Engineering closure is for disposable PostgreSQL production-mode browser tests; live Razorpay, statutory GST approval, physical bank evidence and hosted GoDaddy acceptance are not established. ADM06 engineering accepted; proceed ADM07. Node.js 20 action-runtime deprecation warning is nonblocking and should be tracked for CI maintenance.
+
+## ADM07 development — 2026-12-07
+
+Started report usability and evidence integrity: keyboard-sortable headers and aria-sort, disable exports during loading or failed/stale filter selection, visible error feedback, precise report date-basis descriptions, bound completed-refund retrieval and CSV CR escaping. Added browser GST report cross-check against ADM06 invoice/credit note fixtures, filter error recovery, keyboard sorting, restricted role direct report access and export tests. Full regression pending. No production changes.
