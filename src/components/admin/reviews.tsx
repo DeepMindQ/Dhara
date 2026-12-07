@@ -25,42 +25,35 @@ type AdminReview = {
 export function ReviewsTab({canManage=true}:{canManage?:boolean}={}) {
   const [reviews, setReviews] = React.useState<AdminReview[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [error,setError]=React.useState(""),[actionError,setActionError]=React.useState(""),[busy,setBusy]=React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
-    const { data } = await api<{ reviews: AdminReview[] }>("/api/admin/reviews");
-    setReviews(data.reviews ?? []);
-    setLoading(false);
+    setError("");try{const {ok,data}=await api<{reviews:AdminReview[]}>("/api/admin/reviews");if(!ok)throw Error();setReviews(data.reviews??[]);}catch{setError("Review register unavailable.");}finally{setLoading(false);}
   }, []);
 
   React.useEffect(() => {
     void load();
   }, [load]);
 
-  const patch = async (id: string, body: Record<string, unknown>) => {
-    const { ok } = await api(`/api/admin/reviews/${id}`, {
+  const patch = async (r:AdminReview, body: Record<string, unknown>) => {
+    if(!canManage||busy)return;setBusy(true);setActionError("");try{const { ok,data } = await api<{error?:string}>(`/api/admin/reviews/${r.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({...body,expected:{approved:r.approved,verified:r.verified}}),
     });
-    if (!ok) {
-      toast.error("Could not update the review");
-      return;
-    }
-    void load();
+    if(!ok){setActionError(data.error??"Could not update review");}await load();
+    }catch{setActionError("Connection interrupted. Refresh reviews before retrying.");}finally{setBusy(false);}
   };
 
   const remove = async (id: string) => {
-    if (!window.confirm("Delete this review permanently?")) return;
-    const { ok } = await api(`/api/admin/reviews/${id}`, { method: "DELETE" });
-    if (!ok) {
-      toast.error("Could not delete the review");
-      return;
-    }
-    toast.success("Review deleted");
-    void load();
+    if (!canManage||busy||!window.confirm("Delete this review permanently?")) return;
+    setBusy(true);setActionError("");try{const { ok } = await api(`/api/admin/reviews/${id}`, { method: "DELETE" });
+    if(!ok)setActionError("Could not delete the review");else toast.success("Review deleted");await load();
+    }catch{setActionError("Connection interrupted. Refresh reviews before retrying.");}finally{setBusy(false);}
   };
 
+  if(error)return <div role="alert">{error} <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>;
   if (loading)
     return (
       <div className="flex items-center justify-center gap-2 py-14 text-sm text-muted-foreground">
@@ -70,12 +63,13 @@ export function ReviewsTab({canManage=true}:{canManage?:boolean}={}) {
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      {actionError&&<p role="alert" className="md:col-span-2 text-destructive">{actionError} <Button variant="outline" onClick={()=>void load()}>Refresh reviews</Button></p>}
       {reviews.length === 0 && (
         <p className="py-14 text-center text-sm text-muted-foreground md:col-span-2">No reviews yet.</p>
       )}
       {reviews.map((r) => (
         <div
-          key={r.id}
+          key={r.id} data-review-id={r.id}
           className={`rounded-2xl border bg-card p-5 ${
             r.approved ? "border-border" : "border-destructive/30 opacity-80"
           }`}
@@ -128,7 +122,7 @@ export function ReviewsTab({canManage=true}:{canManage?:boolean}={}) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => void patch(r.id, { approved: !r.approved })}
+              disabled={busy} onClick={() => void patch(r, { approved: !r.approved })}
               className="h-8 rounded-full text-[0.72rem]"
             >
               {r.approved ? (
@@ -146,7 +140,7 @@ export function ReviewsTab({canManage=true}:{canManage?:boolean}={}) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => void patch(r.id, { verified: !r.verified, approved: true })}
+              disabled={busy} onClick={() => void patch(r, { verified: !r.verified })}
               className="h-8 rounded-full text-[0.72rem]"
             >
               <BadgeCheck className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
@@ -155,7 +149,7 @@ export function ReviewsTab({canManage=true}:{canManage?:boolean}={}) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => void remove(r.id)}
+              disabled={busy} onClick={() => void remove(r.id)}
               className="h-8 rounded-full border-destructive/30 text-destructive hover:bg-destructive/10 text-[0.72rem]"
             >
               <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />

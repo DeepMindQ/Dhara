@@ -46,3 +46,7 @@ Coupon UI lifecycle passed at exact revision 9a98d6d2b4d0352512a77264fbd22fab68f
 ## ADM05 development — 2026-12-07
 
 Customer state transitions serialized with audit and session epoch; stale edits rejected, identical requests no-op. Customer register and history recovery; returns and replacement tracking validation and atomic transition audit/notification; support thread refresh and retry protection. Dedicated browser tests pending CI. No production changes.
+
+## ADM05 extended acceptance — 2026-12-07
+
+Run 47739797455 (job 146368135816) tested 978cd164991d1ce92ee50037fec58b0fda0ed6c0: 136 passed, 1 failed. Customer session/state and support lifecycle passed. Return assertion counted customer creation plus three administrator transitions; revised assertion checks exact actions and actor IDs, preserving the three transition requirements. Extended replacement/private photo and review moderation UI acceptance added; replacement of inactive products blocked, review photo references parsed safely, verification no longer implicitly publishes, moderation and deletion audited atomically. Full regression pending.

@@ -121,7 +121,10 @@ export async function PATCH(req: Request) {
         }
         try{
           await tx.$queryRaw`SELECT set_config('dhara.stock_reference',${current.returnNo},true)`;
-          for(const pid of [...new Set([...grouped.values()].map(v=>v.productId))].sort())await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${pid} FOR SHARE`;
+          for(const pid of [...new Set([...grouped.values()].map(v=>v.productId))].sort()){
+            await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" = ${pid} FOR SHARE`;
+            if(!await tx.product.findFirst({where:{id:pid,isActive:true}}))throw json({error:"Replacement product unavailable; resolve with customer support"},409);
+          }
           const allocations=await planAndReserveBatches(tx,[...grouped.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,v])=>v),settings.minShelfLifeDays);
           for(const allocation of allocations)for(const slice of allocation.slices){
             const cost=await packUnitCost(tx,allocation.productId,allocation.packId);

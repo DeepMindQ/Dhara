@@ -79,7 +79,7 @@ export function ReturnsTab({canManage=true,initialStatus="all"}:{canManage?:bool
     if(!canManage||busy)return;
     if (
       ["approved", "rejected", "completed"].includes(next) &&
-      !window.confirm(`Mark ${r.returnNo} as ${next}?${next === "approved" || next === "completed" ? " Refund review follows accepted return completion." : ""}`)
+      !window.confirm(`Mark ${r.returnNo} as ${next}?${r.type==="return"&&(next === "approved" || next === "completed") ? " Refund review follows accepted return completion." : ""}`)
     )
       return;
     setBusy(true);setSaveError("");
