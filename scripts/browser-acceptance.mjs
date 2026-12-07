@@ -205,7 +205,12 @@ try{
   await d.getByRole("alert").getByText(/Connection interrupted/).waitFor();assert.equal((await db.order.findUniqueOrThrow({where:{id:packing.id}})).trackingNumber,null);
   assert.equal((await p.request.patch(base+"/api/admin/orders/"+packing.id,{data:{notes:"QA concurrent edit"}})).status(),200);
   const stale=p.waitForResponse(r=>r.url().endsWith("/api/admin/orders/"+packing.id)&&r.request().method()==="PATCH");await d.getByRole("button",{name:"Save tracking & notify buyer",exact:true}).click();assert.equal((await stale).status(),409);
-  assert.equal((await db.order.findUniqueOrThrow({where:{id:packing.id}})).trackingNumber,null);await p.keyboard.press("Escape");await d.waitFor({state:"hidden"});
+  assert.equal((await db.order.findUniqueOrThrow({where:{id:packing.id}})).trackingNumber,null);
+  // HTTP response arrival precedes the React save handler finishing and releasing the dialog.
+  await d.getByRole("alert").getByText(/Order changed/).waitFor({state:"visible"});
+  await d.getByRole("button",{name:"Close",exact:true}).waitFor({state:"visible"});
+  await p.keyboard.press("Escape");await d.waitFor({state:"hidden"});
+  await p.getByRole("button",{name:packing.orderNo,exact:true}).waitFor({state:"visible"});
  },p);
  await step("08-courier dispatch from UI",async()=>{await p.getByRole("button",{name:packing.orderNo,exact:true}).click();const d=p.getByRole("dialog");await d.getByLabel("AWB / tracking no.").fill("QA-AWB-01");await d.getByLabel("Courier handover reference").fill("QA pickup receipt");p.once("dialog",dialog=>dialog.accept());await d.getByRole("button",{name:"Confirm courier handover"}).click();await d.waitFor({state:"hidden"});const r=await db.order.findUniqueOrThrow({where:{id:packing.id}});assert.equal(r.status,"shipped");assert.equal(r.trackingNumber,"QA-AWB-01");},p);
  const customer=await context(true),cp=customer.page;
