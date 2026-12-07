@@ -78,3 +78,7 @@ Run 47747363995, job 146392129411: 141 passed, 2 failed at exact revision d899f0
 ## ADM07 development — 2026-12-07
 
 Started report usability and evidence integrity: keyboard-sortable headers and aria-sort, disable exports during loading or failed/stale filter selection, visible error feedback, precise report date-basis descriptions, bound completed-refund retrieval and CSV CR escaping. Added browser GST report cross-check against ADM06 invoice/credit note fixtures, filter error recovery, keyboard sorting, restricted role direct report access and export tests. Full regression pending. No production changes.
+
+## ADM07 extended development — 2026-12-07
+
+[Run 47751059917](https://github.com/DeepMindQ/Dhara/actions/runs/47751059917), job 146403745138, exact revision 5168dd4205520cddb96d29a294d2aa11fb1d41b2: 144 passed, zero failed. Initial report filter, GST reconciliation, accessible sorting, export and role gate passed. Sales dashboard now suppresses stale KPIs, records and Excel export during filter changes and refresh. Added independent PostgreSQL reconciliation across sales intelligence, general sales/product reports and finance collections/refunds, including exact CSV rows and numeric XLSX cells, with browser invalid-filter recovery. CI pending; ADM07 not yet closed. No production changes.
