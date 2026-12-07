@@ -34,3 +34,7 @@ Next iteration: ADM04 only. Preserve accepted behavior and tests. No production 
 ## ADM04 development — 2026-12-07
 
 Baseline documentation revision e7c212efbe08c098d2efb401caca2d18eb9ec0cc verified in run 47704607641: 131/131. Coupon duplicate creation now maps unique constraint conflicts to HTTP 409; pause/delete handle interruption and busy state. Added actual Admin UI create/edit/pause/reactivate/delete with independent database/audit assertions and concurrent duplicate creation. New revision acceptance pending CI. Bundle and promotion UI transaction gates remain outstanding.
+
+## ADM04 extended acceptance — 2026-12-07
+
+Coupon UI lifecycle passed at exact revision 9a98d6d2b4d0352512a77264fbd22fab68f222f3, run 47711819240, job 146279028622 (132/132). Extended revision 4e7d163fe2bf1dae0005c5fc1295d153158e96d5, run 47722098283, job 146311864650: 133 passed, 1 failed. Bundle UI lifecycle, owner authority, checkout/payment and stock reconciliation passed. Promotion scenario failed at coupon fixture creation because existing coupon schema requires integer rupee values. Preserve that contract; explicitly assert fractional coupon rejection and no persistence, then use INR 5 coupon with fractional INR 17.13 promotion and reconcile expected total INR 237.21. Full rerun required; ADM04 remains open. No hosted acceptance or release approval.
