@@ -100,6 +100,7 @@ function normalize(s: Settings | null | undefined): Settings | null {
 
 export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
   const [form, setForm] = React.useState<Settings | null>(null);
+  const baseline = React.useRef<Settings | null>(null);
   const [busy, setBusy] = React.useState(false);
   const saving = React.useRef(false);
   const [saveError, setSaveError] = React.useState("");
@@ -117,7 +118,8 @@ export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
         api<{ settings: Settings }>("/api/admin/settings"),
         api<{ user: { role: string } | null }>("/api/auth/me"),
       ]);
-      setForm(normalize(settingsRes.data.settings));
+      baseline.current=normalize(settingsRes.data.settings);
+      setForm(baseline.current);
       const r = meRes.data.user?.role ?? "";
       setRole(r);
       if (STAFF_ROLES.includes(r)) {
@@ -139,12 +141,20 @@ export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
     setSaveError("");
     setBusy(true);
     try {
-    const { ok, data } = await api<{ error?: string }>("/api/admin/settings", {
+    const previous=baseline.current;
+    if(!previous) {setSaveError("Reload settings before saving.");return;}
+    const patch: Record<string,unknown>={};
+    for(const key of Object.keys(form) as (keyof Settings)[]) {
+      if(key==="policies") {const policies=Object.fromEntries(POLICY_FIELDS.filter(([k])=>form.policies[k]!==previous.policies[k]).map(([k])=>[k,form.policies[k]]));if(Object.keys(policies).length)patch.policies=policies;}
+      else if(form[key]!==previous[key])patch[key]=form[key];
+    }
+    if(!Object.keys(patch).length){toast.info("No settings changes to save");return;}
+    const { ok, data } = await api<{ error?: string; settings?: Settings }>("/api/admin/settings", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify(patch),
     });
-    if (ok) toast.success("Settings saved — invoices and checkout use them immediately");
+    if (ok && data.settings) {baseline.current=normalize(data.settings);setForm(baseline.current);toast.success("Settings saved — invoices and checkout use them immediately");}
     else setSaveError(data.error ?? "Could not save");
     } catch { setSaveError("Network error. Check whether settings were saved before retrying."); }
     finally { saving.current=false; setBusy(false); }
