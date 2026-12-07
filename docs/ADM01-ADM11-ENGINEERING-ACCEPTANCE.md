@@ -12,7 +12,7 @@ Scope: isolated admin-permissions-acceptance branch. Engineering acceptance is n
 | ADM06 Finance, payments, refunds and reconciliation | Engineering accepted | f2540f3c87778e1e43ea56179d8dbb2a6a84793e; run 47749133599, job 146397684899; 143/143 |
 | ADM07 Reports and analytics | Engineering accepted | ea8df65241929727d7006b6a79ff5f1eca4072e7; run 47762419066, job 146439746228; 148/148 |
 | ADM08 Website management | Engineering accepted | 869589f6ba4c54aa3b6faaa702cdd5eb5e7a4da9; run 47776415730, job 146484666915; 152/152 |
-| ADM09 Employee access and security | In development | Atomic account creation, revision-safe employee changes, interrupted form recovery; dedicated CI pending |
+| ADM09 Employee access and security | Engineering accepted | e3f42371f7dac7a1d1dd2b585bf1073df7d2fd4d; run 47793628799, job 146541805394; 156/156 |
 | ADM10 Store settings | Pending | Dedicated acceptance pending |
 | ADM11 Regression, freeze and evidence | Pending | Dedicated acceptance pending |
 
@@ -162,3 +162,7 @@ Retain existing role matrix, owner safeguards, password recovery, MFA, revocatio
 ## ADM09 final report privacy assertion correction — 2026-12-07
 
 [Run 47790404237](https://github.com/DeepMindQ/Dhara/actions/runs/47790404237), job 146530952324, revision bc1614e36eabd10d0775f3e951ced242dbe6c473: 155 passed, one failed at exact cache-control string equality. Actual response private, no-store, max-age=0 is stricter than expected no-store. Independent database activity, follow-up, ticket and department totals, period comparisons, unauthorized export rejection and invalid filter validation reached completion before failure. Corrected assertion to require both private and no-store directives and reject public, independent of ordering/additional directives. Remaining workbook numeric-cell checks, filtered browser download, interrupted report recovery and responsive widths must execute successfully before closure. No application security or production changes. Full regression pending.
+
+## ADM09 closure — 2026-12-07
+
+[Run 47793628799](https://github.com/DeepMindQ/Dhara/actions/runs/47793628799), job 146541805394, exact tested revision e3f42371f7dac7a1d1dd2b585bf1073df7d2fd4d: actual job logs confirm checkout and 156 passed, zero failed. All five dedicated ADM09 scenarios passed: read-only staff and manager controls; employee creation interruption, duplicates and revision-safe changes; governance interruption, effective restrictions and session lifecycle; security recovery, MFA enrollment boundary and audited commands; accountability report independent activity reconciliation, filtered workbook and recovery. Accessibility scans reported zero violations on owner overview and customer mobile only. Isolated engineering acceptance; hosted authentication, live notification delivery and comprehensive accessibility remain separate gates. No production changes. ADM10 is next; no ADM10 acceptance implied.
