@@ -101,6 +101,8 @@ function normalize(s: Settings | null | undefined): Settings | null {
 export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
   const [form, setForm] = React.useState<Settings | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const saving = React.useRef(false);
+  const [saveError, setSaveError] = React.useState("");
   const [role, setRole] = React.useState("");
   const [twoFA, setTwoFA] = React.useState<TwoFAStatus | null>(null);
   const [setup, setSetup] = React.useState<SetupSecret | null>(null);
@@ -132,16 +134,20 @@ export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
   if (!form) return <Loading />;
 
   const save = async () => {
-    if(!canManage)return;
+    if(!canManage || saving.current)return;
+    saving.current=true;
+    setSaveError("");
     setBusy(true);
+    try {
     const { ok, data } = await api<{ error?: string }>("/api/admin/settings", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(form),
     });
-    setBusy(false);
     if (ok) toast.success("Settings saved — invoices and checkout use them immediately");
-    else toast.error(data.error ?? "Could not save");
+    else setSaveError(data.error ?? "Could not save");
+    } catch { setSaveError("Network error. Check whether settings were saved before retrying."); }
+    finally { saving.current=false; setBusy(false); }
   };
 
   const field = (
@@ -150,8 +156,8 @@ export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
     props: { type?: string; hint?: string } = {}
   ) => (
     <div>
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Input
+      <Label htmlFor={`store-setting-${key}`} className="text-xs text-muted-foreground">{label}</Label>
+      <Input id={`store-setting-${key}`} disabled={!canManage || busy}
         className="mt-1 bg-card"
         type={props.type ?? "text"}
         value={String(form[key] ?? "")}
@@ -255,7 +261,7 @@ export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
   return (
     <div className="space-y-4">
       {!canManage&&<p className="rounded border bg-card p-2 text-sm text-muted-foreground" role="status">Read-only access — contact an authorised employee to make changes.</p>}
-      <fieldset disabled={!canManage} className="min-w-0 space-y-4">
+      <fieldset disabled={!canManage || busy} className="min-w-0 space-y-4">
       <div className="grid gap-3 rounded-xl border border-border/70 bg-card p-4 shadow-sm sm:grid-cols-2">
         <p className="sm:col-span-2 font-display text-base text-forest">Company</p>
         {field("Company name", "companyName")}
@@ -277,6 +283,7 @@ export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
         {field("Free shipping above (₹)", "freeShippingThreshold", { type: "number" })}
         {field("Shipping fee below threshold (₹)", "shippingFee", { type: "number" })}
         {field("Delivery SLA (days)", "deliverySlaDays", { type: "number" })}
+        <label className="flex items-center gap-3 text-sm"><Switch aria-label="Enable cash on delivery" checked={form.codEnabled} onCheckedChange={v=>setForm({...form,codEnabled:v})}/>Enable cash on delivery</label>
         <div>
           <Label htmlFor="delivery-coverage" className="text-xs text-muted-foreground">Delivery coverage</Label>
           <select id="delivery-coverage" className="mt-1 h-10 w-full rounded-md border bg-card px-3 text-sm" value={form.deliveryPinPrefixes==="ALL_INDIA"?"ALL_INDIA":form.deliveryPinPrefixes==="DISABLED"?"DISABLED":"RESTRICTED"} onChange={e=>setForm({...form,deliveryPinPrefixes:e.target.value==="RESTRICTED"?"":e.target.value})}>
@@ -431,6 +438,7 @@ export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
         </div>
       )}
 
+      {saveError&&<p role="alert" className="text-sm text-destructive">{saveError}</p>}
       {canManage&&<Button className="rounded-full bg-leaf-dark text-cream" disabled={busy} onClick={save}>
         <Save className="mr-1.5 h-4 w-4" aria-hidden />
         {busy ? "Saving…" : "Save settings"}
