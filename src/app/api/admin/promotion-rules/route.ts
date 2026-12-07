@@ -12,8 +12,8 @@ export async function POST(req:Request){return guarded(async()=>{const actor=awa
  const id=data.id??randomUUID(),key=PROMOTION_PREFIX+id,row=await tx.setting.findUnique({where:{key}}),prior=row?JSON.parse(row.value) as PromotionRule:null;
  if(data.id&&(!prior||prior.revision!==data.revision))throw json({error:"Promotion changed; reload"},409);
  if(!prior&&await tx.setting.count({where:{key:{startsWith:PROMOTION_PREFIX}}})>=100)throw json({error:"Promotion register limit reached"},409);
- if(data.rule.scope==="product"&&!await tx.product.findFirst({where:{id:data.rule.target,isActive:true}}))throw json({error:"Select an active product"},400);
- if(data.rule.scope==="category"&&!await tx.product.findFirst({where:{category:data.rule.target,isActive:true}}))throw json({error:"Select an active category"},400);
+ if(data.rule.enabled&&data.rule.scope==="product"&&!await tx.product.findFirst({where:{id:data.rule.target,isActive:true}}))throw json({error:"Select an active product"},400);
+ if(data.rule.enabled&&data.rule.scope==="category"&&!await tx.product.findFirst({where:{category:data.rule.target,isActive:true}}))throw json({error:"Select an active category"},400);
  const rule:PromotionRule={...data.rule,id,revision:(prior?.revision??0)+1};
  await tx.setting.upsert({where:{key},create:{key,value:JSON.stringify(rule)},update:{value:JSON.stringify(rule)}});
  await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:prior?"promotion.update":"promotion.create",entity:"promotion",entityId:id,before:prior?JSON.stringify(prior):null,after:JSON.stringify(rule)}});

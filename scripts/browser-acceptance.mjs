@@ -1269,6 +1269,66 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  p.once("dialog",x=>x.accept());await row.getByRole("button",{name:"Delete "+code}).click();await row.waitFor({state:"hidden"});assert.equal(await db.coupon.count({where:{id:c.id}}),0);
  const data={code:"QAADM04RACE",kind:"flat",value:10};const pair=await Promise.all([api.post(root,{data}),api.post(root,{data})]);assert.deepEqual(pair.map(r=>r.status()).sort(),[201,409]);const saved=await db.coupon.findUniqueOrThrow({where:{code:data.code}});assert.equal(await db.auditLog.count({where:{entityId:saved.id,action:"coupon.create"}}),1);assert.equal((await api.delete(root+"?id="+saved.id)).status(),200);
  },p);
+ await step("ADM04 bundle UI lifecycle, owner publication authority and actual checkout reconciliation",async()=>{
+ const root=base+"/api/admin/bundle-plans",settings=base+"/api/admin/settings",api=p.request,prior=(await api.get(settings).then(r=>r.json())).settings;
+ const prod=await db.product.create({data:{name:"QA ADM04 bundle oil",slug:"qa-adm04-bundle-oil",category:"oils",image:"/logo.png",packs:JSON.stringify([{id:"p1",label:"1 L",price:100.17},{id:"p2",label:"500 ml",price:75.19}])}});
+ const lots=await Promise.all([["p1","1 L",6],["p2","500 ml",4]].map(([packId,packLabel,qty])=>db.productBatch.create({data:{productId:prod.id,packId,packLabel,sku:"QA-ADM04-"+packId,batchCode:"QA-ADM04-"+packId,qty,bestBefore:new Date(Date.now()+180*86400000),mfgDate:new Date(Date.now()-86400000)}})));
+ const stock=async()=>Promise.all(lots.map(b=>db.productBatch.findUniqueOrThrow({where:{id:b.id}}).then(x=>x.qty)));
+ let plan;const name="QA ADM04 family bundle";const c=await context();
+ try{
+  assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:"ALL_INDIA",codEnabled:true,shippingFee:59,freeShippingThreshold:999}})).status(),200);
+  await go(p,"Bundle management");await p.getByLabel("Bundle name").fill(name);await p.getByLabel("Description",{exact:true}).fill("QA component stock and price");
+  const selector=p.getByLabel("Choose product pack");
+  for(const label of ["QA ADM04 bundle oil · 1 L","QA ADM04 bundle oil · 500 ml"]){
+   const option=selector.locator("option").filter({hasText:label});await selector.selectOption(await option.getAttribute("value"));await p.getByRole("button",{name:"Add pack",exact:true}).click();
+  }
+  await p.getByLabel("Bundle price (₹)").fill("180");assert.ok(await p.getByRole("button",{name:"Save bundle",exact:true}).isDisabled());
+  await p.getByLabel("Bundle price (₹)").fill("150.11");let response=p.waitForResponse(r=>r.url()===root&&r.request().method()==="POST");await p.getByRole("button",{name:"Save bundle",exact:true}).click();let res=await response;assert.equal(res.status(),200,await res.text());plan=(await res.json()).plan;
+  assert.equal(plan.published,false);assert.equal(plan.revision,1);assert.equal((await db.setting.findUniqueOrThrow({where:{key:"bundle-plan:"+plan.id}})).value,JSON.stringify(plan));
+  const row=p.locator('[data-bundle-plan="'+plan.id+'"]');await row.getByText(/Draft/).waitFor();assert.ok(!(await api.get(base+"/").then(r=>r.text())).includes(name));
+  await row.getByRole("button",{name:"Edit",exact:true}).click();await p.getByLabel("Publish bundle (requires commercial release)").check();response=p.waitForResponse(r=>r.url()===root&&r.request().method()==="POST");await p.getByRole("button",{name:"Save bundle",exact:true}).click();res=await response;assert.equal(res.status(),200,await res.text());plan=(await res.json()).plan;assert.equal(plan.revision,2);assert.equal(plan.published,true);await row.getByText(/Published/).waitFor();
+  await loginStaff(c.page,await actor("OPERATIONS","-adm04-bundle"));await go(c.page,"Bundle management");await c.page.getByLabel("Bundle name").waitFor();assert.ok(await c.page.getByLabel("Publish bundle (requires commercial release)").isDisabled());const staffRow=c.page.locator('[data-bundle-plan="'+plan.id+'"]');assert.ok(await staffRow.getByRole("button",{name:"Edit",exact:true}).isDisabled());assert.ok(await staffRow.getByRole("button",{name:"Archive",exact:true}).isDisabled());
+  assert.equal((await c.page.request.post(root,{data:{...plan,archived:true,published:false}})).status(),403);
+  assert.equal((await cp.request.get(root)).status(),401);
+  assert.ok((await api.get(base+"/").then(r=>r.text())).includes(name));
+  const payload={customerName:"QA bundle shopper",phone:"9999999999",address:"QA ADM04 bundle checkout",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items:[{productId:"bundle:"+plan.id,packId:"bundle",qty:2,expectedUnitPrice:150.11}],expectedShipping:59};
+  const post=data=>cp.request.post(base+"/api/orders",{headers:{"idempotency-key":randomUUID()},data});
+  assert.equal((await post({...payload,couponCode:"QAADM04UI"})).status(),400);assert.deepEqual(await stock(),[6,4]);
+  const ordered=await post(payload);assert.equal(ordered.status(),201,await ordered.text());const o=await ordered.json();assert.equal(Math.round(o.total*100),35922);
+  const stored=await db.order.findUniqueOrThrow({where:{id:o.orderId},include:{items:true,payments:true}}),snap=JSON.parse(stored.financialSnapshot);
+  assert.equal(snap.bundle.plan.id,plan.id);assert.equal(snap.bundle.plan.revision,2);assert.equal(snap.itemValues.reduce((n,i)=>n+i.netPaise,0),30022);assert.equal(Math.round(stored.payments[0].amount*100),35922);assert.deepEqual(await stock(),[4,2]);
+  assert.equal((await api.patch(base+"/api/admin/orders/"+o.orderId,{data:{action:"cancel",cancelReason:"QA bundle reconciliation"}})).status(),200);assert.deepEqual(await stock(),[6,4]);
+  await go(p,"Bundle management");await row.getByRole("button",{name:"Archive",exact:true}).waitFor();p.once("dialog",d=>d.accept());response=p.waitForResponse(r=>r.url()===root&&r.request().method()==="POST");await row.getByRole("button",{name:"Archive",exact:true}).click();res=await response;assert.equal(res.status(),200,await res.text());plan=(await res.json()).plan;assert.equal(plan.archived,true);assert.equal(plan.published,false);await row.getByText(/Archived/).waitFor();
+  assert.equal((await post(payload)).status(),409);assert.deepEqual(await stock(),[6,4]);assert.equal(await db.auditLog.count({where:{entityId:plan.id,action:"bundle.plan.save"}}),3);
+  await shot(p,"adm04-bundle-archive");
+ }finally{await c.ctx.close();if(plan)await db.setting.deleteMany({where:{key:"bundle-plan:"+plan.id}});await db.product.update({where:{id:prod.id},data:{isActive:false}});assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}})).status(),200);}
+ },p);
+ await step("ADM04 actual promotion UI, stale quote rejection and exact stacked checkout",async()=>{
+ const api=p.request,root=base+"/api/admin/promotion-rules",quoteUrl=base+"/api/store/promotion-quote",settings=base+"/api/admin/settings",prior=(await api.get(settings).then(r=>r.json())).settings;
+ const prod=await db.product.create({data:{name:"QA ADM04 promotion oil",slug:"qa-adm04-promo-oil",category:"oils",image:"/logo.png",packs:JSON.stringify([{id:"p1",label:"1 L",price:100.17}])}});
+ const lot=await db.productBatch.create({data:{productId:prod.id,packId:"p1",packLabel:"1 L",sku:"QA-ADM04-PROMO",batchCode:"QA-ADM04-PROMO",qty:10,bestBefore:new Date(Date.now()+180*86400000),mfgDate:new Date(Date.now()-86400000)}});
+ let rule,coupon;const name="QA ADM04 capped offer",items=[{productId:prod.id,packId:"p1",qty:2,expectedUnitPrice:100.17}];
+ const quote=async(code="")=>{const q=await cp.request.post(quoteUrl,{data:{code,items}});assert.equal(q.status(),200,await q.text());return q.json();};
+ const payload={customerName:"QA promotion shopper",phone:"9999999999",address:"QA ADM04 promotion checkout",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",items,expectedShipping:59};
+ const post=data=>cp.request.post(base+"/api/orders",{headers:{"idempotency-key":randomUUID()},data});
+ const qty=async()=>(await db.productBatch.findUniqueOrThrow({where:{id:lot.id}})).qty;
+ const save=async(expected)=>{const response=p.waitForResponse(r=>r.url()===root&&r.request().method()==="POST");await p.getByRole("button",{name:"Save promotion",exact:true}).click();const res=await response;assert.equal(res.status(),expected,await res.text());return (await res.json()).rule;};
+ try{
+  assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:"ALL_INDIA",codEnabled:true,shippingFee:59,freeShippingThreshold:999}})).status(),200);
+  await go(p,"Promotion engine");await p.getByLabel("Promotion name").fill(name);await p.getByLabel("Applies to").selectOption("product");await p.getByLabel("Target",{exact:true}).selectOption(prod.id);await p.getByLabel("Maximum discount (₹, optional)").fill("15.25");await p.getByLabel("Enable promotion").check();await p.getByLabel("Allow additional coupon").check();
+  rule=await save(201);const row=p.locator('[data-promotion-rule="'+rule.id+'"]');await row.getByText(name,{exact:true}).waitFor();const first=await quote();assert.equal(Math.round(first.promotionDiscount*100),1525);assert.equal(Math.round(first.total*100),24409);
+  await row.getByRole("button",{name:"Edit rule",exact:true}).click();await p.getByLabel("Offer type").selectOption("fixed");await p.getByLabel("Discount amount (₹)").fill("17.13");await p.getByLabel("Maximum discount (₹, optional)").clear();rule=await save(200);await row.getByText(/Rev 2/).waitFor();
+  assert.equal((await post({...payload,expectedPromotionQuote:first.fingerprint})).status(),409);assert.equal(await qty(),10);
+  const c=await api.post(base+"/api/admin/coupons",{data:{code:"QAADM04STACK",kind:"flat",value:5.25}});assert.equal(c.status(),201,await c.text());coupon=(await c.json()).coupon;
+  const current=await quote("QAADM04STACK");assert.equal(Math.round(current.promotionDiscount*100),1713);assert.equal(Math.round(current.couponDiscount*100),525);assert.equal(Math.round(current.total*100),23696);
+  const order=await post({...payload,couponCode:"QAADM04STACK",expectedCouponDiscount:5.25,expectedPromotionQuote:current.fingerprint});assert.equal(order.status(),201,await order.text());const {orderId}=await order.json();
+  const stored=await db.order.findUniqueOrThrow({where:{id:orderId},include:{payments:true}}),snap=JSON.parse(stored.financialSnapshot);
+  assert.equal(snap.promotions[0].revision,2);assert.equal(snap.promotions[0].id,rule.id);assert.equal(snap.couponPaise,525);assert.equal(snap.itemValues.reduce((n,i)=>n+i.netPaise,0),17796);assert.equal(Math.round(stored.total*100),23696);assert.equal(Math.round(stored.payments[0].amount*100),23696);assert.equal(await qty(),8);
+  assert.equal((await api.patch(base+"/api/admin/orders/"+orderId,{data:{action:"cancel",cancelReason:"QA promotion reconciliation"}})).status(),200);assert.equal(await qty(),10);
+  await db.product.update({where:{id:prod.id},data:{isActive:false}});await go(p,"Overview");await go(p,"Promotion engine");await row.getByRole("button",{name:"Edit rule",exact:true}).click();await p.getByLabel("Enable promotion").uncheck();rule=await save(200);assert.equal(rule.enabled,false);assert.equal(rule.revision,3);await row.getByText(/Disabled/).waitFor();
+  assert.equal(await db.auditLog.count({where:{entityId:rule.id,action:{in:["promotion.create","promotion.update"]}}}),3);await shot(p,"adm04-promotion-disabled");
+ }finally{if(rule)await db.setting.deleteMany({where:{key:"promotion-rule:"+rule.id}});if(coupon)await db.coupon.update({where:{id:coupon.id},data:{active:false}});await db.product.update({where:{id:prod.id},data:{isActive:false}});assert.equal((await api.patch(settings,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}})).status(),200);}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
