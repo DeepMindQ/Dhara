@@ -18,7 +18,7 @@ export async function GET(req:Request){
   const now=Date.now(),day=86400000;
   const snapshot=await db.$transaction(async tx=>{
   const [products,batches,rules,movements,allocated,delivered,periodMovements,allProducts,packCosts]=await Promise.all([
-   tx.product.findMany({where:{isActive:true}}),tx.productBatch.findMany({take:10001}),
+   tx.product.findMany({where:{isActive:true}}),tx.productBatch.findMany({orderBy:[{batchCode:"asc"},{id:"asc"}],take:10001}),
    tx.reorderRule.findMany(),
    tx.stockMovement.findMany({where:batchId?{batchId}:{},orderBy:[{createdAt:"desc"},{id:"desc"}],take:200}),
    tx.orderItem.findMany({where:{order:{status:{in:["payment_pending","payment_failed","placed","confirmed","processing","ready"]}}},select:{qty:true,qtyCancelled:true}}),

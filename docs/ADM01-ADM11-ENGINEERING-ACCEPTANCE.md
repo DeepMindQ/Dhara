@@ -82,3 +82,7 @@ Started report usability and evidence integrity: keyboard-sortable headers and a
 ## ADM07 extended development — 2026-12-07
 
 [Run 47751059917](https://github.com/DeepMindQ/Dhara/actions/runs/47751059917), job 146403745138, exact revision 5168dd4205520cddb96d29a294d2aa11fb1d41b2: 144 passed, zero failed. Initial report filter, GST reconciliation, accessible sorting, export and role gate passed. Sales dashboard now suppresses stale KPIs, records and Excel export during filter changes and refresh. Added independent PostgreSQL reconciliation across sales intelligence, general sales/product reports and finance collections/refunds, including exact CSV rows and numeric XLSX cells, with browser invalid-filter recovery. CI pending; ADM07 not yet closed. No production changes.
+
+## ADM07 inventory and CRM development — 2026-12-07
+
+[Run 47752786875](https://github.com/DeepMindQ/Dhara/actions/runs/47752786875), job 146409248612, exact revision b264479264790cce6c5628b55aaa4e56da87a74c: 145 passed, zero failed. Cross-report sales/product/finance reconciliation and actual CSV/XLSX cell content passed. CRM search and detail responses are now sequence-guarded; stale filtered rows, pagination and exports suppressed. Inventory reconciliation has deterministic batch ordering. Added independent inventory batch/journal/report reconciliation, actual UI filter/download, CRM portfolio/retention metrics, de-identified workbook content and interrupted search recovery tests. New regression pending; executive reporting gate outstanding. No hosted or production changes.
