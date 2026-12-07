@@ -2,7 +2,6 @@
 // business policies. Super Admin only.
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
-import { audit } from "@/lib/server/audit";
 import { getSettings, saveSettings, type StoreSettings } from "@/lib/server/settings";
 import {measurementPattern} from "@/lib/analytics-policy";
 import {verificationPattern} from "@/lib/search-settings";
@@ -60,12 +59,7 @@ export async function PATCH(req: Request) {
     const actor = await requireRole("settings", "manage");
     const parsed = schema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: "Check the settings values" }, 400);
-    const before = await getSettings();
-    const after = await saveSettings(parsed.data as Partial<StoreSettings>);
-    await audit(actor, "settings.update", "settings", "store", {
-      before: { ...before, policies: "..." },
-      after: { ...after, policies: "..." },
-    });
+    const after = await saveSettings(parsed.data as Partial<StoreSettings>, actor);
     return json({ settings: after });
   });
 }

@@ -2,6 +2,7 @@
 // Setting table as JSON. All values editable from the admin Settings module.
 import {DEFAULT_SEARCH} from "@/lib/search-settings";
 import { db } from "@/lib/db";
+import type { SessionUser } from "./auth";
 import {STORE_IDENTITY,replaceLegacyContact} from "@/lib/store-identity";
 
 export type StoreSettings = {
@@ -94,16 +95,22 @@ export async function getSettings(client:Pick<typeof db,"setting">=db): Promise<
   }
 }
 
-export async function saveSettings(patch: Partial<StoreSettings>): Promise<StoreSettings> {
+export async function saveSettings(patch: Partial<StoreSettings>, actor?: SessionUser): Promise<StoreSettings> {
   return db.$transaction(async tx=>{
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"dhara-store-settings"}))`;
     const current = await getSettings(tx);
-    const next = { ...current, ...patch };
+    const next = { ...current, ...patch, policies: { ...current.policies, ...patch.policies } };
     await tx.setting.upsert({
       where: { key: KEY },
       update: { value: JSON.stringify(next) },
       create: { key: KEY, value: JSON.stringify(next) },
     });
+    if (actor) await tx.auditLog.create({ data: {
+      actorId: actor.id, actorName: actor.name, actorRole: actor.role,
+      action: "settings.update", entity: "settings", entityId: "store",
+      before: JSON.stringify({ ...current, policies: "..." }),
+      after: JSON.stringify({ ...next, policies: "..." }),
+    } });
     return next;
   });
 }

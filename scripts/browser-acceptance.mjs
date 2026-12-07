@@ -1861,6 +1861,27 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  await shot(p,"adm10-settings-persisted");
  }finally{assert.equal((await api.patch(root,{data:{shippingFee:prior.shippingFee,codEnabled:prior.codEnabled}})).status(),200);}
  },p);
+ await step("ADM10 concurrent settings patches preserve policy fields and atomic audit chain",async()=>{
+ const api=p.request,url=base+"/api/admin/settings",prior=(await api.get(url).then(r=>r.json())).settings;
+ const where={action:"settings.update",entityId:"store"};
+ const existing=new Set((await db.auditLog.findMany({where,select:{id:true}})).map(x=>x.id));
+ const a=prior.shippingFee===71?72:71,b=prior.freeShippingThreshold===1234?1235:1234;
+ try{
+ const responses=await Promise.all([api.patch(url,{data:{shippingFee:a,policies:{returns:"QA concurrent returns"}}}),api.patch(url,{data:{freeShippingThreshold:b,policies:{shipping:"QA concurrent shipping"}}})]);
+ assert.deepEqual(responses.map(x=>x.status()),[200,200]);
+ const stored=JSON.parse((await db.setting.findUniqueOrThrow({where:{key:"store"}})).value);
+ assert.equal(stored.shippingFee,a);assert.equal(stored.freeShippingThreshold,b);
+ assert.deepEqual(stored.policies,{...prior.policies,returns:"QA concurrent returns",shipping:"QA concurrent shipping"});
+ const logs=(await db.auditLog.findMany({where})).filter(x=>!existing.has(x.id));
+ assert.equal(logs.length,2);
+ const first=logs.find(x=>{const v=JSON.parse(x.before);return v.shippingFee===prior.shippingFee&&v.freeShippingThreshold===prior.freeShippingThreshold;});
+ assert.ok(first);const second=logs.find(x=>x.id!==first.id);
+ assert.deepEqual(JSON.parse(first.after),JSON.parse(second.before));
+ assert.equal(JSON.parse(second.after).shippingFee,a);assert.equal(JSON.parse(second.after).freeShippingThreshold,b);
+ const invalid=await api.patch(url,{data:{shippingFee:-1}});assert.equal(invalid.status(),400);
+ assert.equal((await db.auditLog.findMany({where})).filter(x=>!existing.has(x.id)).length,2);
+ }finally{assert.equal((await api.patch(url,{data:{shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold,policies:prior.policies}})).status(),200);}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
