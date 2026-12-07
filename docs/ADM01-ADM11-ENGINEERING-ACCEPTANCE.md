@@ -11,8 +11,8 @@ Scope: isolated admin-permissions-acceptance branch. Engineering acceptance is n
 | ADM05 Customer administration, returns and support | Engineering accepted | bbe6e7e813c194109d94f69879a2c6e18e346e2d; run 47740839937, job 146371412480; 139/139 |
 | ADM06 Finance, payments, refunds and reconciliation | Engineering accepted | f2540f3c87778e1e43ea56179d8dbb2a6a84793e; run 47749133599, job 146397684899; 143/143 |
 | ADM07 Reports and analytics | Engineering accepted | ea8df65241929727d7006b6a79ff5f1eca4072e7; run 47762419066, job 146439746228; 148/148 |
-| ADM08 Website management | In development | Version-safe legacy content updates, studio command/recovery integrity, UI publication and storefront acceptance; CI pending |
-| ADM09 Employee access and security | Pending | Dedicated acceptance pending |
+| ADM08 Website management | Engineering accepted | 869589f6ba4c54aa3b6faaa702cdd5eb5e7a4da9; run 47776415730, job 146484666915; 152/152 |
+| ADM09 Employee access and security | In development | Atomic account creation, revision-safe employee changes, interrupted form recovery; dedicated CI pending |
 | ADM10 Store settings | Pending | Dedicated acceptance pending |
 | ADM11 Regression, freeze and evidence | Pending | Dedicated acceptance pending |
 
@@ -134,3 +134,11 @@ Run 47770691916, job 146466183957, revision 12f7c4597fa3c2e913e2e22e1d79d38e7234
 ## ADM08 final gate passed; cashbook regression selector correction — 2026-12-07
 
 [Run 47774272969](https://github.com/DeepMindQ/Dhara/actions/runs/47774272969), job 146477703942, revision 489321a54f543f5bcc17343c46b0bad326ae872e: 151 passed, one failed. All four dedicated ADM08 scenarios passed, including scheduled publication, cancellation, concurrent maintenance, conflicting publication, restoration and anonymous storefront. Earlier ADM06 cashbook scenario failed because unscoped getByRole("alert") matched both the visible application "Failed to fetch" and Next.js route announcer. All remaining exact cashbook amount, retry, duplicate protection, reversal, audit and refund evidence assertions must run again. Corrected the selector to the specific visible network error, explicitly observe failed POST and remove the targeted route interception before retry; no timeout increase or business assertion removed. Audited other bare alert wait selectors: remaining instances are scoped to dialogs. Full regression still required; ADM08 remains open. No production changes.
+
+## ADM08 closure — 2026-12-07
+
+[Run 47776415730](https://github.com/DeepMindQ/Dhara/actions/runs/47776415730), job 146484666915, exact revision 869589f6ba4c54aa3b6faaa702cdd5eb5e7a4da9: 152 passed, zero failed. All four dedicated ADM08 scenarios and ADM06 cashbook regression passed. Website drafts, layout, media protection, publication/version conflicts, promotions, scheduled cancellation, concurrent maintenance, restoration and anonymous storefront verified. Isolated production-mode application and disposable database only. Hosted scheduling, real-world delivery and comprehensive accessibility remain separate release gates. Engineering accepted.
+
+## ADM09 initial development — 2026-12-07
+
+Retain existing role matrix, owner safeguards, password recovery, MFA, revocation and governance. Employee creation now commits record and audit atomically, rechecks active owner and handles concurrent case-insensitive duplicate email. Directory exposes staff revision; real UI mutations carry it and stale updates are rejected; legacy callers remain compatible with optional revision. Create and patch commands recover from network errors with visible feedback and serialized requests. Added actual interrupted create UI, successful retry, duplicate creation, audit integrity, stale/concurrent updates and safe directory fields. Full regression pending. No production changes.

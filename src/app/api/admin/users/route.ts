@@ -3,7 +3,7 @@
 import { db } from "@/lib/db";
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole, ADMIN_ROLES, MODULES, can } from "@/lib/server/roles";
-import { audit } from "@/lib/server/audit";
+import { Prisma } from "@prisma/client";
 import { hashPassword } from "@/lib/server/auth";
 import { z } from "zod";
 
@@ -19,6 +19,7 @@ export async function GET() {
         email: true,
         role: true,
         isActive: true,
+        staffRevision:true,
         totpEnabled:true,
         lockedUntil:true,
         lastLoginAt: true,
@@ -47,25 +48,22 @@ export async function POST(req: Request) {
       return json({ error: "Name, email, strong 12+ character password and role are required" }, 400);
     const input = parsed.data;
     const email = input.email.toLowerCase();
-    const exists = await db.user.findUnique({ where: { email } });
-    if (exists) return json({ error: "Email already in use" }, 409);
-    const user = await db.user.create({
-      data: {
-        name: input.name,
-        email,
-        passwordHash: hashPassword(input.password),
-        role: input.role,
-        isVerified: true,
-      },
-      select: { id: true, name: true, email: true, role: true, isActive: true, lastLoginAt: true, createdAt: true },
-    });
-    await audit(actor, "staff.create", "user", user.id, { after: { email, role: input.role } });
+    const user=await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"staff-access-management"}))`;
+      const currentActor=await tx.user.findUnique({where:{id:actor.id},select:{role:true,isActive:true}});
+      if(!currentActor?.isActive||currentActor.role!=="SUPER_ADMIN")throw json({error:"Owner access no longer valid"},403);
+      if(await tx.user.findUnique({where:{email}}))throw json({error:"Email already in use"},409);
+      const created=await tx.user.create({data:{name:input.name,email,passwordHash:hashPassword(input.password),role:input.role,isVerified:true},select:{id:true,name:true,email:true,role:true,isActive:true,lastLoginAt:true,createdAt:true,staffRevision:true,totpEnabled:true}});
+      await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"staff.create",entity:"user",entityId:created.id,after:JSON.stringify({email,role:input.role})}});
+      return created;
+    }).catch(e=>{if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==="P2002")throw json({error:"Email already in use"},409);throw e;});
     return json({ staff: user }, 201);
   });
 }
 
 const patchSchema = z.object({
   id: z.string().min(1),
+  revision:z.number().int().positive().optional(),
   role: z.enum(["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SUPPORT"]).optional(),
   isActive: z.boolean().optional(),
   name:z.string().trim().min(2).max(80).optional(),
@@ -91,6 +89,7 @@ export async function PATCH(req: Request) {
       if(!currentActor?.isActive||currentActor.role!=="SUPER_ADMIN")throw json({error:"Owner access no longer valid"},403);
       const user=await tx.user.findUnique({where:{id:input.id}});
       if(!user||!(ADMIN_ROLES as readonly string[]).includes(user.role))throw json({error:"Staff member not found"},404);
+      if(input.revision!==undefined&&input.revision!==user.staffRevision)throw json({error:"Employee record changed; refresh before retrying"},409);
       if(user.id===actor.id&&(input.role||input.isActive===false||input.resetPassword||input.resetMfa||input.revokeSessions||input.unlock))throw json({error:"Use your own account security settings for personal recovery"},400);
       if(user.role==="SUPER_ADMIN"&&user.isActive&&(input.isActive===false||input.role&&input.role!=="SUPER_ADMIN")&&await tx.user.count({where:{role:"SUPER_ADMIN",isActive:true}})<=1)throw json({error:"At least one active owner must remain"},409);
       const security=Boolean(input.role||input.isActive!==undefined||input.resetPassword||input.resetMfa||input.revokeSessions||input.unlock);
