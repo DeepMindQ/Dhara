@@ -95,10 +95,21 @@ export async function getSettings(client:Pick<typeof db,"setting">=db): Promise<
   }
 }
 
-export async function saveSettings(patch: Partial<StoreSettings>, actor?: SessionUser): Promise<StoreSettings> {
+export class SettingsConflict extends Error {}
+
+export async function saveSettings(patch: Partial<StoreSettings>, actor?: SessionUser, expected?: Partial<StoreSettings>): Promise<StoreSettings> {
   return db.$transaction(async tx=>{
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"dhara-store-settings"}))`;
     const current = await getSettings(tx);
+    if(expected) {
+      for(const key of Object.keys(patch) as (keyof StoreSettings)[]) {
+        if(key==="policies") {
+          for(const policy of Object.keys(patch.policies??{}) as (keyof StoreSettings["policies"])[]) {
+            if(current.policies[policy]!==expected.policies?.[policy]) throw new SettingsConflict("Settings changed since loading");
+          }
+        } else if(current[key]!==expected[key]) throw new SettingsConflict("Settings changed since loading");
+      }
+    }
     const next = { ...current, ...patch, policies: { ...current.policies, ...patch.policies } };
     await tx.setting.upsert({
       where: { key: KEY },
