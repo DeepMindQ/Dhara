@@ -2,7 +2,7 @@
 // business policies. Super Admin only.
 import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
-import { getSettings, saveSettings, type StoreSettings } from "@/lib/server/settings";
+import { getSettings, saveSettings, SettingsConflict, type StoreSettings } from "@/lib/server/settings";
 import {measurementPattern} from "@/lib/analytics-policy";
 import {verificationPattern} from "@/lib/search-settings";
 import { z } from "zod";
@@ -57,9 +57,17 @@ const schema = z.object({
 export async function PATCH(req: Request) {
   return guarded(async () => {
     const actor = await requireRole("settings", "manage");
-    const parsed = schema.safeParse(await req.json().catch(() => null));
+    const body = await req.json().catch(() => null);
+    const parsed = schema.safeParse(body);
+    const expected = body?.expected;
+    if(expected!==undefined && (!expected || typeof expected!=="object" || Array.isArray(expected))) return json({error:"Invalid settings baseline"},400);
     if (!parsed.success) return json({ error: "Check the settings values" }, 400);
-    const after = await saveSettings(parsed.data as Partial<StoreSettings>, actor);
-    return json({ settings: after });
+    try {
+      const after = await saveSettings(parsed.data as Partial<StoreSettings>, actor, expected);
+      return json({ settings: after });
+    } catch(error) {
+      if(error instanceof SettingsConflict) return json({error:"Settings changed since loading. Reload settings and review your edits before saving."},409);
+      throw error;
+    }
   });
 }
