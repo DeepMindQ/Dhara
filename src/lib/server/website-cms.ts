@@ -51,6 +51,20 @@ export async function processDueWebsitePublication(now=new Date()){
  if(!issue){try{await validate(tx,job.document);}catch(e){if(e instanceof Response)issue="Scheduled release has invalid image or coupon references";else throw e;}}
  s={...s,version:s.version+1};if(issue){s={...s,scheduled:null,lastIssue:issue};await save(tx,s,actor,"schedule_conflict");return {published:0,conflict:1};}s=await publish(tx,s,job.document,actor,now);await save(tx,s,actor,"scheduled_publish");return {published:1,conflict:0};});
 }
+// Only orphaned media can be removed. The same publication lock protects drafts, snapshots and retained rollback revisions.
+export async function deleteWebsiteMedia(actor:Actor,id:string){
+ return db.$transaction(async tx=>{
+  await lock(tx);
+  const owner=await tx.user.findUnique({where:{id:actor.id},select:{role:true,isActive:true}});
+  if(!owner?.isActive||owner.role!=="SUPER_ADMIN")throw json({error:"Owner access required"},403);
+  const s=await state(tx),documents=[s.draft,s.published,...s.history.map(r=>r.document),...(s.scheduled?[s.scheduled.document]:[])];
+  if(documents.some(d=>mediaIds(d).includes(id)))throw json({error:"Image is referenced by a draft, publication, schedule or retained revision"},409);
+  const deleted=await tx.privateAttachment.deleteMany({where:{id,purpose:"website"}});
+  if(deleted.count!==1)throw json({error:"Website image not found"},404);
+  await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:"website.media_delete",entity:"website_media",entityId:id}});
+  return {deleted:true};
+ });
+}
 export async function getPublishedWebsite(){
  const s=await cmsState(),d=s.published,now=new Date(),banners=d.banners.filter(b=>visibleBanner(b,now));
  const codes=[...new Set(banners.map(b=>b.couponCode).filter(Boolean))];const coupons=codes.length?await db.coupon.findMany({where:{code:{in:codes}},select:{code:true,active:true,validFrom:true,validTo:true,maxUses:true,usedCount:true,audience:true,eligibleCustomerIds:true,minDeliveredOrders:true}}):[];
