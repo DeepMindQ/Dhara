@@ -5,6 +5,7 @@ import { json, guarded } from "@/lib/server/auth";
 import { requireRole } from "@/lib/server/roles";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
+import {lockWebsiteContent,websiteReferencesCoupon} from "@/lib/server/website-cms";
 
 const validDate=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(+new Date(s))&&new Date(s).toISOString().slice(0,10)===s;
 const startDate=(s:string)=>new Date(s+"T00:00:00+05:30");
@@ -137,12 +138,14 @@ export async function DELETE(req: Request) {
     const id = url.searchParams.get("id");
     if (!id) return json({ error: "Coupon id required" }, 400);
     return db.$transaction(async tx=>{
+      await lockWebsiteContent(tx);
       await tx.$queryRaw`SELECT "id" FROM "Coupon" WHERE "id" = ${id} FOR UPDATE`;
       const coupon=await tx.coupon.findUnique({where:{id}});
       if(!coupon)throw json({error:"Coupon not found"},404);
       const historical=await tx.order.count({where:{couponCode:coupon.code}});
       const campaign=await tx.marketingCampaign.findUnique({where:{couponCode:coupon.code}});
-      const deactivated=coupon.usedCount>0||historical>0||Boolean(campaign);
+      const websiteReferenced=await websiteReferencesCoupon(tx,coupon.code);
+      const deactivated=coupon.usedCount>0||historical>0||Boolean(campaign)||websiteReferenced;
       if(deactivated)await tx.coupon.update({where:{id},data:{active:false}});
       else await tx.coupon.delete({where:{id}});
       await tx.auditLog.create({data:{actorId:actor.id,actorName:actor.name,actorRole:actor.role,action:deactivated?"coupon.deactivate":"coupon.delete",entity:"coupon",entityId:id,before:JSON.stringify({code:coupon.code,active:coupon.active,usedCount:coupon.usedCount}),after:JSON.stringify({active:false,deleted:!deactivated})}});
