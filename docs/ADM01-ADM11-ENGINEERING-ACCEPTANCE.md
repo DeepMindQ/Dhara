@@ -8,8 +8,8 @@ Scope: isolated admin-permissions-acceptance branch. Engineering acceptance is n
 | ADM02 Products, pricing and inventory | Accepted (authorised baseline) | Same baseline |
 | ADM03 Orders, fulfilment and delivery | Engineering accepted | 4b14daacdc5538654f1b6c76d3ecf6f30d2a9c60; run 47691389557, job 146214441749; 131/131 |
 | ADM04 Bundles, discounts and coupons | Engineering accepted | ac0bd7ba81c73ae74f68a82a2b86a6807bbbeecc; run 47731811492, job 146342680980; 134/134 |
-| ADM05 Customer administration, returns and support | In development | Customer account, returns and support transaction acceptance underway |
-| ADM06 Finance, payments, refunds and reconciliation | Pending | Dedicated acceptance pending |
+| ADM05 Customer administration, returns and support | Engineering accepted | bbe6e7e813c194109d94f69879a2c6e18e346e2d; run 47740839937, job 146371412480; 139/139 |
+| ADM06 Finance, payments, refunds and reconciliation | In development | Payment mutation/audit atomicity, pagination and settlement concurrency gates added; CI pending |
 | ADM07 Reports and analytics | Pending | Dedicated acceptance pending |
 | ADM08 Website management | Pending | Dedicated acceptance pending |
 | ADM09 Employee access and security | Pending | Dedicated acceptance pending |
@@ -50,3 +50,11 @@ Customer state transitions serialized with audit and session epoch; stale edits 
 ## ADM05 extended acceptance — 2026-12-07
 
 Run 47739797455 (job 146368135816) tested 978cd164991d1ce92ee50037fec58b0fda0ed6c0: 136 passed, 1 failed. Customer session/state and support lifecycle passed. Return assertion counted customer creation plus three administrator transitions; revised assertion checks exact actions and actor IDs, preserving the three transition requirements. Extended replacement/private photo and review moderation UI acceptance added; replacement of inactive products blocked, review photo references parsed safely, verification no longer implicitly publishes, moderation and deletion audited atomically. Full regression pending.
+
+## ADM05 closure — 2026-12-07
+
+[Run 47740839937](https://github.com/DeepMindQ/Dhara/actions/runs/47740839937), job 146371412480, tested bbe6e7e813c194109d94f69879a2c6e18e346e2d: 139 passed, zero failed. Actual logs confirm five ADM05 browser scenarios: customer block/unblock and session revocation, support lifecycle and recovery, return/refund initiation, replacement and private photo evidence, review moderation and read-only permission enforcement. Accessibility was limited to owner overview and customer mobile. Isolated production-mode build with disposable PostgreSQL, provider disabled; no hosted acceptance or live payment execution. Engineering accepted for exercised gates.
+
+## ADM06 development — 2026-12-07
+
+Payment collection, adjustments, fee synchronization and bank reconciliation now record mandatory audit evidence in the same transaction as the mutation. Fee synchronization locks the order and rejects closed or changed records. Payment list validates pagination. Added dedicated actual application API acceptance through the browser runner: premature collection, duplicate/concurrent collection and adjustments, exact fractional settlement, invalid date/amount rejection, closed settlement and actor audit counts. Full CI and additional refund/UI/finance gates pending; not engineering accepted. No production deployment or database modifications.

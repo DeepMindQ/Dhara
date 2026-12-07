@@ -1429,6 +1429,26 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  await shot(p,"adm05-review-moderation");
  }finally{await staff.ctx.close();await db.product.update({where:{id:prod.id},data:{isActive:false}});}
  },p);
+ await step("ADM06 manual collection, adjustment and exact bank reconciliation transaction integrity",async()=>{
+ const api=p.request,root=base+"/api/admin/payments";
+ const order=await db.order.create({data:{userId:buyer.id,orderNo:"QA-ADM06-SETTLE",customerName:"QA finance buyer",phone:"9999999999",address:"QA finance fixture",city:"Hyderabad",pincode:"500001",paymentMethod:"cod",subtotal:250.75,shipping:0,total:250.75,status:"confirmed",payments:{create:{method:"cod",amount:250.75,status:"pending"}}},include:{payments:true}});
+ const id=order.payments[0].id,url=root+"?id="+id,patch=data=>api.patch(url,{data}),fresh=()=>db.payment.findUniqueOrThrow({where:{id}});
+ const auditCount=action=>db.auditLog.count({where:{entityId:id,action,actorId:owner.id}});
+ const collect={action:"collect",reference:"QA-ADM06-COD"};
+ for(const qs of ["page=NaN","page=0","page=1.5","pageSize=101","pageSize=Infinity"])assert.equal((await api.get(root+"?"+qs)).status(),400);
+ assert.equal((await patch(collect)).status(),409);assert.equal((await fresh()).status,"pending");
+ await db.order.update({where:{id:order.id},data:{status:"delivered",deliveredAt:new Date()}});
+ assert.deepEqual((await Promise.all([patch(collect),patch(collect)])).map(r=>r.status()).sort(),[200,409]);assert.equal((await fresh()).status,"success");assert.equal(await auditCount("payment.manual_collection"),1);
+ const adjustment={action:"adjustment",kind:"debit",amount:"10.25",reference:"QA-ADM06-DEBIT",evidence:"Verified test bank statement"};
+ assert.deepEqual((await Promise.all([patch(adjustment),patch(adjustment)])).map(r=>r.status()).sort(),[201,409]);assert.equal(await auditCount("payment.adjustment"),1);
+ const entries=await db.settlementAdjustment.findMany({where:{paymentId:id}});assert.equal(entries.length,1);assert.equal(entries[0].amountPaise,1025);
+ const today=new Date(Date.now()+19800000).toISOString().slice(0,10),reconcile={action:"reconcile",charges:"2.00",chargesGst:"0.36",netSettlement:"238.14",settlementDate:today,settlementRef:"QA-ADM06-UTR"};
+ assert.equal((await patch({...reconcile,netSettlement:"238.15"})).status(),409);
+ assert.equal((await patch({...reconcile,settlementDate:"2026-02-30"})).status(),409);assert.equal((await fresh()).reconciled,false);assert.equal(await auditCount("payment.bank_reconcile"),0);
+ assert.deepEqual((await Promise.all([patch(reconcile),patch(reconcile)])).map(r=>r.status()).sort(),[200,409]);
+ const settled=await fresh();assert.equal(settled.reconciled,true);assert.equal(settled.bankNetPaise,23814);assert.equal(settled.feePaise,236);assert.equal(settled.feeTaxPaise,36);assert.equal(await auditCount("payment.bank_reconcile"),1);
+ assert.equal((await patch({...adjustment,reference:"QA-ADM06-LATE"})).status(),409);assert.equal(await db.settlementAdjustment.count({where:{paymentId:id}}),1);
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
