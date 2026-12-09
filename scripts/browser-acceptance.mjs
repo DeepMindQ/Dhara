@@ -1941,9 +1941,21 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  assert.deepEqual(await stock(),reserved.map(x=>({...x,qty:x.qty-(x.id===lots[1].id?1:0)})));
  }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});assert.equal((await api.patch(root,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}})).status(),200);}
  },p);
+ await step("ADM11 expanded Admin workspace accessibility and responsive regression",async()=>{
+ const fresh=await context(false);
+ try{
+ const page=fresh.page;await loginStaff(page,owner);
+ for(const label of ["Orders","Product catalogue","Inventory & batches","Returns & replacements","Refunds","Finance Command Centre","Executive reporting","Website content & banners","Employees & access","Store settings"]){
+ await page.setViewportSize({width:1440,height:1000});await go(page,label);await fit(page);
+ await checkAxe(page,"ADM11 "+label+" desktop");
+ await page.setViewportSize({width:390,height:844});await fit(page);
+ await checkAxe(page,"ADM11 "+label+" mobile");
+ }
+ }finally{await fresh.ctx.close();}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
- await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
+ await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,22);assert.equal(new Set(accessibility.map(a=>a.name)).size,22);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
  await step("F12 navigation and resource measurement evidence",async()=>{assert.equal(labPerformance.length,labRoutes.size);for(const sample of labPerformance){for(const [k,v] of Object.entries(sample))if(k!=="name")assert.ok(Number.isFinite(v)&&v>=0,"Invalid measurement "+k);assert.ok(sample.resourceCount>0&&sample.scriptCount>0);}},p);
  await step("F17 all registered administration and customer workspaces have browser navigation evidence",async()=>{assert.deepEqual([...workspaceEvidence.admin].sort(),acceptanceRegister.adminWorkspaces.filter(w=>w.launchScope!=="excluded").map(w=>w.name).sort());assert.deepEqual([...workspaceEvidence.customer].sort(),acceptanceRegister.customerWorkspaces.map(w=>w.name).sort());assert.equal(new Set(permissionEvidence.map(e=>e.role)).size,6);assert.ok(permissionEvidence.every(e=>e.actual===e.expected));},p);
  await step("19-no browser exceptions or API 5xx",async()=>assert.deepEqual(errors,[]),p);
