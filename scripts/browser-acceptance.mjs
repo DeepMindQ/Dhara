@@ -1908,6 +1908,39 @@ for(const src of await cards.locator("img").evaluateAll(imgs=>[...new Set(imgs.m
  await p.reload();await go(p,"Store settings");await fee.waitFor();assert.equal(await fee.inputValue(),String(a+2));
  }finally{assert.equal((await api.patch(url,{data:{shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold,policies:prior.policies}})).status(),200);}
  },p);
+ await step("ADM10 delivery threshold boundaries, payment restrictions and historical order reconciliation",async()=>{
+ const api=p.request,root=base+"/api/admin/settings",prior=(await api.get(root).then(r=>r.json())).settings;
+ const prod=await db.product.create({data:{name:"QA ADM10 threshold oil",slug:"qa-adm10-threshold-oil",category:"oils",image:"/logo.png",packs:JSON.stringify([{id:"below",label:"Below",price:199.99},{id:"equal",label:"Equal",price:200},{id:"above",label:"Above",price:200.01}])}});
+ const lots=[];
+ try{
+ for(const packId of ["below","equal","above"])lots.push(await db.productBatch.create({data:{productId:prod.id,packId,packLabel:packId,sku:"QA-ADM10-"+packId,batchCode:"QA-ADM10-"+packId,qty:5,bestBefore:new Date(Date.now()+180*86400000),mfgDate:new Date(Date.now()-86400000)}}));
+ const address="QA ADM10 threshold acceptance address";
+ const post=(packId,price,shipping,method="cod")=>cp.request.post(base+"/api/orders",{headers:{"idempotency-key":randomUUID()},data:{customerName:"QA threshold buyer",phone:"9999999999",address,city:"Hyderabad",pincode:"500001",paymentMethod:method,items:[{productId:prod.id,packId,qty:1,expectedUnitPrice:price}],expectedShipping:shipping}});
+ const stock=()=>db.productBatch.findMany({where:{productId:prod.id},select:{id:true,qty:true},orderBy:{id:"asc"}});
+ const snapshot=id=>db.order.findUniqueOrThrow({where:{id},include:{items:true,payments:true}});
+ assert.equal((await api.patch(root,{data:{deliveryPinPrefixes:"ALL_INDIA",codEnabled:true,shippingFee:79,freeShippingThreshold:200}})).status(),200);
+ const ids=[];
+ for(const [pack,price,shipping] of [["below",199.99,79],["equal",200,0],["above",200.01,0]]){
+ const res=await post(pack,price,shipping);assert.equal(res.status(),201,await res.text());
+ const created=await res.json(),order=await snapshot(created.orderId);ids.push(order.id);
+ assert.equal(order.subtotal,price);assert.equal(order.shipping,shipping);assert.equal(order.total,Math.round((price+shipping)*100)/100);
+ assert.equal(order.payments.length,1);assert.equal(order.payments[0].amount,order.total);assert.equal(order.items.length,1);assert.equal(order.items[0].qty,1);
+ }
+ const history=await Promise.all(ids.map(snapshot)),reserved=await stock();
+ assert.ok(reserved.every(x=>x.qty===4));
+ assert.equal((await api.patch(root,{data:{shippingFee:91,freeShippingThreshold:201,codEnabled:false}})).status(),200);
+ const config=await api.get(base+"/api/store/checkout-config").then(r=>r.json());assert.equal(config.codEnabled,false);assert.equal(config.shippingFee,91);assert.equal(config.freeShippingThreshold,201);
+ const denied=await post("equal",200,91);assert.equal(denied.status(),400);assert.match((await denied.json()).error,/Cash on delivery is unavailable/);
+ assert.deepEqual(await stock(),reserved);assert.equal(await db.order.count({where:{address}}),3);
+ assert.equal((await api.patch(root,{data:{codEnabled:true}})).status(),200);
+ const stale=await post("equal",200,0);assert.equal(stale.status(),409);assert.match((await stale.json()).error,/Delivery charges changed/);
+ assert.deepEqual(await stock(),reserved);assert.equal(await db.order.count({where:{address}}),3);
+ const fresh=await post("equal",200,91);assert.equal(fresh.status(),201,await fresh.text());const next=await snapshot((await fresh.json()).orderId);assert.equal(next.shipping,91);assert.equal(next.total,291);assert.equal(next.payments[0].amount,291);
+ assert.deepEqual(await Promise.all(ids.map(snapshot)),history);
+ assert.equal(await db.order.count({where:{address}}),4);
+ assert.deepEqual(await stock(),reserved.map(x=>({...x,qty:x.qty-(x.id===lots[1].id?1:0)})));
+ }finally{await db.product.update({where:{id:prod.id},data:{isActive:false}});assert.equal((await api.patch(root,{data:{deliveryPinPrefixes:prior.deliveryPinPrefixes,codEnabled:prior.codEnabled,shippingFee:prior.shippingFee,freeShippingThreshold:prior.freeShippingThreshold}})).status(),200);}
+ },p);
  await step("17-private page SEO",async()=>{for(const path of ["/admin","/account"]){const r=await p.request.get(base+path);assert.ok((await r.text()).includes("noindex"));assert.match(r.headers()["x-robots-tag"]??"",/noindex/i);assert.match(r.headers()["cache-control"]??"",/no-store/i);}const productPage=await p.request.get(base+"/products/"+product.slug);assert.equal(productPage.status(),200);assert.ok((await productPage.text()).includes("/products/"+product.slug));},p);
  await step("18-sign out revokes session",async()=>{await p.getByRole("button",{name:"Sign out"}).click();await p.getByRole("heading",{name:"Admin sign-in"}).waitFor();assert.equal((await p.request.get(base+"/api/auth/me")).status(),401);},p);
  await step("19a-accessibility serious and critical checks",async()=>{assert.equal(accessibility.length,2);assert.ok(accessibility.every(a=>!a.error&&!a.violations.some(v=>["serious","critical"].includes(v.impact))),JSON.stringify(accessibility));},p);
