@@ -13,7 +13,7 @@ Scope: isolated admin-permissions-acceptance branch. Engineering acceptance is n
 | ADM07 Reports and analytics | Engineering accepted | ea8df65241929727d7006b6a79ff5f1eca4072e7; run 47762419066, job 146439746228; 148/148 |
 | ADM08 Website management | Engineering accepted | 869589f6ba4c54aa3b6faaa702cdd5eb5e7a4da9; run 47776415730, job 146484666915; 152/152 |
 | ADM09 Employee access and security | Engineering accepted | e3f42371f7dac7a1d1dd2b585bf1073df7d2fd4d; run 47793628799, job 146541805394; 156/156 |
-| ADM10 Store settings | Pending | Dedicated acceptance pending |
+| ADM10 Store settings | Engineering accepted | 466dfc89d831645f0042d27553199f04525b6b0b; run 48267394909, job 148176198112; 160/160 |
 | ADM11 Regression, freeze and evidence | Pending | Dedicated acceptance pending |
 
 ## ADM03 closure — 2026-12-07
@@ -174,3 +174,7 @@ Retain existing role matrix, owner safeguards, password recovery, MFA, revocatio
 ## ADM10 verified concurrency gate — 2026-12-07
 
 [Run 47826923508](https://github.com/DeepMindQ/Dhara/actions/runs/47826923508), job 146655536182, exact tested revision 435fadfa8cade3b63f66419afa1648397ae1519e: actual logs confirm 158 passed, zero failed, including settings UI interruption, validation, checkout propagation, concurrent policy patches and atomic audit chain. Accessibility evidence is limited to owner overview and customer mobile. ADM10 remains open pending stale full-form protection, delivery threshold boundaries, payment restrictions and historical order integrity. ADM11 remains pending; no functional freeze or hosted acceptance is claimed. No production changes.
+
+## ADM10 closure — 2026-12-09
+
+[Run 48267394909](https://github.com/DeepMindQ/Dhara/actions/runs/48267394909), job 148176198112, exact tested revision 466dfc89d831645f0042d27553199f04525b6b0b: actual logs confirm 160 passed, zero failed, including settings UI interruption, validation and checkout propagation; concurrent policy patches and atomic audit chain; stale settings conflict protection; delivery threshold boundaries, payment restrictions and historical order reconciliation. Existing modal opacity regression passed after animation synchronization without removing strict assertions. Disposable PostgreSQL 16 and production-mode local browser build only. Accessibility scans limited to owner overview and customer mobile. Checkout boundary coverage uses application APIs and independent database reconciliation, not a new customer-facing checkout UI transaction. Live provider, hosted acceptance and deployment remain separate gates. ADM10 engineering accepted for exercised gates. ADM11 comprehensive regression and freeze remains pending; no production changes.
