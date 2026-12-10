@@ -111,7 +111,7 @@ export function ReturnsTab({canManage=true,initialStatus="all"}:{canManage?:bool
         <Loading />
       ) : (
         <>
-          <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+          <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm" tabIndex={0} role="region" aria-label="Returns register">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -325,7 +325,7 @@ export function RefundsTab({canManage=true,initialStatus="all"}:{canManage?:bool
         <div role="alert" className="rounded-lg border p-4">Refund register unavailable. <Button variant="outline" onClick={()=>void load()}>Retry</Button></div>
       ) : (
         <>
-          <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm">
+          <div className="rd15-register min-w-0 overflow-x-auto rounded-xl border border-border/70 bg-card shadow-sm" tabIndex={0} role="region" aria-label="Refunds register">
             <table className="w-full min-w-[680px] text-sm">
               <thead>
                 <tr className="border-b border-border/70 bg-secondary/40 text-left text-xs uppercase tracking-wide text-muted-foreground">

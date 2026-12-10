@@ -320,8 +320,8 @@ export function SettingsTab({canManage=true}:{canManage?:boolean}={}) {
         </div>
         {POLICY_FIELDS.map(([key, label]) => (
           <div key={key}>
-            <Label className="text-xs text-muted-foreground">{label}</Label>
-            <Textarea
+            <Label htmlFor={`store-policy-${key}`} className="text-xs text-muted-foreground">{label}</Label>
+            <Textarea id={`store-policy-${key}`}
               className="mt-1 bg-card"
               rows={3}
               value={form.policies[key]}

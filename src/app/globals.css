@@ -622,3 +622,6 @@ body { --font-inter: "Inter", Arial, sans-serif; --font-fraunces: "Fraunces", Ge
 :root:has(.dhara-admin) .dhara-product-editor {display:flex;flex-direction:column;max-width:min(1120px,calc(100vw - 32px));max-height:92dvh;overflow:hidden;gap:12px;}
 :root:has(.dhara-admin) .dhara-product-editor-body {overscroll-behavior:contain;scrollbar-gutter:stable;}
 @media(max-width:639px){:root:has(.dhara-admin) .dhara-product-editor {max-width:calc(100vw - 24px);padding:1rem;}}
+
+/* Keyboard focus for Admin scrollable evidence registers. */
+.dhara-admin .rd15-register:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
